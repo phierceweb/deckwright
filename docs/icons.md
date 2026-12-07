@@ -212,7 +212,8 @@ Where a template's artwork is light under one half of the glyph and dark under t
 other, no single colour clears the floor across it. The mark then gets the same last
 resort a chrome line does: a plate of the slide's own paper painted behind it, the
 accents tried again against that plate, and the slide pair's ink where none clears
-even there.
+even there. A ghost, an icon under `opacity: 1`, gets no plate: it would hide what the
+ghost is there to show.
 
 The plate is padded around the glyph — a fifth of its own height on each edge, so the
 mark has paper to sit on rather than a shape cut to its outline — and then **clipped to

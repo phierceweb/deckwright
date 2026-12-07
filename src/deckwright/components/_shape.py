@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.oxml import parse_xml
 from pptx.util import Inches, Pt
 
@@ -21,9 +21,11 @@ from deckwright.layouts.registry import SlideCtx
 from deckwright.spec._scalars import boolean
 from deckwright.theme.model import Rect
 from deckwright.theme.palette import Pair
-from deckwright.utils.color import AA_LARGE, contrast_ratio
+from deckwright.utils.color import AA_LARGE, DISTINCT_DELTA_E, contrast_ratio, delta_e
 from deckwright.utils.links import plain
 from deckwright.utils.shapes import drop_theme_effects, solid
+
+from deckwright.components._linepath import Point, curve, under
 
 ARROWS = ("none", "end", "both")
 """``arrow:`` values a connector accepts."""
@@ -32,8 +34,7 @@ _A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 _ARROW_TAGS = {"none": (), "end": ("tailEnd",), "both": ("headEnd", "tailEnd")}
 # Roles tried after the one the author named, before the slide pair's own ink.
 _STROKE_FALLBACK_ROLES = ("muted",)
-# Below this ratio two colours cannot be told apart: a fill vanishes into the paper,
-# and a line drawn in it is not there at all.
+# Below this ratio lightness does not tell two colours apart.
 _MIN_VISIBLE_RATIO = 1.2
 _WEIGHT_RANGE = (0.1, 8.0)
 # Every character XML 1.0 can hold; lxml refuses the rest.
@@ -88,22 +89,27 @@ def visible_edge(ctx: SlideCtx, pair: Pair) -> RGBColor | None:
     return ctx.color("line")
 
 
-def stroke(ctx: SlideCtx, default_role: str) -> RGBColor:
+def stroke(ctx: SlideCtx, default_role: str, *, path: list[Point] | None = None) -> RGBColor:
     """The colour a line is drawn in.
 
-    A role the author named is refused only when invisible on this slide's paper. The
-    *default* has no author behind it, so it must clear WCAG's 3:1 non-text minimum or
-    give way to a role that does.
+    A role the author named is refused only when the line through ``path`` shows nowhere,
+    in lightness or in colour, against what it crosses; without one, against this slide's
+    paper. The *default* has no author behind it, so it must clear WCAG's 3:1 non-text
+    minimum on the paper or give way to a role that does.
     """
     named = ctx.body.get("color")
     if named is not None:
         colour = ctx.theme.palette.role(str(named))
-        ratio = contrast_ratio(colour, ctx.pair.bg)
-        if ratio < _MIN_VISIBLE_RATIO:
+        crossed = under(ctx, path, ink=colour) if path is not None else [ctx.pair.bg]
+        best = max(crossed, key=lambda surface: contrast_ratio(colour, surface))
+        ratio = contrast_ratio(colour, best)
+        apart = any(delta_e(colour, surface) >= DISTINCT_DELTA_E for surface in crossed)
+        if ratio < _MIN_VISIBLE_RATIO and not apart:
+            where = "everything it crosses" if path is not None else "this slide's paper"
             raise LayoutError(
-                f"{_where(ctx)}: color {named!r} is {colour} against this slide's "
-                f"{ctx.pair.bg}, {ratio:.2f}:1 — a line that close to the paper cannot "
-                f"be seen; name a role that stands off it"
+                f"{_where(ctx)}: color {named!r} is {colour} against {where} "
+                f"(at best {best}, {ratio:.2f}:1) — a line that close to what is behind it "
+                f"cannot be seen; name a role that stands off it"
             )
         return ctx.rgb(colour)
     roles = (default_role, *_STROKE_FALLBACK_ROLES)
@@ -220,7 +226,8 @@ def line_shape(
     shape = ctx.slide.shapes.add_connector(
         kind, Inches(start[0]), Inches(start[1]), Inches(end[0]), Inches(end[1])
     )
-    shape.line.color.rgb = stroke(ctx, default_role)
+    path = curve(start, end) if kind == MSO_CONNECTOR.CURVE else [start, end]
+    shape.line.color.rgb = stroke(ctx, default_role, path=path)
     shape.line.width = Pt(weight_pt(ctx))
     drop_theme_effects(shape)
     return shape

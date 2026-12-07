@@ -152,12 +152,13 @@ def bounded(
     return value
 
 
-def mark_colour(ctx: SlideCtx, box: Rect) -> str:
+def mark_colour(ctx: SlideCtx, box: Rect, *, plated: bool = True) -> str:
     """The colour a non-text mark is painted where it lands.
 
     Every accent is tried in order against WCAG 1.4.11's 3:1, not only the first, then the
     surface's own ink. Where nothing reads across the box the mark gets the same last
-    resort a chrome line does: a plate of the slide's own paper.
+    resort a chrome line does: a plate of the slide's own paper, or the ink alone with
+    ``plated`` off.
     """
     palette = ctx.theme.palette
     for name in palette.accents:
@@ -165,7 +166,7 @@ def mark_colour(ctx: SlideCtx, box: Rect) -> str:
         if contrast_ratio(colour, ctx.behind(box, ink=colour)) >= AA_LARGE:
             return colour
     ink, paper = ctx.ink_at(box, preferred=ctx.pair.fg)
-    if contrast_ratio(ink, paper) >= AA_LARGE:
+    if not plated or contrast_ratio(ink, paper) >= AA_LARGE:
         return ink
     plate = ctx.plate(box, within=ctx.body_rect)
     for name in palette.accents:

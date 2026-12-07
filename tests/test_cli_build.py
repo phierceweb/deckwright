@@ -1,9 +1,12 @@
 import textwrap
 
 import pytest
+from pw_foundation.exceptions import FlowException
 from typer.testing import CliRunner
 
 from deckwright.cli import app
+from deckwright.cli._run import run_cli
+from deckwright.errors import ThemeError
 
 runner = CliRunner()
 
@@ -77,6 +80,83 @@ def test_build_honours_the_out_flag(project, tmp_path):
     )
     assert result.exit_code == 0, result.output
     assert dest.is_file()
+
+
+REFUSED_THREE_TIMES = """\
+theme: cli
+out: Demo.pptx
+---
+title: Fits
+---
+title: Too much copy
+place:
+- at: {{cols: full}}
+  prose:
+    paragraphs: [{long}, {long}, {long}, {long}, {long}, {long}]
+---
+title: Also fits
+---
+title: One step
+place:
+- at: {{cols: full}}
+  flow:
+    items:
+    - head: Only
+---
+title: One step again
+place:
+- at: {{cols: full}}
+  flow:
+    items:
+    - head: Only
+"""
+
+
+def test_build_reports_every_refused_slide_and_writes_no_deck(project, capsys):
+    """Slide 3 builds and slides 2, 4 and 5 are refused: one run names all three, and the
+    deck is left unwritten, as a single refusal leaves it."""
+    long = '"' + "Words to wrap at the capped measure. " * 40 + '"'
+    spec = project / "d.deck.yaml"
+    spec.write_text(REFUSED_THREE_TIMES.format(long=long))
+
+    with pytest.raises(SystemExit) as stop:
+        run_cli(app, args=["build", str(spec), "--theme", str(project / "cli.yaml")])
+
+    assert stop.value.code == 1
+    err = " ".join(capsys.readouterr().err.split())
+    assert "slide 2: slide 2 (component 'prose'):" in err
+    assert "split the slide or shorten the copy" in err
+    for n in (4, 5):
+        assert f"slide {n}: slide {n} (component 'flow'): a flow needs at least 2 steps" in err
+    assert not (project / "Demo.pptx").exists()
+    assert not (project / "Demo.manifest.json").exists()
+
+
+def _refusal(project, slides):
+    """What ``build`` raises for a deck of ``slides``."""
+    from deckwright.compile import build_deck
+
+    spec = project / "d.deck.yaml"
+    spec.write_text("theme: cli\nout: Demo.pptx\n---\n" + "\n---\n".join(slides) + "\n")
+    with pytest.raises(FlowException) as stop:
+        build_deck(spec, theme_path=project / "cli.yaml")
+    return stop.value
+
+
+def test_one_refused_slide_prints_its_own_message_alone(project):
+    short = "title: One step\nplace:\n- {at: {cols: full}, flow: {items: [{head: Only}]}}"
+    refusal = _refusal(project, ["title: Fits", short])
+    assert str(refusal).startswith("slide 2 (component 'flow'): a flow needs at least 2 steps")
+    assert "\n" not in str(refusal) and "could not be laid out" not in str(refusal)
+
+
+def test_an_error_that_is_not_a_refused_layout_stops_the_build_at_once(project):
+    """A role no theme has is the theme's error, raised alone, the refusal before it unsaid."""
+    short = "title: One step\nplace:\n- {at: {cols: full}, flow: {items: [{head: Only}]}}"
+    unknown = "title: T\nplace:\n- {at: {cols: full}, rule: {color: nosuchrole}}"
+    refusal = _refusal(project, [short, unknown])
+    assert isinstance(refusal, ThemeError)
+    assert "nosuchrole" in str(refusal) and "could not be laid out" not in str(refusal)
 
 
 def _need_soffice():

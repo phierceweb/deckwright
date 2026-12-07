@@ -1,5 +1,7 @@
 # deckwright
 
+[Project page](https://phierceweb.com/projects/deckwright/)
+
 Tell an AI agent your story; get a branded PowerPoint deck.
 
 ## Why deckwright?

@@ -37,10 +37,12 @@ from deckwright.components._cardgeom import (
 )
 from deckwright.components._shared import HEAD_SPACE_AFTER_PT, mark_colour
 
-_FIELDS = ("pair", "heading", "body", "icon", "alt", "decorative", "radius", "shadow")
+_FIELDS = ("pair", "heading", "body", "icon", "alt", "decorative", "radius", "shadow", "ghost")
 _PAIR_DEFAULT = "surface"
 _MAX_RADIUS = 0.5
-# The icon is a mark beside the copy, not an illustration: two heading line-heights square.
+# A ghost sits behind the type, so it is large and faint: most of the plate, barely there.
+_GHOST_SIZE = 0.8
+GHOST_OPACITY = 0.22
 
 
 @component("card")
@@ -79,6 +81,8 @@ def card(ctx: SlideCtx) -> BodyResult:
     # Chrome drawn over this plate reads its fill, not the slide's surface.
     ctx.painted.append((rect, pair.bg))
     shapes: list[RevealItem] = [(plate.shape_id, "surface")]
+    if "ghost" in ctx.body:
+        shapes.append((_ghost(ctx, rect, ink=pair.fg, bg=pair.bg), "figure"))
 
     inset = ctx.grid.gutter
     side = inset + corner_reach(rect, radius, depth=inset)
@@ -111,6 +115,40 @@ def card(ctx: SlideCtx) -> BodyResult:
             )
         )
     return BodyResult(groups=[shapes], height=rect.height)
+
+
+def _ghost(ctx: SlideCtx, rect: Rect, *, ink: str, bg: str) -> int:
+    """Draw the card's ``ghost``: its glyph large and faint, centred behind the type.
+
+    For a card whose words name something that has an icon, where there is no room to
+    set the icon beside them. Always decorative — it repeats what the words say.
+    """
+    raw = ctx.body["ghost"]
+    opacity = GHOST_OPACITY
+    if isinstance(raw, dict):
+        unknown = sorted(set(raw) - {"name", "opacity"}, key=str)
+        if unknown:
+            raise LayoutError(
+                f"{_where(ctx)}: 'ghost' takes 'name' and 'opacity', not {unknown[0]!r}"
+            )
+        name = str(raw.get("name") or "").strip()
+        opacity = raw.get("opacity", GHOST_OPACITY)
+    else:
+        name = str(raw or "").strip()
+    if not name:
+        raise LayoutError(f"{_where(ctx)}: 'ghost' names the glyph to draw behind the type")
+    if isinstance(opacity, bool) or not isinstance(opacity, (int, float)) or not 0 < opacity < 1:
+        raise LayoutError(
+            f"{_where(ctx)}: a ghost's 'opacity' runs above 0 and below 1 — at 1 the glyph "
+            f"would be as strong as the type in front of it; got {opacity!r}"
+        )
+    side = min(rect.width, rect.height) * _GHOST_SIZE
+    box = Rect(rect.left + (rect.width - side) / 2, rect.top + (rect.height - side) / 2, side, side)
+    shape = place_icon(ctx.slide, name, box, fill=ink, theme=ctx.theme, opacity=float(opacity))
+    describe(shape, decorative=True)
+    # Faint on purpose: held to no contrast ratio, like any decorative mark.
+    ctx.manifest.record(shape, bg=bg)
+    return shape.shape_id
 
 
 def _settled(ctx: SlideCtx, area: Rect, *, heading: str, copy: str) -> Rect:

@@ -116,9 +116,23 @@ class SlideCtx:
         composited with any scrim. A surface covering only part of the rect is one more
         surface the line crosses, so the answer is the **worst** of them.
         """
+        probe = ink or self.pair.fg
+        return min(
+            self.surfaces(rect, ink=probe, default=default),
+            key=lambda colour: contrast_ratio(probe, colour),
+        )
+
+    def surfaces(
+        self, rect: Rect | None = None, *, ink: str | None = None, default: str | None = None
+    ) -> list[str]:
+        """The colours painted under ``rect``, as hex, one for each picture — what a mark there crosses.
+
+        The slide's paper (or the backdrop's pixels there), then each fill painted over any
+        part of it; a fill covering the whole rect replaces everything beneath.
+        """
         paper = default or self.pair.bg
         if rect is None:
-            return paper
+            return [paper]
         probe = ink or self.pair.fg
         candidates = [paper if self.backdrop is None else self.backdrop.behind(rect, ink=probe)]
         for frame, surface in self.painted:
@@ -133,7 +147,7 @@ class SlideCtx:
             else:
                 colour = surface.behind(shared, ink=probe)
             candidates = [colour] if _covers(solid, rect) else [*candidates, colour]
-        return min(candidates, key=lambda colour: contrast_ratio(probe, colour))
+        return candidates
 
     def ink_at(self, rect: Rect, *, preferred: str, required: float = AA_LARGE) -> tuple[str, str]:
         """The ink that really reads at ``rect``, and the colour it reads on.

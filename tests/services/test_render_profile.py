@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from deckwright.errors import RenderError
+from deckwright.cli import app
+from deckwright.cli._run import run_cli
+from deckwright.errors import RenderError, SpecError
 from deckwright.services import render as render_mod
 
 
@@ -146,12 +148,44 @@ def test_a_relative_input_path_is_resolved_before_soffice_sees_it(tmp_path, monk
 def test_an_input_that_is_not_there_is_named(tmp_path):
     """The no-PDF error used to assert a leftover soffice process as the cause; during
     the run-3 reproduction pgrep found none and the real cause was the path."""
-    with pytest.raises(RenderError, match=r"no deck to render at .*absent\.pptx"):
+    with pytest.raises(SpecError, match=r"no deck to render at .*absent\.pptx"):
         render_mod.render_to_images(tmp_path / "absent.pptx", tmp_path)
 
 
 def test_an_input_that_is_not_there_leaves_no_directory_behind(tmp_path):
     outdir = tmp_path / "render" / "absent"
-    with pytest.raises(RenderError, match="no deck to render at"):
+    with pytest.raises(SpecError, match="no deck to render at"):
         render_mod.render_to_images(tmp_path / "absent.pptx", outdir)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_an_input_that_is_not_there_leaves_the_last_render_alone(tmp_path):
+    outdir = tmp_path / "keep"
+    outdir.mkdir()
+    (outdir / "gone.pdf").write_bytes(b"the last render")
+    with pytest.raises(SpecError, match="no deck to render at"):
+        render_mod.render_to_images(tmp_path / "gone.pptx", outdir)
+    assert (outdir / "gone.pdf").read_bytes() == b"the last render"
+
+
+@pytest.mark.parametrize("deck", ["deck.pptx", "gone.pptx"])
+@pytest.mark.parametrize("outdir", ["afile", "afile/sub", "afile/sub/deeper"])
+def test_an_outdir_that_runs_through_a_file_is_refused_naming_the_file(tmp_path, deck, outdir):
+    (tmp_path / "deck.pptx").write_bytes(b"not really a deck")
+    held = tmp_path / "afile"
+    held.write_text("a file")
+    with pytest.raises(SpecError) as refused:
+        render_mod.render_to_images(tmp_path / deck, tmp_path / outdir)
+    assert str(refused.value) == (
+        f"cannot render into {tmp_path / outdir}: {held} is a file, not a directory"
+    )
+    assert held.read_text() == "a file"
+
+
+def test_a_missing_deck_reaches_the_shell_as_its_message_alone(tmp_path, capfd):
+    with pytest.raises(SystemExit) as stop:
+        run_cli(app, args=["render", str(tmp_path / "gone.pptx")])
+    out, err = capfd.readouterr()
+    assert stop.value.code == 1
+    assert "no deck to render at" in err
+    assert "Traceback" not in out + err

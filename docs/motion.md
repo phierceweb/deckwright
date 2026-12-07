@@ -95,8 +95,16 @@ the theme, so a deck moves the same way throughout and one edit changes every sl
 |---|---|---|---|
 | `animate: together` | slide | 1 for the slide | Every reveal group flattened into one build. |
 | `animate: one_at_a_time` | slide | 1 per group | What a group *is* belongs to the component — a bullet column, a callout row, a stat tile. |
-| `motion.advance: after_previous` | **theme** | 1 for the slide | The first group waits for a click; the rest are `afterEffect` nodes, each starting `beat_ms` after the one before finishes. Deck-wide by design — it is not a slide field. |
+| `motion.advance: after_previous` | **theme** | 1 for the slide | The first group waits for a click; the rest are `afterEffect` steps, each starting `beat_ms` after the one before finishes. Deck-wide by design — it is not a slide field. |
 | `reveals:` | slide | 0 | An `interactiveSeq` fires on clicking a named shape, in any order, and never advances the slide; a click anywhere else on the slide advances it as usual. A trigger placement contributes one `interactiveSeq` per shape it drew, so any part of it is clickable. Chain them — click one to reveal the next — but a ring is refused at build: every placement in it would be waiting on something itself hidden. |
+
+**How a chained group is written.** PowerPoint records an *After Previous* effect as a
+later step *inside* the click it follows: the click's container holds one inner step per
+group, each starting when the steps before it end (`<p:cond delay="…">` on the inner
+step, the beat on the effect itself). A chained group is never a click of its own with a
+delay on it. `add_click_sequence(..., chain={i, …})` chains only the groups named, by
+position, so a slide can spend a click on each of its first steps and then play the rest
+out on its own; `beat_ms` alone chains every group after the first.
 
 `stagger_ms` offsets shapes *within* one click, so it reads very differently in the
 first two rows: across the whole slide under `together`, inside a single group under
@@ -207,6 +215,12 @@ a chart build followed by the slide's other placements on one timeline (`add_cha
 chrome line with `build: last`, whose frame is the last click of the slide's sequence. The interactive sequence is written in
 PowerPoint's own shape, learned back from its save of a deckwright deck — `cancelBubble`,
 an `endSync`, a next-condition on the trigger's own click and no previous-condition.
+
+Short of playback, PowerPoint's own object model reads a written transition back. For
+`fade`, PowerPoint for Mac (AppleScript, `slide show transition`) reports *Fade* at the
+duration `speed:` implies — `fast` 0.5s, `slow` 1.0s. A `<p:transition>` on a template's
+master and layouts is inherited too: a slide added in PowerPoint arrives with it. That
+confirms the effect and duration are read, not how they play.
 
 When something does repair, the recovery is the learn-back loop in
 [`pptx-deck-building.md`](pptx-deck-building.md): author the effect once in real

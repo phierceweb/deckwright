@@ -76,7 +76,8 @@ renders HTML.
 
 `render_to_images(pptx_path, outdir, *, dpi=, soffice=, pdftoppm=, fmt="jpeg")` runs two
 subprocesses, sweeps between them, writes a stamp, and returns the page images sorted. A
-deck that is not at the path raises `RenderError` before anything runs. Both subprocesses
+deck that is not at the path, or an `outdir` that is a file or lies under one, raises
+`SpecError` before anything runs or is removed. Both subprocesses
 run with `check=True` and `capture_output=True`. A binary that is not there raises
 `MissingToolError` naming it, the command that installs it on this platform
 (`install_hint`, which `doctor` uses too) and its `DECKWRIGHT_*` knob; one that exits
@@ -375,7 +376,8 @@ Two consequences follow from the cache being *there* rather than in the service:
 | PNG exists but is empty | `RenderError` | the output path |
 | Document taller than the render canvas | `RenderError` | the height needed and `DECKWRIGHT_SHOT_CANVAS_H` |
 | Probe swallowed, content on the canvas floor | `RenderError` | `DECKWRIGHT_SHOT_CANVAS_H` |
-| No deck at the path given to `render_to_images` | `RenderError` | the path |
+| No deck at the path given to `render_to_images` | `SpecError` | the path |
+| `outdir` is a file, or lies under one | `SpecError` | the directory asked for and the file |
 | `soffice` missing | `MissingToolError` | the binary, the install command and `DECKWRIGHT_SOFFICE` |
 | `soffice` exits non-zero | `RenderError` | the `.pptx` and the soffice command |
 | Conversion produced no PDF | `RenderError` | the PDF path expected and the two usual causes |

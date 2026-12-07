@@ -62,7 +62,7 @@ def from_manifest(deck: Path, prs) -> Built:
             )
             for s in slides
         }
-    except (ValueError, KeyError, TypeError):  # SpecError among them
+    except (ValueError, KeyError, TypeError, OverflowError):  # SpecError among them
         return Built()
     deck_slides = [drawn(slide) for slide in prs.slides]
     matched = matched_slides(deck_slides, {s["index"]: recorded(s.get("shapes")) for s in slides})

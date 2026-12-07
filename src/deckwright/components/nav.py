@@ -19,8 +19,7 @@ _FIELDS = ("items", "active", "color")
 
 # The active label against the rest: emphasis at caption size without disturbing the row.
 _ACTIVE_SCALE = 1.18
-# Below this against the slide's own paper a label is not there at all — the floor
-# `_shape.stroke` holds an author-named line to.
+# Below this against the slide's own paper a label is not there at all.
 _MIN_VISIBLE_RATIO = 1.2
 
 
@@ -31,9 +30,8 @@ def _where(ctx: SlideCtx) -> str:
 def _active_ink(ctx: SlideCtx, box: Rect, size_pt: float) -> tuple[str, str]:
     """The active label's colour, as hex.
 
-    Same policy as :func:`deckwright.components._shape.stroke`: a named role is used as asked
-    and refused only when invisible; the default gives way to the slide's own ink when the
-    accent does not read at this size.
+    A named role is used as asked and refused only when invisible; the default gives way to
+    the slide's own ink when the accent does not read at this size.
     """
     named = ctx.body.get("color")
     if named is None:

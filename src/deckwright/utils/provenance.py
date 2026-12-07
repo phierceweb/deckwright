@@ -8,7 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from deckwright.errors import SpecError
+from deckwright.errors import SpecError, ThemeError
+from deckwright.utils.color import normalize_hex
 
 # What a built deck carries in `dc:identifier`, ahead of its build id.
 BUILD_PREFIX = "deckwright:"
@@ -51,6 +52,16 @@ def _text(value: Any) -> bool:
     return isinstance(value, str)
 
 
+def _colour(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        normalize_hex(value)
+    except ThemeError:
+        return False
+    return True
+
+
 def _listed(check: Callable[[Any], bool]) -> Callable[[Any], bool]:
     return lambda value: isinstance(value, list) and all(check(v) for v in value)
 
@@ -69,6 +80,7 @@ def _canvas(value: Any) -> bool:
 # What a build writes a field as: the test, and how a refusal names it.
 _KINDS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "text": (_text, "text"),
+    "colour": (_colour, "a colour of six hex digits"),
     "number": (_number, "a number"),
     "whole": (_whole, "a whole number"),
     "flag": (lambda v: isinstance(v, bool), "true or false"),
@@ -115,14 +127,14 @@ RECORD_FIELDS: dict[str, tuple[str, str | None, dict[str, str]]] = {
             "font_pt": "number",
             "line_pt": "numbers",
             "space_after_pt": "numbers",
-            "fg": "text",
-            "bg": "text",
+            "fg": "colour",
+            "bg": "colour",
             "rendered": "text",
             "bleed": "flag",
             "plate": "flag",
             "annotation": "flag",
-            "fill": "text",
-            "ground": "text",
+            "fill": "colour",
+            "ground": "colour",
             "alt": "text",
             "decorative": "flag",
             "goto": "text",
@@ -145,8 +157,9 @@ RECORD_FIELDS: dict[str, tuple[str, str | None, dict[str, str]]] = {
 def read_manifest(path: Path, *, records: bool = True) -> dict[str, Any]:
     """The build manifest at ``path``: a JSON object whose slides, if any, each carry their
     own number and, with ``records``, hold their shapes, placements and animations as lists
-    of records, every field of the type a build writes. ``find_manifest`` and ``extract``
-    pass ``records=False``: they read past a damaged list.
+    of records, every field of the type a build writes and one held as null left out.
+    ``find_manifest`` and ``extract`` pass ``records=False``: they read past a damaged list,
+    and get the file as it is written.
 
     Raises:
         SpecError: it cannot be read, is not a JSON object, holds a ``slides`` that is not a
@@ -181,6 +194,7 @@ def read_manifest(path: Path, *, records: bool = True) -> dict[str, Any]:
         for key, (what, namer, fields) in RECORD_FIELDS.items():
             held = slide.get(key)
             if held is None:
+                slide.pop(key, None)
                 continue
             if not (isinstance(held, list) and all(isinstance(r, dict) for r in held)):
                 raise _unreadable(path, f"slide {index}'s {key} is not a list of records")
@@ -192,11 +206,15 @@ def read_manifest(path: Path, *, records: bool = True) -> dict[str, Any]:
 
 
 def _typed(path: Path, held: dict[str, Any], fields: dict[str, str], *, of: str = "") -> None:
-    """Refuse the first of ``fields`` that ``held`` carries as a type no build writes."""
+    """Drop each of ``fields`` that ``held`` carries as null, and refuse the first it carries
+    as a type no build writes."""
     for field, kind in fields.items():
         value = held.get(field)
+        if value is None:
+            held.pop(field, None)
+            continue
         check, wanted = _KINDS[kind]
-        if value is not None and not check(value):
+        if not check(value):
             raise _unreadable(path, f"{field}{of} is {_shown(value)}, not {wanted}")
 
 

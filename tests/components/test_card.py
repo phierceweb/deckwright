@@ -438,3 +438,61 @@ def test_a_card_whose_words_all_fit_is_drawn(ctx_factory):
     ctx = ctx_factory({"card": {"heading": "Plan", "body": "Short words only."}})
     ctx.rect = Rect(1.0, 1.0, 1.6, 4.0)
     assert get_component("card")(ctx).groups
+
+
+def test_a_ghost_is_drawn_between_the_plate_and_the_type(ctx_factory):
+    """Behind the words, not over them: plate, then ghost, then the text frame."""
+    shapes = _draw(ctx_factory({"card": {"heading": "Switchboard", "ghost": "phone_in_talk"}}))
+    assert len(shapes) == 3
+    plate, ghost, text = shapes
+    assert '<a:alpha val="22000"/>' in ghost._element.xml
+    assert "adec:decorative" in ghost._element.xml
+    assert text.has_text_frame and text.text_frame.text == "Switchboard"
+
+
+def test_a_ghost_is_centred_and_takes_most_of_the_plates_short_side(ctx_factory):
+    shapes = _draw(ctx_factory({"card": {"heading": "Bridge", "ghost": "change_history"}}))
+    plate, ghost = shapes[0], shapes[1]
+    short = min(plate.width, plate.height)
+    assert abs(ghost.width - short * 0.8) <= 2
+    assert abs((ghost.left + ghost.width / 2) - (plate.left + plate.width / 2)) <= 2
+    assert abs((ghost.top + ghost.height / 2) - (plate.top + plate.height / 2)) <= 2
+
+
+def test_a_ghost_is_painted_in_the_types_ink_and_arrives_with_its_card(ctx_factory):
+    ctx = ctx_factory({"card": {"heading": "Bridge", "pair": "accent-1", "ghost": "star"}})
+    groups = get_component("card")(ctx).groups
+    ghost = ctx.slide.shapes[1]
+    assert str(ghost.fill.fore_color.rgb) == "2D0937"
+    plate, _, text = (shape.shape_id for shape in ctx.slide.shapes)
+    assert groups == [[(plate, "surface"), (ghost.shape_id, "figure"), (text, "text")]]
+
+
+def test_a_ghost_mapping_without_an_opacity_is_as_faint_as_a_bare_name(ctx_factory):
+    shapes = _draw(ctx_factory({"card": {"heading": "Bridge", "ghost": {"name": "star"}}}))
+    assert '<a:alpha val="22000"/>' in shapes[1]._element.xml
+
+
+def test_a_ghost_mapping_sets_its_own_opacity(ctx_factory):
+    shapes = _draw(
+        ctx_factory(
+            {"card": {"heading": "Assistant", "ghost": {"name": "psychology", "opacity": 0.3}}}
+        )
+    )
+    assert '<a:alpha val="30000"/>' in shapes[1]._element.xml
+
+
+@pytest.mark.parametrize(
+    ("ghost", "match"),
+    [
+        ({"name": "psychology", "opacity": 1}, "below 1"),
+        ({"name": "psychology", "opacity": True}, "below 1"),
+        ({"name": "psychology", "opacity": 0}, "above 0"),
+        ({"name": "psychology", "size": 2}, "takes 'name' and 'opacity'"),
+        ({"name": "psychology", "size": 2, 3: "x"}, "takes 'name' and 'opacity'"),
+        ("", "names the glyph"),
+    ],
+)
+def test_a_ghost_that_cannot_be_faint_or_names_nothing_is_refused(ctx_factory, ghost, match):
+    with pytest.raises(LayoutError, match=match):
+        _draw(ctx_factory({"card": {"heading": "Assistant", "ghost": ghost}}))

@@ -146,6 +146,33 @@ def mark_slides() -> dict[str, dict[str, Any]]:
             }
         ],
     }
+    slides["cards-with-ghosts"] = {
+        # A card whose words name something with a mark, too tight to set it beside them:
+        # the glyph drawn large and faint behind the type, on a light plate and on accents.
+        "title": "Names with their marks ghosted behind them",
+        "place": [
+            {
+                "at": {"cols": "left-third", "rows": {"from": 0, "to": 3}},
+                "card": {"heading": "Carrier", "pair": "accent-1", "ghost": "phone_in_talk"},
+            },
+            {
+                "at": {"cols": "mid-third", "rows": {"from": 0, "to": 3}},
+                "card": {
+                    "heading": "Bridge",
+                    "body": "Media in, media out.",
+                    "ghost": {"name": "change_history", "opacity": 0.3},
+                },
+            },
+            {
+                "at": {"cols": "right-third", "rows": {"from": 0, "to": 3}},
+                "card": {"heading": "Assistant", "pair": "accent-2", "ghost": "psychology"},
+            },
+            {
+                "at": {"cols": "left-third", "rows": {"from": 4, "to": 12}},
+                "icon": {"name": "database", "opacity": 0.2},
+            },
+        ],
+    }
     slides["icon-on-inverse"] = {
         "title": "A mark on the dark side",
         "background": "inverse",

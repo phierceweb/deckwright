@@ -4,8 +4,8 @@ The `deckwright qa` command checks a *built* deck (a `.pptx` plus the build mani
 `bin/run build` writes alongside it) against the automated checks below and writes a
 findings report. This is a distinct layer from the "render and eyeball it" QA
 described in `docs/pptx-deck-building.md` — that loop is a human looking at
-`contact_sheet.png`; this one is a machine reading the manifest and, optionally,
-the rendered PDF text. Run both. Neither replaces the other — see "What this
+`contact_sheet.png`; this one is a machine reading the manifest, the `.pptx` and,
+optionally, a render. Run both. Neither replaces the other — see "What this
 layer cannot catch" below for exactly why.
 
 For AI assistants: [`pptx-deck-building.md`](pptx-deck-building.md) covers the render/QA loop end
@@ -29,7 +29,7 @@ specifically.
 
 ```bash
 bin/run build examples/feature-tour.deck.yaml
-bin/run qa "out/feature-tour/deckwright Feature Tour v15.pptx"
+bin/run qa "out/feature-tour/deckwright Feature Tour.pptx"
 ```
 
 `qa` takes the path to a built `.pptx`. It looks for `<deck>.manifest.json`
@@ -148,11 +148,9 @@ there to measure.
 
 Two skips remove rows from these checks entirely, silently: `contrast` skips
 any record missing a foreground or background colour, and `min-font` skips
-any record whose `font_pt` is `null`. Both are common — the 29-slide feature-tour
-deck's manifest carries 129 native text rows, of which 16 have no recorded
-size and 13 have no colour pair. **A clean `min-font`/`contrast` run does not
-mean every line was measured; it means every line that named a size and a
-colour pair was.**
+any record whose `font_pt` is `null`. Both are common, and the feature tour has rows
+of each. **A clean `min-font`/`contrast` run does not mean every line was measured; it
+means every line that named a size and a colour pair was.**
 
 ## What the manifest records
 
@@ -357,7 +355,7 @@ matter of degree. `min-font`, `render-contrast`, `placeholder`, `font-substitute
 as its row above says. `dead-trigger` is `error` for a reveal that can never fire and
 `warn` for one that reveals what is already on screen.
 
-`beats` is the only `info` finding, and it is emitted for every animated slide rather
+`beats` and `rhythm` are `info`. `beats` is emitted for every animated slide rather
 than only when something is wrong — it is a report of the reveal order, not a fault.
 **So `--fail-on info` exits non-zero on any deck that animates.** That is what
 `--fail-on info` asks for; `--fail-on warn` is the threshold that treats findings as
@@ -365,7 +363,7 @@ faults. Findings are data, not exceptions — a
 deck with findings still builds and `qa` still exits 0 unless you pass `--fail-on`:
 
 ```bash
-bin/run qa "out/feature-tour/deckwright Feature Tour v15.pptx" --fail-on error
+bin/run qa "out/feature-tour/deckwright Feature Tour.pptx" --fail-on error
 ```
 
 exits non-zero only if the worst finding meets or exceeds the named severity

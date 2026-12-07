@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from deckwright.errors import MissingToolError, RenderError
+from deckwright.errors import MissingToolError, RenderError, SpecError
 from deckwright.services.render_fonts import deck_font_files, seed_fonts
 from deckwright.services.render_stamp import matching_render, write_stamp
 from deckwright.utils.env import env_str
@@ -98,7 +98,9 @@ def render_to_images(
         Sorted list of generated image paths.
 
     Raises:
-        RenderError: a binary is missing, or the conversion or rasterization failed.
+        SpecError: there is no deck at ``pptx_path``, or ``outdir`` runs through a file.
+        MissingToolError: a binary is missing.
+        RenderError: the conversion or rasterization failed.
     """
     # soffice runs in its own profile dir, so a relative path on either side would
     # resolve there rather than where the caller meant.
@@ -108,17 +110,15 @@ def render_to_images(
     soffice = env_str(soffice, "DECKWRIGHT_SOFFICE", default=_SOFFICE_DEFAULT)
     pdftoppm = env_str(pdftoppm, "DECKWRIGHT_PDFTOPPM", default=_PDFTOPPM_DEFAULT)
 
+    _refuse_no_place_for_images(outdir)
+    if not pptx_path.is_file():
+        raise SpecError(f"no deck to render at {pptx_path}")
+
     pdf = outdir / f"{pptx_path.stem}.pdf"
     # LibreOffice exits 0 without converting when another process holds its profile.
     # With the previous run's PDF still here that failure is invisible: the pages are
     # re-rasterised from it and reported as this deck's.
     pdf.unlink(missing_ok=True)
-
-    if not pptx_path.is_file():
-        raise RenderError(
-            f"no deck to render at {pptx_path}",
-            context={"pptx": str(pptx_path)},
-        )
     outdir.mkdir(parents=True, exist_ok=True)
     deck_hash = content_hash(pptx_path.read_bytes())
     fonts = deck_font_files(pptx_path)
@@ -207,6 +207,13 @@ def render_to_images(
     write_stamp(outdir, deck_hash=deck_hash, fonts=fonts, pdf=pdf, images=pages, dpi=dpi, fmt=fmt)
     logger.info("render_pptx_done", count=len(pages))
     return [str(p) for p in pages]
+
+
+def _refuse_no_place_for_images(outdir: Path) -> None:
+    """Refuse an output directory that is a file, or that lies under one."""
+    held = next((p for p in (outdir, *outdir.parents) if p.exists()), None)
+    if held is not None and not held.is_dir():
+        raise SpecError(f"cannot render into {outdir}: {held} is a file, not a directory")
 
 
 _EMU_PER_INCH = 914400

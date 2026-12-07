@@ -244,3 +244,45 @@ def test_the_reveal_group_is_the_line_itself(ctx_factory):
 
 def test_the_connector_is_registered():
     assert "connector" in registered_components()
+
+
+def test_a_named_colour_the_paper_hides_is_refused_when_nothing_else_is_behind_it(ctx_factory):
+    """An inverse-ink line on an inverse slide, crossing nothing but the slide: invisible."""
+    ctx = ctx_factory(
+        {"connector": {"from": [0.1, 0.2], "to": [0.9, 0.8], "color": "inverse"}},
+        background="inverse",
+    )
+    with pytest.raises(LayoutError, match="against everything it crosses"):
+        get_component("connector")(ctx)
+
+
+def test_a_named_colour_the_paper_hides_is_kept_across_a_light_panel(ctx_factory):
+    """The same line over a white panel painted on that slide reads — it is the author's
+    choice, measured against what is really behind it, not against the slide's paper."""
+    ctx = ctx_factory(
+        {"connector": {"from": [0.1, 0.5], "to": [0.9, 0.5], "color": "inverse"}},
+        background="inverse",
+    )
+    ctx.painted.append((Rect(0.5, 2.0, 12.0, 3.0), ctx.theme.palette.role("page")))
+    assert str(_line(ctx).line.color.rgb) == ctx.theme.palette.role("inverse")
+
+
+def test_an_elbow_is_measured_against_what_it_crosses_too(ctx_factory):
+    ctx = ctx_factory(
+        {"connector": {"from": [0.1, 0.4], "to": [0.9, 0.6], "kind": "elbow", "color": "inverse"}},
+        background="inverse",
+    )
+    ctx.painted.append((Rect(0.5, 2.0, 12.0, 3.0), ctx.theme.palette.role("page")))
+    assert str(_line(ctx).line.color.rgb) == ctx.theme.palette.role("inverse")
+
+
+@pytest.mark.parametrize("painted", [["page"], ["page", "inverse"]], ids=["onto", "on-and-off"])
+def test_a_named_colour_is_kept_where_any_stretch_of_the_line_shows(ctx_factory, painted):
+    """Hidden on the paper and on a panel of its own colour, seen on the light one between."""
+    ctx = ctx_factory(
+        {"connector": {"from": [0.1, 0.5], "to": [0.9, 0.5], "color": "inverse"}},
+        background="inverse",
+    )
+    for n, role in enumerate(painted):
+        ctx.painted.append((Rect(5.0 + 2 * n, 2.0, 2.0, 3.0), ctx.theme.palette.role(role)))
+    assert str(_line(ctx).line.color.rgb) == ctx.theme.palette.role("inverse")

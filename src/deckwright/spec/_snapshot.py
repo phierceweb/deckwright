@@ -18,6 +18,7 @@ from pw_foundation.exceptions import FlowException
 
 from deckwright.components.card import names_file
 from deckwright.paths import SCRATCH
+from deckwright.spec._glyphback import is_ghost
 from deckwright.spec._origin import counted, token_of
 from deckwright.spec._scalars import SpecLoader
 from deckwright.utils.a11y import described, is_file_name
@@ -46,6 +47,7 @@ _WORDS = {
 }
 _CELL = re.compile(r"r(\d+)c(\d+)")
 _HASHED = 16  # hex digits of a build's spec_hash, as compile.build._digest cuts it
+_MARKS = {"icon", "ghost"}
 _LARGEST = 16 * 1024 * 1024  # bytes; no spec a build kept comes near it
 
 
@@ -198,7 +200,8 @@ def _merged(
     for key in _STATED.get(kept.component, ()):
         fields.pop(key, None)
     if "alt" in _STATED.get(kept.component, ()):
-        fields.update(_description(shapes))
+        ghosts = kept.component in ("card", "icon")
+        fields.update(_description([s for s in shapes if not (ghosts and is_ghost(s))]))
     on_disk = _ON_DISK.get(kept.component)
     if on_disk in fields and on_disk not in stated and names_file(str(fields[on_disk])):
         if kept.component != "card":
@@ -213,6 +216,11 @@ def _merged(
         stated["align"] = [
             given if entry is None else entry for entry, given in zip(read, spec, strict=True)
         ]
+    # A file that names every mark it draws says which of them are ghosts.
+    if kept.component == "icon" and stated:
+        fields.pop("opacity", None)
+    if kept.component == "card" and len(_MARKS & stated.keys()) == len(_MARKS & fields.keys()):
+        fields = {k: v for k, v in fields.items() if k in stated or k not in _MARKS}
     fields.update(stated)
     return {kept.component: fields}, note
 

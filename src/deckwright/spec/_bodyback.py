@@ -9,9 +9,10 @@ from typing import Any
 from pptx.oxml.ns import qn
 
 from deckwright.components.bullets import MARKER
+from deckwright.components.card import GHOST_OPACITY
 from deckwright.components.table import TABLE_DEFAULTS
 from deckwright.spec._chartback import chart_block
-from deckwright.spec._glyphback import glyph_name
+from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
 from deckwright.spec._tree import flat, linked_text, table_grid
 from deckwright.utils.shapes import ALIGN, ANCHOR
 
@@ -129,11 +130,17 @@ def _card(
         run = texts[0].text_frame.paragraphs[0].runs
         body = {"heading" if run and run[0].font.bold else "body": lines[0]}
     marks = [s for s in shapes[1:] if s not in texts]
-    named = glyph_name(marks[0], icons) if len(marks) == 1 else None
-    if named is not None:
-        body["icon"] = named
-    note = "its icon is not in the file by name, so it is left out" if marks and not named else None
-    return {"card": body}, note, lines
+    ghosts = [s for s in marks if is_ghost(s)]
+    unnamed = []
+    for field, drawn in (("icon", [s for s in marks if s not in ghosts]), ("ghost", ghosts)):
+        named = glyph_name(drawn[0], icons) if len(drawn) == 1 else None
+        if named is not None:
+            body[field] = named
+        elif drawn:
+            unnamed.append(f"its {field} is not in the file by name, so it is left out")
+    if "ghost" in body and opacity(ghosts[0]) != GHOST_OPACITY:
+        body["ghost"] = {"name": body["ghost"], "opacity": opacity(ghosts[0])}
+    return {"card": body}, "; ".join(unnamed) or None, lines
 
 
 def _bullets(texts: list[Any]) -> tuple[dict[str, Any] | None, str | None, tuple[str, ...]]:

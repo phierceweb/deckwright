@@ -37,6 +37,106 @@ def test_a_shipped_example_deck_builds(deck, tmp_path, monkeypatch):
     assert result.slides == len(parse_deck(deck).slides)
 
 
+TOUR = EXAMPLES / "feature-tour.deck.yaml"
+COMPONENTS = EXAMPLES.parent / "src/deckwright/components"
+
+
+def _tour_slide(title: str) -> dict:
+    import yaml
+
+    return next(d for d in yaml.safe_load_all(TOUR.read_text()) if d.get("title") == title)
+
+
+def _tiles(title: str) -> dict[str, str]:
+    return {i["label"]: i["value"] for i in _tour_slide(title)["place"][0]["stats"]["items"]}
+
+
+def test_the_tour_states_its_own_build(tmp_path, monkeypatch):
+    """Its "This deck, checked" slide calls four literals this build's own QA run, and its
+    manifest card names fields; a slide added to the tour, a chart left without `alt:` or a
+    manifest key renamed makes them false."""
+    import json
+    import re
+
+    from deckwright.compile import build_deck
+    from deckwright.errors import MissingToolError
+    from deckwright.qa.model import Severity
+    from deckwright.qa.runner import run_qa
+
+    monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path / "themes"))
+    monkeypatch.setenv("DECKWRIGHT_CACHE_DIR", str(tmp_path / "cache"))
+    try:
+        result = build_deck(TOUR, out=tmp_path / "out.pptx")
+    except MissingToolError as e:
+        pytest.skip(str(e))
+    manifest = json.loads(result.manifest.read_text())
+    shapes = [sh for s in manifest["slides"] for sh in s["shapes"]]
+    findings = run_qa(result.deck, render=False).findings
+    assert {k: int(v) for k, v in _tiles("This deck, checked").items()} == {
+        "slides compiled": result.slides,
+        "shapes recorded": len(shapes),
+        "carrying text": sum(1 for sh in shapes if sh.get("text")),
+        "warnings or errors": sum(1 for f in findings if f.severity is not Severity.INFO),
+    }
+    card = _tour_slide("Every build leaves a record")["place"][0]["split"][0]["code"]
+    named = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", " ".join(card["lines"])))
+    recorded = {
+        *manifest,
+        *(k for s in manifest["slides"] for k in s),
+        *(k for sh in shapes for k in sh),
+    }
+    assert named - recorded == set()
+
+
+def test_the_tour_counts_the_library_as_it_stands(tmp_path, monkeypatch):
+    """Its tiles count the built-in theme's roles and ramp and the components shipped, and one
+    chart plots the chart kinds by family; a component or a kind added leaves a number short."""
+    import ast
+    import re
+    from collections import Counter
+
+    from deckwright.charts.native import _CHART_TYPES
+    from deckwright.theme.load import load_theme
+
+    monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path / "themes"))
+    theme = load_theme("base")
+    sources = [p.read_text() for p in sorted(COMPONENTS.glob("[!_]*.py"))]
+    shipped = sum(len(re.findall(r'@component\("[\w-]+"\)', text)) for text in sources)
+    reporting = sum(
+        any(
+            isinstance(node, ast.Call)
+            and getattr(node.func, "id", "") == "BodyResult"
+            and (len(node.args) > 1 or any(k.arg == "height" for k in node.keywords))
+            for node in ast.walk(ast.parse(text))
+        )
+        for text in sources
+    )
+    positioned = _tiles("Nothing here is hand-positioned")
+    assert {k: int(positioned[k]) for k in positioned if k != "inches hand-computed"} == {
+        "semantic colour roles": len(theme.palette.roles),
+        "rungs on the type ramp": len(theme.ramp),
+        "components in the vocabulary": shipped,
+    }
+    geometry = _tiles("Geometry the components can now ask for")
+    assert int(geometry["components reporting their height"]) == reporting
+
+    weighted = _tour_slide("How this catalogue is weighted")
+    chart = weighted["place"][0]["chart"]
+    stems = Counter(kind.split("-")[0] for kind in _CHART_TYPES)
+    families = {
+        row["category"]: sum(
+            stems[s] for s in row["category"].removesuffix(" family").lower().split("/")
+        )
+        for row in chart["data"]
+    }
+    assert {row["category"]: row["value"] for row in chart["data"]} == families
+    assert sum(families.values()) == len(_CHART_TYPES)
+    assert [int(n) for n in re.findall(r"\d+", weighted["subtitle"])] == [len(_CHART_TYPES)]
+    assert sorted(int(n) for n in re.findall(r"\d+", chart["alt"])) == sorted(
+        [len(_CHART_TYPES), *families.values()]
+    )
+
+
 TREATMENTS = EXAMPLES / "title-treatments.deck.yaml"
 
 

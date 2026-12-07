@@ -414,9 +414,10 @@ sits below `compile/` and cannot import it.
 `read_manifest(path)` is the one reader `qa` and `diff` go through. It refuses a manifest
 that is not a JSON object of numbered slides, a record list that is not one, and any field
 held as a type no build writes; `TOP_FIELDS`, `SLIDE_FIELDS` and `RECORD_FIELDS` name each
-field's type. A field that is missing, null or not in the tables is not refused. With
-`records=False`, as `extract` and `find_manifest` call it, only the file's shape and its
-slide numbering are checked.
+field's type, and `normalize_hex` in `utils/color.py` decides what a colour is. A field in
+the tables, or a record list, held as null is left out of what it returns, so every reader
+takes null as missing; a field not in the tables is returned as it is. With `records=False`, as `extract` and `find_manifest` call it, only the file's shape and
+its slide numbering are checked, and the data comes back as the file holds it.
 
 ## What was checked against pw-foundation
 

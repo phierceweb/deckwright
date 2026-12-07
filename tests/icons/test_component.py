@@ -201,3 +201,62 @@ def test_a_plate_still_covers_the_glyph_it_was_drawn_for(ctx_factory):
     assert plate.box.x <= glyph.box.x and plate.box.y <= glyph.box.y
     assert plate.box.x + plate.box.w >= glyph.box.x + glyph.box.w
     assert plate.box.y + plate.box.h >= glyph.box.y + glyph.box.h
+
+
+def test_opacity_ghosts_the_glyph_with_an_alpha_on_its_fill(ctx_factory):
+    """Below 1 the fill carries an alpha, so what is behind the mark shows through it."""
+    xml = _draw(ctx_factory({"icon": {"name": "check", "opacity": 0.25}}))._element.xml
+    assert '<a:alpha val="25000"/>' in xml
+
+
+def test_a_ghosted_preset_shape_carries_the_same_alpha(ctx_factory):
+    xml = _draw(ctx_factory({"icon": {"name": "square", "opacity": 0.4}}))._element.xml
+    assert "<a:prstGeom" in xml and '<a:alpha val="40000"/>' in xml
+
+
+def test_a_solid_icon_writes_no_alpha(ctx_factory):
+    assert "<a:alpha" not in _draw(ctx_factory({"icon": {"name": "check"}}))._element.xml
+
+
+def test_a_ghosted_icon_is_decorative_and_skips_the_contrast_check(ctx_factory):
+    """A ghost repeats what the words beside it say; it is faint on purpose, so it is marked
+    for a screen reader to skip and recorded with no ink for QA to hold to 3:1."""
+    ctx = ctx_factory({"icon": {"name": "check", "opacity": 0.2}})
+    shape = _draw(ctx)
+    assert "decorative" in shape._element.xml
+    assert ctx.manifest.slides[-1].shapes[-1].fg is None
+
+
+@pytest.mark.parametrize(("opacity", "shapes"), [(0.2, 1), (0.99, 1), (1.0, 2)])
+def test_a_ghost_never_lays_a_plate_over_what_it_sits_on(ctx_factory, opacity, shapes):
+    """No colour reads across both halves, so a solid glyph is given a plate. A ghost is there
+    for what shows through it, which a plate would hide."""
+    ctx = ctx_factory({"icon": {"name": "check", "opacity": opacity}})
+    ctx.rect = _NARROW_RECT
+    ctx.painted.append((Rect(_NARROW_RECT.left, _NARROW_RECT.top, 2.267, 0.975), "FFFFFF"))
+    ctx.painted.append((Rect(_NARROW_RECT.left, _NARROW_RECT.top + 0.975, 2.267, 0.975), "000000"))
+    _draw(ctx)
+    assert len(ctx.slide.shapes) == shapes
+
+
+@pytest.mark.parametrize("background", ["page", "inverse"])
+@pytest.mark.parametrize(("ground", "ink"), [("2D0937", "27B94C"), ("27B94C", "2D0937")])
+def test_a_ghost_is_painted_to_read_on_what_lies_under_it(ctx_factory, background, ground, ink):
+    ctx = ctx_factory({"icon": {"name": "check", "opacity": 0.2}}, background=background)
+    ctx.painted.append((ctx.rect, ground))
+    assert str(_draw(ctx).fill.fore_color.rgb) == ink
+
+
+def test_a_ghosted_icon_refuses_alt(ctx_factory):
+    from deckwright.errors import LayoutError
+
+    with pytest.raises(LayoutError, match="takes no 'alt'"):
+        _draw(ctx_factory({"icon": {"name": "check", "opacity": 0.2, "alt": "Checked"}}))
+
+
+@pytest.mark.parametrize("opacity", [0, -0.1, 1.5])
+def test_an_opacity_outside_zero_to_one_is_refused(ctx_factory, opacity):
+    from deckwright.errors import LayoutError
+
+    with pytest.raises(LayoutError, match="'opacity'"):
+        _draw(ctx_factory({"icon": {"name": "check", "opacity": opacity}}))

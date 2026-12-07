@@ -76,8 +76,10 @@ so.
 When a component needs the accent regardless because size and weight carry the
 distinction, do not reach for `ctx.color("accent-1")` and comment around it. Take a
 `color:` field instead, and follow what `_shape.stroke` and `nav` both do: **a role the
-author named is used as asked and refused only when it cannot be seen at all** — under
-about 1.2:1 against the slide's own paper. The default stays guarded, so the component
+author named is used as asked and refused only when it cannot be seen at all** — too close
+to what is under it in lightness and, for a line, in colour. `ctx.surfaces(rect)` lists the
+colours under a rect. `stroke` takes the points a line is drawn through as `path` and reads
+along them; with no `path` it reads the slide's own paper. The default stays guarded, so the component
 is readable for someone who did not think about it and obedient for someone who did. An
 unguarded read hard-coded into the component takes that choice away from every deck.
 

@@ -40,6 +40,8 @@ LOST = (
     "s27.p1.callouts",
     "s28.p1.stats",
 )
+# Its charts: `extract` reads a chart's kind and data from the file and not its `alt:`.
+ALT_FROM_SPEC = tuple(f"s{n}.p1.chart" for n in range(13, 24))
 
 STATED = """theme: base
 title: Stated
@@ -110,13 +112,17 @@ def test_the_tours_placements_come_back_with_the_fields_their_spec_gave_them(tou
         index = int(slide[1:])
         (placed,) = [p for p in spec[index - 1].place if p.component == component]
         assert _entry(slides[index - 1], component)[component] == placed.body, token
+    for token in ALT_FROM_SPEC:
+        index = int(token.split(".")[0][1:])
+        (placed,) = [p for p in spec[index - 1].place if p.component == "chart"]
+        assert _entry(slides[index - 1], "chart")["chart"]["alt"] == placed.body["alt"], token
     named = [
         token
         for line in text.splitlines()
         if line.startswith("# fields the file does not show come from the spec")
         for token in line.split(": ", 1)[1].split(", ")
     ]
-    assert sorted(named) == sorted(LOST)
+    assert sorted(named) == sorted(LOST + ALT_FROM_SPEC)
     assert "drafted as bullets" not in text
     assert "image" in slides[8]["place"][0]  # a document's source is a file beside the spec
 
@@ -213,6 +219,40 @@ def test_a_manifest_with_no_canvas_width_drafts_as_though_there_were_none(own_to
     spoiled, _ = _drafted(own_tour)
     manifest.unlink()
     assert spoiled == _drafted(own_tour)[0]
+
+
+def _drafted_with(deck, spoil):
+    """The draft of ``deck`` with its manifest rewritten, and the manifest put back after."""
+    manifest = deck.with_suffix(".manifest.json")
+    kept = manifest.read_text()
+    data = json.loads(kept)
+    spoil(data)
+    manifest.write_text(json.dumps(data))
+    text, _ = _drafted(deck)
+    manifest.write_text(kept)
+    return text
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda data: data["canvas"].update(w=10**400),
+        lambda data: data["slides"][3]["placements"][0]["box"].update(x=10**400),
+    ],
+    ids=["canvas", "placement"],
+)
+def test_a_manifest_number_no_float_holds_drafts_as_though_there_were_none(own_tour, spoil):
+    spoiled = _drafted_with(own_tour, spoil)
+    own_tour.with_suffix(".manifest.json").unlink()
+    assert spoiled == _drafted(own_tour)[0]
+
+
+def test_a_shapes_number_no_float_holds_drafts_as_a_shape_with_no_box(own_tour):
+    def record(data):
+        return data["slides"][3]["shapes"][0]
+
+    huge = _drafted_with(own_tour, lambda data: record(data)["box"].update(x=10**400))
+    assert huge == _drafted_with(own_tour, lambda data: record(data).pop("box"))
 
 
 def test_a_manifest_saved_with_a_byte_order_mark_is_read(own_tour):

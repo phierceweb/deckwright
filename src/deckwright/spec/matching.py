@@ -88,7 +88,7 @@ def recorded(records: Any) -> Drawn | None:
         box = record.get("box")
         try:
             where = tuple(float(box[key]) for key in "xywh")
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             where = _NOWHERE
         out[str(record.get("name", ""))] = (where, _flat(str(record.get("text") or "")))
     return out

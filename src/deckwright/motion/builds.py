@@ -6,6 +6,10 @@ PowerPoint open the file with "needs repair" and strip the timing.
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
+from deckwright.errors import LayoutError
+
 from deckwright.motion._tree import (
     _A,
     _EFFECTS,
@@ -62,18 +66,32 @@ def add_click_build(slide, target_spids, stagger_ms: int = 0) -> None:
     attach(slide, timing_xml(effects, builds))
 
 
-def add_click_sequence(slide, groups, stagger_ms: int = 0, *, beat_ms: int | None = None) -> None:
+def add_click_sequence(
+    slide,
+    groups,
+    stagger_ms: int = 0,
+    *,
+    beat_ms: int | None = None,
+    chain: Collection[int] = (),
+) -> None:
     """Reveal ``groups`` one per click.
 
     Each group is a list whose items are ``spid`` (default fade), ``(spid, kind)`` with
     ``kind`` in :data:`ENTRANCES`, or ``(spid, kind, paragraph)`` to reveal one paragraph
     of a text box; items in a group reveal together.
     ``stagger_ms`` cascades a group's items in list order on its single click.
-    ``beat_ms`` instead chains every group onto **one** click, each starting that
-    many milliseconds after the previous finishes.
+    ``chain`` names groups, by 0-based position, that start on their own ``beat_ms``
+    (0 when unset) after the group before them finishes, instead of waiting for a click.
+    ``beat_ms`` with no ``chain`` chains every group after the first onto one click.
+
+    A chained group is written the way PowerPoint writes an *After Previous* effect: an
+    inner step of the click it follows, starting when the steps before it end — not a
+    click of its own with a delay on it.
     """
     P, A = _P, _A
-    clickgroups, builds = click_groups_xml(slide, groups, stagger_ms, beat_ms=beat_ms, start_id=3)
+    clickgroups, builds = click_groups_xml(
+        slide, groups, stagger_ms, beat_ms=beat_ms, chain=chain, start_id=3
+    )
     bld = f"<p:bldLst>{builds}</p:bldLst>" if builds else ""
     xml = (
         f'<p:timing xmlns:p="{P}" xmlns:a="{A}"><p:tnLst><p:par>'
@@ -90,11 +108,25 @@ def add_click_sequence(slide, groups, stagger_ms: int = 0, *, beat_ms: int | Non
 
 
 def click_groups_xml(
-    slide, groups, stagger_ms: int = 0, *, beat_ms: int | None = None, start_id: int
+    slide,
+    groups,
+    stagger_ms: int = 0,
+    *,
+    beat_ms: int | None = None,
+    chain: Collection[int] = (),
+    start_id: int,
 ) -> tuple[str, str]:
     """``groups`` as main-sequence click wrappers numbered from ``start_id``, and the
-    ``<p:bldP>`` entries their text-bearing shapes need."""
+    ``<p:bldP>`` entries their text-bearing shapes need. ``beat_ms`` and ``chain`` as
+    :func:`add_click_sequence` takes them."""
     EFFECTS = _EFFECTS
+    chained = set(chain) if chain else set(range(1, len(groups))) if beat_ms is not None else set()
+    if 0 in chained or any(not 0 <= g < len(groups) for g in chained):
+        raise LayoutError(
+            f"chain {sorted(chained)} names a group that cannot follow another: the first "
+            f"group has nothing before it, and there are {len(groups)} groups"
+        )
+    beat = beat_ms or 0
     items = [_item(item) for group in groups for item in group]
     all_spids = list(dict.fromkeys(spid for spid, _, _ in items))
     by_paragraph = {spid for spid, _, para in items if para is not None}
@@ -104,15 +136,22 @@ def click_groups_xml(
         for s in all_spids
         if s in by_paragraph and s in built
     )
-    chained = beat_ms is not None
-    cid = start_id
-    clickgroups = ""
+    # Numbered in document order — click, then its steps, then their effects — as PowerPoint does.
+    ids = iter(range(start_id, 1_000_000))
+    clicks: list[tuple[int, list[str]]] = []  # per click, its id and its inner steps
+    step_start = 0  # when the current inner step starts, from its click
+    step_end = 0  # when everything so far on this click has finished
     for gi, group in enumerate(groups):
-        g_ind, g_zero = cid, cid + 1
-        cid += 2
-        auto = chained and gi > 0
-        gate = f"{beat_ms}" if auto else "indefinite"
+        auto = gi in chained
+        if not auto:
+            clicks.append((next(ids), []))
+            step_start, step_end = 0, 0
+        else:
+            step_start = step_end
+        step_id = next(ids)
+        lead = beat if auto else 0
         effects = ""
+        finish = step_start
         for i, item in enumerate(group):
             spid, kind, para = _item(item)
             target = (
@@ -124,9 +163,9 @@ def click_groups_xml(
             grp = ' grpId="0"' if int(spid) in built else ""
             first = "afterEffect" if auto else "clickEffect"
             node = first if i == 0 else "withEffect"
-            delay = i * stagger_ms
-            e, cset, canim = cid, cid + 1, cid + 2
-            cid += 3
+            delay = lead + i * stagger_ms
+            finish = max(finish, step_start + delay + dur)
+            e, cset, canim = next(ids), next(ids), next(ids)
             effects += (
                 f'<p:par><p:cTn id="{e}" presetID="{pid}" presetClass="entr" presetSubtype="{psub}" fill="hold"{grp} nodeType="{node}">'
                 f'<p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>'
@@ -138,12 +177,16 @@ def click_groups_xml(
                 f"<p:tgtEl>{target}</p:tgtEl></p:cBhvr></p:animEffect>"
                 f"</p:childTnLst></p:cTn></p:par>"
             )
-        clickgroups += (
-            f'<p:par><p:cTn id="{g_ind}" fill="hold"><p:stCondLst><p:cond delay="{gate}"/></p:stCondLst><p:childTnLst>'
-            f'<p:par><p:cTn id="{g_zero}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
-            f"{effects}"
-            f"</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"
+        step_end = max(step_end, finish)
+        clicks[-1][1].append(
+            f'<p:par><p:cTn id="{step_id}" fill="hold"><p:stCondLst><p:cond delay="{step_start}"/></p:stCondLst>'
+            f"<p:childTnLst>{effects}</p:childTnLst></p:cTn></p:par>"
         )
+    clickgroups = "".join(
+        f'<p:par><p:cTn id="{click_id}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst>'
+        f"<p:childTnLst>{''.join(steps)}</p:childTnLst></p:cTn></p:par>"
+        for click_id, steps in clicks
+    )
     return clickgroups, builds
 
 

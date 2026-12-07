@@ -112,7 +112,7 @@ two; they are derived, so regenerate them rather than edit them.
 | Flag | Effect |
 |---|---|
 | `--theme` / `-t` | Theme file. Default: resolved by the spec's `theme:` name against the theme directory. |
-| `--out` / `-o` | Output path, overriding the spec's own `out:`. Must be a `.pptx`: a YAML path, and the spec being compiled above all, is refused rather than written over. A directory, or a path under a file, is refused before anything is written; the same holds for the spec's `out:`. Rebuilding over an existing deck is fine. |
+| `--out` / `-o` | Output path, overriding the spec's own `out:`. Must be a `.pptx`: a YAML path, and the spec being compiled above all, is refused rather than written over. A path that does not end in `.pptx`, a directory, and a path that runs through a file or through a link to nothing are refused before anything is written; the same holds for the spec's `out:`. Rebuilding over an existing deck is fine. |
 | `--keep-layouts` | Keep the template's unused slide layouts and masters, and the media only they reach. Off by default. |
 
 A brand template arrives with every layout its designer drew, and a built deck uses
@@ -120,6 +120,23 @@ one of them. The rest are dropped along with the media nothing else reaches — 
 real template that is most of the file, and one of those layouts is often a format
 Keynote refuses to import. Pass `--keep-layouts` when you intend to hand-edit the
 built deck in PowerPoint and want its other layouts available.
+
+**One build names every refused slide.** When a slide's layout is refused — a `document`
+card taller than its box, a `prose` block that needs more height, a `flow` plate too short,
+a `card` word too wide — the build goes on to the next slide. At the end it prints every
+refusal and exits `1`, writing no deck. One refusal prints as it always has; two or more
+print as one list, each message unchanged under its slide number:
+
+```
+2 slides could not be laid out, so no deck was written:
+  slide 2: slide 2 (component 'prose'): 6 paragraph(s) need 43.76in at this measure but the body rect is only 5.40in — split the slide or shorten the copy
+  slide 3: slide 3 (component 'flow'): a flow needs at least 2 steps to be a sequence — a single step is the 'card' component
+```
+
+A refused slide stops at its first refusal: its later placements are not tried, because its
+reveals and chrome act on what they drew. So a slide with two problems shows the second on
+the next build. Any other failure stops the build at once, and prints alone: refusals found
+on slides before it are not printed with it.
 
 The spec format is [`docs/authoring.md`](authoring.md).
 
@@ -150,7 +167,8 @@ The deck pins nothing — no theme, no words, no placement per capability. Name 
 theme and the same catalogue renders through it.
 
 Read the result with the `.content.md` written beside it rather than by opening every
-slide. If a capability fails against a brand theme the build stops at it; reach for
+slide. If capabilities fail against a brand theme, the build names every slide whose layout
+was refused but stops at any other failure ([`build`](#build--spec-to-deck)); reach for
 `conform`, which builds each alone and reports every failure rather than the first.
 
 ## `render` — deck to images
@@ -177,8 +195,11 @@ the render is the ground truth, not the spec.
 Stale `slide-<n>.<image>` files a previous render wrote are removed first, so a shorter
 deck never leaves orphans from a longer one behind — anything else in the directory,
 including `contact_sheet.png` and `qa.md`, is left alone. Each run gets its own
-LibreOffice profile, so concurrent renders do not silently no-op against a shared lock. A
-deck that is not at the path given is refused before the output directory is created.
+LibreOffice profile, so concurrent renders do not silently no-op against a shared lock.
+
+A deck that is not at the path given, and an output directory that is a file or lies under
+one, are refused before anything is created or removed: the last render in that directory
+stays as it was.
 
 **The render sets the deck's own typefaces.** Before converting, `render` reads every face
 the deck names — its theme's font scheme, and the runs, bullets and charts on its masters,
@@ -413,13 +434,13 @@ deck deckwright built comes back as its placements, not only its words.
 
 | Placement | Comes back as |
 |---|---|
-| `card` | its heading, its body, its icon and its `pair:` |
+| `card` | its heading, its body, its icon, its `ghost:` and its `pair:` |
 | `bullets` | its heading, its items and `columns:` |
 | `prose` | its paragraphs and `cite:` |
 | `table` | its header, its rows, its `widths:` when the columns are not an even split, and its `align:`, `valign:` and `rules:` as its cells draw them, each left out at its default |
 | `chart` | its kind and data, read from the values the chart caches |
 | `image` | its picture, in the media folder; its `alt:` or `decorative:`; its `over:` lines, each on the rung its size matches |
-| `icon` | the glyph it draws, by name, with its `ink:`, `size:` and alt text |
+| `icon` | the glyph it draws, by name, with its `ink:`, `size:`, `opacity:` and alt text |
 | `rule`, `panel` | themselves, a rule's orientation and a panel's `pair:` included |
 | any other | with the spec it was built from beside it, itself (below); otherwise bullets of its words — or, holding only a picture like a `document:` does, an `image:` of it — with a comment saying so |
 
@@ -486,6 +507,9 @@ colour, and PowerPoint keeps it. An outline that matches a glyph — from the dr
 own icons, `DECKWRIGHT_ICON_DIR`, or the shipped set — comes back by name, the first of any
 aliases that draw alike; `ink:` comes back when the fill is a role of the drafting theme. An
 outline that matches nothing is named with its alt text, as before.
+
+A glyph is read as a ghost when it is both see-through and marked decorative, as the build
+draws one. An icon only made see-through by hand is read as a solid icon.
 
 **Moved chrome comes back.** A chrome line drawn in a frame of its own, away from where the
 drafting theme would stack it or on another rung, alignment or anchor, drafts as that slide's

@@ -23,7 +23,7 @@ from deckwright.compile.manifest import ManifestRecorder
 from deckwright.compile.prune import prune_unused_layouts
 from deckwright.paths import scratch
 from deckwright.utils.provenance import BUILD_PREFIX
-from deckwright.errors import SpecError, ThemeError
+from deckwright.errors import LayoutError, SpecError, ThemeError
 from deckwright.layouts.compose import render_slide
 from deckwright.layouts.registry import SlideCtx
 from deckwright.layouts.resolve import pick_compose_layout
@@ -71,10 +71,13 @@ def build_deck(
         A :class:`BuildResult` naming the deck, the manifest, and the slide count.
 
     Raises:
-        SpecError: the spec is malformed, or no output path was given.
+        SpecError: the spec is malformed, or the output path is missing or is not one a
+            deck can be written to.
         ThemeError: the theme or its template is missing or malformed, or ``theme``
             was given without ``theme_path``.
         LayoutError: a placement names a component that cannot draw what it was given.
+            Every slide is tried first: one refusal is raised as it was, two or more as
+            one ``LayoutError`` listing each under its slide number.
     """
     if theme is not None and theme_path is None:
         raise ThemeError(
@@ -94,6 +97,7 @@ def build_deck(
         )
     _refuse_a_spec(dest, source=spec.source)
     _refuse_no_place_for_a_file(dest, source=spec.source)
+    _refuse_another_format(dest)
 
     prs = _presentation(theme)
     _drop_template_slides(prs, theme)
@@ -112,6 +116,7 @@ def build_deck(
 
     gotos: list[tuple[Any, str]] = []
     by_id: dict[str, Any] = {}
+    refused: list[tuple[int, LayoutError]] = []
     for slide_spec in spec.slides:
         slide = prs.slides.add_slide(blank)
         if slide_spec.id is not None:
@@ -131,7 +136,13 @@ def build_deck(
             sections=spec.sections,
             base=spec.source.resolve().parent,
         )
-        render_slide(ctx)
+        try:
+            render_slide(ctx)
+        except LayoutError as e:
+            # The rest of a refused slide is not drawn: its reveals and chrome act on what its
+            # placements drew. The other slides are, so one build names every refusal.
+            refused.append((slide_spec.index, e))
+            continue
         mark_east_asian(
             slide,
             ea=theme.ea,
@@ -141,6 +152,8 @@ def build_deck(
         gotos.extend(ctx.gotos)
         if slide_spec.notes:
             set_notes(slide, slide_spec.notes)
+    if refused:
+        raise _refusals(refused)
 
     write_gotos(gotos, slides=by_id)
     if not keep_layouts:
@@ -169,6 +182,16 @@ def build_deck(
     write_beats(manifest.to_dict(), dest.with_suffix(".beats.md"))
     logger.info("deck_built", deck=str(dest), slides=len(spec.slides), theme=theme.name)
     return BuildResult(deck=dest, manifest=manifest_path, slides=len(spec.slides))
+
+
+def _refusals(refused: list[tuple[int, LayoutError]]) -> LayoutError:
+    """One refusal as it was raised; two or more as one error, each under its slide number."""
+    if len(refused) == 1:
+        return refused[0][1]
+    listed = "\n".join(f"  slide {index}: {error}" for index, error in refused)
+    return LayoutError(
+        f"{len(refused)} slides could not be laid out, so no deck was written:\n{listed}"
+    )
 
 
 def _presentation(theme: Theme):
@@ -209,16 +232,32 @@ def _refuse_a_spec(dest: Path, *, source: Path) -> None:
 
 
 def _refuse_no_place_for_a_file(dest: Path, *, source: Path) -> None:
-    """Refuse an output path that is a directory, or that lies under a file."""
-    if dest.is_dir():
+    """Refuse an output path that is a directory, or that runs through a file or a link to
+    nothing."""
+    place = Path()
+    for part in dest.parts:
+        # `place` is now a parent of what is written.
+        if place.exists() and not place.is_dir():
+            raise SpecError(f"{dest} cannot be written: {place} is a file, not a directory")
+        if place.is_symlink() and not place.exists():
+            raise SpecError(f"{dest} cannot be written: {place} is a link to nothing")
+        # A step up from a directory not there yet is where that directory would go.
+        place = place.parent if part == ".." and not place.exists() else place / part
+    if place.is_dir():
         named = source.stem[:-5] if source.stem.lower().endswith(".deck") else source.stem
         raise SpecError(
             f"{dest} is a directory, and a deck is written to a file — name the .pptx to "
-            f"write in it, as in {dest / f'{named}.pptx'}"
+            f"write in it, as in {place / f'{named}.pptx'}"
         )
-    held = next((p for p in dest.parents if p.exists()), None)
-    if held is not None and not held.is_dir():
-        raise SpecError(f"{dest} cannot be written: {held} is a file, not a directory")
+
+
+def _refuse_another_format(dest: Path) -> None:
+    """Refuse an output path that does not end in ``.pptx``, in capitals or not."""
+    if not dest.name.lower().endswith(".pptx"):
+        raise SpecError(
+            f"{dest} does not end in .pptx, and a deck is written to a file that does — "
+            f"as in {dest}.pptx"
+        )
 
 
 def _keep_source(source: Path, dest: Path) -> None:

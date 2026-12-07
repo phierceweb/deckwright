@@ -1465,3 +1465,10 @@ def test_a_global_iso_element_a_lax_wildcard_reaches_is_judged_and_not_recorded(
 
     assert any("tbl" in e for e in ooxml.validate(root, schema))
     assert f"{{{_DML}}}tbl" not in ooxml.unjudged(root)[1]
+
+
+def test_a_click_sequence_with_a_chained_group_validates(schema):
+    """`chain` makes a group an *After Previous* step inside the click before it."""
+    prs, slide, text, blank, _ = _deck()
+    add_click_sequence(slide, [[text], [blank], [(text, "wiperight")]], chain={2}, beat_ms=200)
+    assert _validate(schema, prs) == []

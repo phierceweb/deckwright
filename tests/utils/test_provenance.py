@@ -116,6 +116,22 @@ def test_a_field_of_the_wrong_type_is_refused_naming_it(tmp_path, spoiled, why):
     assert _refusal(_manifest(tmp_path, **spoiled)) == why
 
 
+@pytest.mark.parametrize("field", ["fg", "bg", "fill", "ground"])
+@pytest.mark.parametrize("value", ["zzz", "FFF", "", "#", "2D09370", "2D093G", 123456])
+def test_a_colour_that_is_not_one_is_refused_naming_it(tmp_path, field, value):
+    path = _manifest(tmp_path, shapes=[{**_SHAPE, field: value}])
+    assert _refusal(path) == (
+        f"{field} of slide 1's shape 's1.p1.card' is {value!r}, not a colour of six hex digits"
+    )
+
+
+@pytest.mark.parametrize("field", ["fg", "bg", "fill", "ground"])
+@pytest.mark.parametrize("value", ["2D0937", "2d0937", "#2D0937", "#2d0937", "000000"])
+def test_a_colour_of_six_hex_digits_is_read_as_written(tmp_path, field, value):
+    path = _manifest(tmp_path, shapes=[{**_SHAPE, field: value}])
+    assert read_manifest(path)["slides"][0]["shapes"][0][field] == value
+
+
 def test_a_long_value_is_cut_short_in_the_refusal(tmp_path):
     path = _manifest(tmp_path, top={"spec": list(range(40))})
     assert _refusal(path) == "spec is [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, …, not text"
@@ -150,6 +166,49 @@ def test_a_missing_null_or_unknown_field_is_read(tmp_path, held):
     assert read_manifest(_manifest(tmp_path, **held))["slides"][0]["index"] == 1
 
 
+_FIELDS = [
+    *((None, field) for field in TOP_FIELDS),
+    *(("slide", field) for field in (*SLIDE_FIELDS, *RECORD_FIELDS)),
+    *((key, field) for key, (_, _, known) in RECORD_FIELDS.items() for field in known),
+]
+
+
+def _with_null(where, field):
+    """A manifest of two slides, each of two records a list, holding ``field`` as null
+    wherever ``where`` says it belongs, and the same manifest without it."""
+    data = {
+        "deck": "d.pptx",
+        "slides": [
+            {"index": index, **{key: [{"later": 1}, {"later": 2}] for key in RECORD_FIELDS}}
+            for index in (1, 2)
+        ],
+    }
+    slides = data["slides"]
+    holders = {None: [data], "slide": slides}.get(
+        where, [record for slide in slides for record in slide.get(where, [])]
+    )
+    for holder in holders:
+        holder.pop(field, None)
+    without = json.loads(json.dumps(data))
+    for holder in holders:
+        holder[field] = None
+    return data, without
+
+
+@pytest.mark.parametrize(("where", "field"), _FIELDS, ids=lambda part: str(part or "top"))
+def test_a_null_field_is_read_as_one_that_is_not_there(tmp_path, where, field):
+    held, without = _with_null(where, field)
+    path = tmp_path / "d.manifest.json"
+    path.write_text(json.dumps(held))
+    assert read_manifest(path) == without
+    assert read_manifest(path, records=False) == held
+
+
+def test_a_null_this_version_does_not_know_is_kept(tmp_path):
+    path = _manifest(tmp_path, shapes=[{**_SHAPE, "later": None}])
+    assert read_manifest(path)["slides"][0]["shapes"] == [{**_SHAPE, "later": None}]
+
+
 def test_extract_reads_past_a_field_of_the_wrong_type(tmp_path):
     path = _manifest(tmp_path, top={"deck_hash": 5}, shapes=[{**_SHAPE, "font_pt": "x"}])
     assert read_manifest(path, records=False)["deck_hash"] == 5
@@ -166,6 +225,8 @@ _WRITTEN_AS = {
     "list[float]": "numbers",
     "Box": "box",
 }
+# Text the build writes as a colour; the dataclass cannot say so.
+_COLOURS = dict.fromkeys(("fg", "bg", "fill", "ground"), "colour")
 
 
 @pytest.mark.parametrize(
@@ -173,7 +234,7 @@ _WRITTEN_AS = {
     [
         (Provenance, TOP_FIELDS, set()),
         (SlideRecord, SLIDE_FIELDS, {"index", *RECORD_FIELDS}),
-        (ShapeRecord, RECORD_FIELDS["shapes"][2], set()),
+        (ShapeRecord, RECORD_FIELDS["shapes"][2], set(_COLOURS)),
         (PlacementRecord, RECORD_FIELDS["placements"][2], set()),
     ],
     ids=["provenance", "slide", "shape", "placement"],
@@ -181,6 +242,12 @@ _WRITTEN_AS = {
 def test_every_field_a_build_records_is_checked_as_the_type_it_is_written(record, table, elsewhere):
     written = {f.name: _WRITTEN_AS[str(f.type)] for f in fields(record) if f.name not in elsewhere}
     assert {name: table.get(name) for name in written} == written
+
+
+def test_a_shapes_four_colours_are_checked_as_colours():
+    known = RECORD_FIELDS["shapes"][2]
+    assert {name: kind for name, kind in known.items() if kind == "colour"} == _COLOURS
+    assert set(_COLOURS) <= {f.name for f in fields(ShapeRecord)}
 
 
 def test_a_long_record_name_is_cut_short_in_the_refusal(tmp_path):

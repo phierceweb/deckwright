@@ -30,7 +30,7 @@ notes: Act one — what a slide is made of.
 ---
 kicker: CHROME
 title: A slide has no layout
-subtitle: Four optional fields, a backdrop, and a list of placements — that is the whole shape
+subtitle: It names the text it carries, the backdrop it sits on, and what to place where
 section: Chrome
 notes: 'There is no layout: key. A slide names the text it carries, the backdrop it sits
 
@@ -45,7 +45,7 @@ place:
     - head: 'kicker, title, subtitle'
       body: The chrome. Every field is optional; an absent field draws nothing at all.
     - head: 'background:'
-      body: page, inverse, or an image — and it picks the contrast-checked colour pair the text uses.
+      body: Any declared pair or an image — and it picks the contrast-checked colour pair the text uses.
     - head: 'place:'
       body: One entry per component, each saying where it goes and what it draws.
     - head: 'extends:'
@@ -70,7 +70,7 @@ place:
       label: semantic colour roles
     - value: '10'
       label: rungs on the type ramp
-    - value: '5'
+    - value: '23'
       label: components in the vocabulary
     caption: The spec says what goes where. The theme owns every colour, size and inch.
 ---
@@ -86,11 +86,13 @@ title: The palette binds onto the template
 subtitle: Semantic roles bind onto slots in the .pptx's own clrScheme — edit the template, the deck
   follows
 section: Theme
-notes: 'A bind: never lists a hex value. It says ink -> dk1, accent-1 -> accent1.
+notes: 'A bind: need not list a hex value. It says ink -> dk1, accent-1 -> accent1.
 
   The loader opens the template and reads what those slots actually are, so the
 
-  YAML cannot drift from the brand file.
+  YAML cannot drift from the brand file. This deck is on the built-in theme, which
+
+  binds nothing: its chips are the defaults.
 
   '
 place:
@@ -103,7 +105,8 @@ place:
     - accent-3
     - muted
     - line
-    caption: Every value above was read out of the .pptx at build time.
+    caption: Read from the live theme at build time. This deck uses the built-in theme, which has no
+      template to bind onto.
 - at: {cols: full, rows: {from: 8, to: 12}}
   split:
   - card:
@@ -121,7 +124,7 @@ place:
   - card:
       pair: inverse
       heading: inverse
-      body: Below AA fails qa, never ships.
+      body: Below AA, qa reports it.
 ---
 kicker: THEME
 title: The grid every placement resolves against
@@ -161,7 +164,7 @@ notes: Act three — the spec format and the escape hatch.
 ---
 kicker: SPEC
 title: A real file, rendered as itself
-subtitle: doc-card places a markdown source as a picture — not a retyped copy
+subtitle: The document component places a markdown source as a picture — not a retyped copy
 section: Spec
 notes: 'This card is docs/qa.md''s own opening lines, screenshotted through headless
 
@@ -176,6 +179,7 @@ place:
     source: ../docs/qa.md
     lines: '1-9'
     max_width: 1500
+    alt: The first nine lines of docs/qa.md, the QA guide, rendered as a page
 ---
 kicker: SPEC
 title: When the spec is not enough
@@ -236,7 +240,7 @@ place:
       - 'foreground / background'
       - 'rendered: native | image'
       - 'animation groups'
-      - 'slide_w, slide_h, theme_path'
+      - 'per deck: canvas size, theme_path'
   - callouts:
       heading: what it buys
       items:
@@ -248,20 +252,18 @@ place:
         body: "Shape ids and names are what a surgical edit to a delivered deck needs."
 ---
 kicker: SPEC
-title: Bullets join the vocabulary
-subtitle: The third body component, exercised for the first time in this deck
+title: Bullets are the plain case
+subtitle: A heading, a number of columns, one bullet per item
 section: Spec
-notes: 'callouts and stats have carried every body slide so far. bullets is the plain
+notes: 'bullets is the plain case — a heading, N columns, one bullet per item — and
 
-  case — a heading, N columns, one bullet per item — and it guards its own
-
-  overflow the same way its siblings do.
+  it guards its own overflow the same way callouts and stats do.
 
   '
 place:
 - at: {cols: full}
   bullets:
-    heading: What ships today
+    heading: Some of what ships
     columns: 2
     items:
     - Callout lists
@@ -288,6 +290,7 @@ place:
 - at: {cols: full}
   chart:
     kind: column
+    alt: Adoption rises each quarter, from 12 in Q1 to 91 in Q4
     data:
     - category: Q1
       value: 12
@@ -312,6 +315,7 @@ place:
 - at: {cols: full}
   chart:
     kind: column-stacked
+    alt: Ads and Organic stacked by quarter, 20 in total in Q1 and 92 in Q4, Organic ahead from Q3
     data:
     - category: Q1
       values:
@@ -343,6 +347,7 @@ place:
 - at: {cols: full}
   chart:
     kind: column-stacked-100
+    alt: The same two channels as shares, with Organic growing from 40% in Q1 to 67% in Q4
     data:
     - category: Q1
       values:
@@ -374,6 +379,7 @@ place:
 - at: {cols: full}
   chart:
     kind: area
+    alt: Cumulative decks built rise from 4 in January to 80 in June
     data:
     - category: Jan
       value: 4
@@ -401,6 +407,7 @@ place:
 - at: {cols: full}
   chart:
     kind: doughnut
+    alt: Adoption by segment, with Enterprise at 38, SMB 29, Individual 21 and Education 12
     data:
     - category: Enterprise
       value: 38
@@ -424,6 +431,7 @@ place:
 - at: {cols: full}
   chart:
     kind: line-markers
+    alt: Signups over six weeks, at 21, 18, 27, 24, 33 and 30, rising overall
     data:
     - category: W1
       value: 21
@@ -453,6 +461,7 @@ place:
 - at: {cols: full}
   chart:
     kind: bar-stacked
+    alt: Support hours as bugs and features, Platform 12 and 20, Growth 18 and 10, Infra 9 and 15
     data:
     - category: Platform
       values:
@@ -480,6 +489,7 @@ place:
 - at: {cols: full}
   chart:
     kind: bar-stacked-100
+    alt: The same hours as shares of each week, with bugs the larger share only for Growth
     data:
     - category: Platform
       values:
@@ -507,6 +517,7 @@ place:
 - at: {cols: full}
   chart:
     kind: area-stacked
+    alt: Web and Mobile stacked by month, growing together from 14 in January to 84 in June
     data:
     - category: Jan
       values:
@@ -541,7 +552,7 @@ notes: 'radar — XL_CHART_TYPE.RADAR. Its plot has no gap_width, and its major
 
   gridlines are the rings and spokes the shape is plotted against — the one
 
-  type _style_axes leaves at python-pptx''s own default instead of driving
+  family _style_axes leaves at python-pptx''s own default instead of driving
 
   from the theme.
 
@@ -557,6 +568,7 @@ place:
 - at: {cols: full}
   chart:
     kind: radar
+    alt: Platform leads Growth on Discovery, Delivery and Docs, and trails on Testing and Support
     data:
     - category: Discovery
       values:
@@ -581,7 +593,7 @@ place:
 ---
 kicker: SPEC
 title: How this catalogue is weighted
-subtitle: Fourteen chart types, one family carrying nearly half of them
+subtitle: All 29 chart types, by family
 section: Spec
 notes: 'pie-exploded — XL_CHART_TYPE.PIE_EXPLODED. Same per-point palette and
 
@@ -594,17 +606,21 @@ place:
 - at: {cols: full}
   chart:
     kind: pie-exploded
+    alt: The 29 chart types by family, XY and bubble 7, bar and column 6, line 6, pie and doughnut 4,
+      area 3 and radar 3, with the XY and bubble wedge marked
     data:
-    - category: Bar/column family
+    - category: Bar/column
       value: 6
-      highlight: true
-    - category: Line family
-      value: 2
-    - category: Area family
-      value: 2
+    - category: Pie/doughnut
+      value: 4
+    - category: Line
+      value: 6
     - category: Radar
-      value: 1
-    - category: Pie family
+      value: 3
+    - category: XY/bubble
+      value: 7
+      highlight: true
+    - category: Area
       value: 3
 ---
 background: inverse
@@ -616,7 +632,7 @@ notes: Act four — the QA layer, built after this deck's first cut.
 ---
 kicker: QA
 title: What the checker catches
-subtitle: Every check reads the manifest the build already writes — no second source of truth
+subtitle: Each check reads the manifest the build writes, the .pptx itself, or a real render
 section: QA
 notes: 'Run as `deckwright qa <deck>.pptx`. The manifest records what the build intended;
 
@@ -641,7 +657,7 @@ kicker: QA
 title: This deck, checked
 subtitle: The numbers below are this build's own QA run, not an illustration
 section: QA
-notes: 'Zero findings is what the built-in palette earns by construction: its weakest
+notes: 'Zero contrast findings is what the built-in palette earns by construction: its weakest
 
   accent measures 6.0:1 on the page, well past the 4.5:1 AA minimum, because every
 
@@ -656,14 +672,14 @@ place:
 - at: {cols: full}
   stats:
     items:
-    - value: '29'
+    - value: '31'
       label: slides compiled
-    - value: '181'
+    - value: '247'
       label: shapes recorded
-    - value: '128'
+    - value: '147'
       label: carrying text
     - value: '0'
-      label: findings
+      label: warnings or errors
     caption: A clean run is not a good deck — the next slide is what these checks cannot see.
 ---
 kicker: QA
@@ -681,7 +697,7 @@ place:
   callouts:
     items:
     - head: Whether it looks good
-      body: Balance, rhythm, and emphasis are not expressible as box arithmetic.
+      body: Balance and emphasis are not expressible as box arithmetic.
     - head: Whether the words are right
       body: The checker compares intended text to rendered text — never to the truth.
     - head: What a picture contains
@@ -695,9 +711,9 @@ subtitle: A body that ends above the logo wedge is entitled to the width the wed
 section: QA
 notes: 'The safe zone is a triangle, so a full-height body must clear its diagonal and
 
-  loses 1.31in. A body that stops at 5.0in never reaches the wedge and keeps the
+  loses 1.33in. A body that stops at 5.0in never reaches the wedge and keeps the
 
-  full content width. Components now request the rect their real height earns.
+  full content width. Only a placement''s own vertical extent counts.
 
   '
 place:
@@ -706,13 +722,14 @@ place:
     items:
     - value: 12.10"
       label: content width, full grid
-    - value: 10.79"
+    - value: 10.77"
       label: what a full-height body keeps
-    - value: 1.31"
+    - value: 1.33"
       label: reclaimed by a shallow body
-    - value: '3'
+    - value: '23'
       label: components reporting their height
-    caption: The component reports how tall it came out; the layout bounds it from that.
+    caption: The component reports how tall it came out; the layout bounds it from that. The inches
+      are from a conformed template with a logo wedge; the base theme reserves none.
 ---
 title: One card, before
 notes: The next slide arrives by morph and carries the same card under the same name.

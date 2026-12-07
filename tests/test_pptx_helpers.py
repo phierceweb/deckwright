@@ -307,3 +307,142 @@ def test_a_drawn_shape_references_no_effect_style(draw, ctx_factory, theme):
     effects = shape.find(f"{qn('p:spPr')}/{qn('a:effectLst')}")
     assert effects is not None
     assert len(effects) == 0
+
+
+def test_a_chained_group_is_an_inner_step_of_the_click_before_it():
+    """PowerPoint writes *After Previous* as a later step inside the previous click, starting
+    when that click's effects end — so two clicks, the second holding two steps."""
+    import re
+
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    from deckwright.motion import add_click_sequence
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    ids = [
+        slide.shapes.add_textbox(Inches(i), Inches(1), Inches(1), Inches(1)).shape_id
+        for i in range(3)
+    ]
+    for i in range(len(ids)):
+        slide.shapes[i].text_frame.text = f"s{i}"
+    add_click_sequence(slide, [[ids[0]], [ids[1]], [ids[2]]], chain={2}, beat_ms=150)
+    xml = slide._element.find(
+        "{http://schemas.openxmlformats.org/presentationml/2006/main}timing"
+    ).xml
+    assert xml.count('delay="indefinite"') == 2
+    assert re.findall(r'nodeType="(clickEffect|afterEffect)"', xml) == [
+        "clickEffect",
+        "clickEffect",
+        "afterEffect",
+    ]
+    # the chained step starts when the fade before it (500ms) ends; its effect waits the beat
+    assert '<p:cond delay="500"/>' in xml and '<p:cond delay="150"/>' in xml
+
+
+def test_timing_nodes_are_numbered_in_document_order():
+    """Root, main sequence, then each click before its steps and each step before its
+    effects — the order PowerPoint numbers them in, chained step included."""
+    import re
+
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    from deckwright.motion import add_click_sequence
+
+    slide = Presentation().slides.add_slide(Presentation().slide_layouts[6])
+    ids = [
+        slide.shapes.add_textbox(Inches(i), Inches(1), Inches(1), Inches(1)).shape_id
+        for i in range(3)
+    ]
+    add_click_sequence(slide, [[ids[0]], [ids[1]], [ids[2]]], chain={2}, beat_ms=150)
+    xml = slide._element.find(
+        "{http://schemas.openxmlformats.org/presentationml/2006/main}timing"
+    ).xml
+    assert [int(n) for n in re.findall(r'<p:cTn id="(\d+)"', xml)] == list(range(1, 17))
+
+
+def test_a_chain_naming_the_first_group_is_refused():
+    import pytest
+    from pptx import Presentation
+
+    from deckwright.errors import LayoutError
+    from deckwright.motion import add_click_sequence
+
+    slide = Presentation().slides.add_slide(Presentation().slide_layouts[6])
+    with pytest.raises(LayoutError, match="first group has nothing before it"):
+        add_click_sequence(slide, [[2], [3]], chain={0})
+
+
+def _steps(groups, **kwargs):
+    """Per click, each inner step as when it starts, and each shape in it with its delay."""
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    from deckwright.motion import add_click_sequence
+
+    slide = Presentation().slides.add_slide(Presentation().slide_layouts[6])
+    box = (Inches(1), Inches(1), Inches(1), Inches(1))
+    ids = {n: slide.shapes.add_textbox(*box).shape_id for n in "abcd"}
+    names = {found: n for n, found in ids.items()}
+    add_click_sequence(slide, [[(ids[n], kind) for n, kind in g] for g in groups], **kwargs)
+    ns = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main"}
+
+    def inside(node):
+        return node.findall("p:cTn/p:childTnLst/p:par", ns)
+
+    def delay(node):
+        return int(node.find("p:cTn/p:stCondLst/p:cond", ns).get("delay"))
+
+    def shape(node):
+        return names[int(node.find(".//p:spTgt", ns).get("spid"))]
+
+    main = slide._element.find(".//p:cTn[@nodeType='mainSeq']/p:childTnLst", ns)
+    return [
+        [(delay(step), {shape(e): delay(e) for e in inside(step)}) for step in inside(click)]
+        for click in main.findall("p:par", ns)
+    ]
+
+
+def test_each_chained_group_starts_when_the_one_before_it_has_finished():
+    """A fade runs 500ms, and a beat is waited before it: 500, then 500 + 400 + 500."""
+    groups = [[("a", "fade")], [("b", "fade")], [("c", "fade")]]
+    assert _steps(groups, beat_ms=400) == [[(0, {"a": 0}), (500, {"b": 400}), (1400, {"c": 400})]]
+
+
+def test_a_chained_group_waits_for_the_longest_effect_and_beats_every_shape_in_it():
+    """The 800ms wipe outlasts the fade listed after it, 100ms later."""
+    groups = [[("a", "wiperight"), ("b", "fade")], [("c", "fade"), ("d", "fade")]]
+    assert _steps(groups, stagger_ms=100, beat_ms=200) == [
+        [(0, {"a": 0, "b": 100}), (800, {"c": 200, "d": 300})]
+    ]
+
+
+def test_the_wait_starts_again_at_each_click():
+    groups = [[(n, "fade")] for n in "abcd"]
+    assert _steps(groups, chain={1, 3}, beat_ms=150) == [
+        [(0, {"a": 0}), (500, {"b": 150})],
+        [(0, {"c": 0}), (500, {"d": 150})],
+    ]
+
+
+def test_a_chain_without_a_beat_waits_for_nothing_more():
+    assert _steps([[("a", "fade")], [("b", "fade")]], chain={1}) == [
+        [(0, {"a": 0}), (500, {"b": 0})]
+    ]
+
+
+def test_a_beat_of_nothing_still_chains_the_groups_onto_one_click():
+    assert _steps([[("a", "fade")], [("b", "fade")]], beat_ms=0) == [
+        [(0, {"a": 0}), (500, {"b": 0})]
+    ]
+
+
+def test_a_chain_naming_a_group_that_is_not_there_is_refused():
+    import pytest
+
+    from deckwright.errors import LayoutError
+
+    with pytest.raises(LayoutError, match="there are 2 groups"):
+        _steps([[("a", "fade")], [("b", "fade")]], chain={2})

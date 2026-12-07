@@ -3,6 +3,68 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.14.0 — 2026-12-15
+
+### Build
+
+- `build` goes on past a slide whose layout is refused and reports every refused slide in one
+  run, each message under its slide number, then exits 1 without writing the deck. A refused
+  slide's later placements are not tried; any other error still stops the build at once.
+- `build` refuses an output path, from `--out` or the spec's `out:`, that does not end in
+  `.pptx` or runs through a link to nothing, before anything is written.
+
+### Render
+
+- `render` refuses a deck that is not there, or an `--outdir` that is a file or lies under one,
+  before it removes the last render's PDF. Both are a `SpecError`; a missing deck was a
+  `RenderError`.
+
+### Marks
+
+- `icon` takes `opacity:` (above 0, up to 1). Below 1 the glyph is a ghost: its fill
+  carries an alpha, it is marked decorative, it gets no plate, it refuses `alt:`, and `qa`
+  holds it to no contrast ratio.
+- `card` takes `ghost:` — a glyph name, or `{name, opacity}` — drawn large and faint
+  between the plate and the type, for words that name something with a mark where the mark
+  will not fit beside them. Always decorative.
+- `extract` reads a ghost back as a card's `ghost:` or an icon's `opacity:`.
+
+### Lines
+
+- A named `color:` on a `connector` or `rule` is refused only when it cannot be seen anywhere
+  along the line, judged against what the line crosses, such as a panel or a picture, and not
+  against the slide's paper alone. A dark arrow across a light panel on a dark slide builds;
+  a line lying wholly on a panel of its own colour is now refused.
+- A named line colour, a table's included, counts as visible when it stands off in lightness or
+  in colour. An orange line on an equally light blue builds.
+- `SlideCtx.surfaces(rect)` lists the colours painted under a rect, one for each picture;
+  `behind()` is the worst of them.
+
+### Motion
+
+- `add_click_sequence` takes `chain=` — the positions of groups that start on their own,
+  `beat_ms` after the group before them, instead of waiting for a click. A slide can spend
+  a click on each early step and then play the rest out.
+- Chained groups (including `motion.advance: after_previous`) are now written the way
+  PowerPoint writes *After Previous*: a later step inside the click they follow, starting
+  when the steps before it end — no longer a click of their own carrying a delay.
+
+### Manifests
+
+- `qa` and `diff` read a manifest field held as null as one that is missing, for every field
+  of the manifest, a slide, a shape, a placement and an animation, and for a slide's lists of
+  them. A null `slides` or slide number is refused, as before.
+- `qa` and `diff` refuse a manifest whose shape records a `fg`, `bg`, `fill` or `ground` that is
+  not six hex digits, naming the field, the shape and the value. `diff` read such a manifest
+  before; `extract` still does.
+- `extract` drafts a deck whose manifest holds a number too large for a float.
+
+### Examples
+
+- `examples/feature-tour.deck.yaml` describes the library as it stands: 23 components, 29 chart
+  kinds by family, its own build's counts. Its charts and its document card carry `alt:`, and
+  `qa --fail-on warn` exits 0 on it.
+
 ## v0.13.0 — 2026-11-23
 
 - `diff` and `qa` refuse a manifest that holds a field as a type no build writes — a `font_pt`

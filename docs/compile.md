@@ -356,7 +356,8 @@ not, and `render_drift` says so outright when the file's hash differs but no sha
    reader's view of the format, and a field nothing documents is a field no check will ever
    consume.
 6. Name its type in `utils/provenance.py` (`RECORD_FIELDS`, `SLIDE_FIELDS` or `TOP_FIELDS`),
-   so `qa` and `diff` refuse a manifest holding it as anything else.
+   so `qa` and `diff` refuse a manifest holding it as anything else, and take a null for the
+   field not being there.
    `tests/utils/test_provenance.py` fails until it is there, for a dataclass field or a key the
    recorder always writes; a key written only for some builds needs its call in that test, and
    a field of a type the test's `_WRITTEN_AS` does not list needs its entry there.

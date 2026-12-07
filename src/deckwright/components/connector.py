@@ -74,7 +74,7 @@ def _elbow(
     builder.add_line_segments([(Inches(x), Inches(y)) for x, y in points[1:]], close=False)
     shape = builder.convert_to_shape()
     shape.fill.background()
-    shape.line.color.rgb = stroke(ctx, _COLOR_DEFAULT)
+    shape.line.color.rgb = stroke(ctx, _COLOR_DEFAULT, path=points)
     shape.line.width = Pt(weight_pt(ctx))
     drop_theme_effects(shape)
     return shape

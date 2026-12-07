@@ -466,6 +466,7 @@ against the slide's — a white card on a dark slide still reads.
 | `pair` | no | `surface` | Any declared palette pair. |
 | `radius` | no | `0.06` | Corner rounding as a fraction of the plate's short side. `0` squares it, `0.5` is a stadium. |
 | `shadow` | no | `false` | Drop the theme's declared shadow behind it. |
+| `ghost` | no | — | A glyph name, drawn large and faint behind the type — or `{name, opacity}` to set its opacity (default `0.22`, below 1). See below. |
 
 ```yaml
 place:
@@ -484,6 +485,19 @@ stadium the corner curve has swept a long way in by the height the first line si
 at, and a fixed inset would leave the leading glyph outside the shape. A card with
 none of the three content fields is refused, naming `panel` — an empty plate is that
 component.
+
+**`ghost` is for words that name something with a mark, where the mark will not fit
+beside them** — a plate reading *Switchboard* in a strip too tight for an icon. The glyph
+is centred on the plate at 80% of its short side, painted in the card's own ink at low
+opacity, and drawn between the plate and the type, so it reads as texture behind the
+words. It is always decorative: it repeats what the words say, so it is marked for a
+screen reader to skip and held to no contrast ratio. `qa` does not measure the words
+against it either, so look at the render when you raise its `opacity`. Where the mark
+*does* fit, set it with `icon:` instead — a ghost is the fallback, not a style.
+
+```yaml
+card: {heading: Switchboard, pair: accent-1, ghost: phone_in_talk}
+```
 
 ### `flow` — a run of steps, joined in order
 
@@ -669,10 +683,14 @@ refused rather than ignored: a horizontal rule reads `anchor` (`top` | `middle` 
 
 **How a stroke gets its colour.** A line has no pair to be checked against, so `rule`
 and `connector` share one rule. A role you name is used as asked, and refused only when
-it is invisible against this slide's paper — a brand's own hairline colour at 2.6:1 is a
-design choice, not a mistake. The **default** has no author behind it, so it must clear
-WCAG's 3:1 non-text minimum or give way to a role that does: the theme's `line` grey is
-right on a dark slide and a ghost on a white one, where the rule takes `muted` instead.
+it cannot be seen **anywhere along the line**, judged against what the line crosses, such
+as the slide, a panel or a picture. So a navy arrow across a white lane on a navy slide
+stands; one lying only on the navy is refused. It is seen where it stands off in lightness
+or in colour: orange shows on an equally light blue. A brand's own hairline colour at
+2.6:1 is a design choice, not a mistake. The **default** has no author behind it, so it
+must clear WCAG's 3:1 non-text minimum against the slide's paper or give way to a role
+that does: the theme's `line` grey is right on a dark slide and a ghost on a white one,
+where the rule takes `muted` instead.
 
 ### `nav` — the deck's sections, with the one you are in marked
 
@@ -699,11 +717,10 @@ place:
     active: Evidence
 ```
 
-**How the active label gets its colour.** The same rule `rule` and `connector` hold for a
-stroke, one layer up: a role you name is used as asked and refused only when it cannot be
-seen at all against this slide's paper. A brand accent that reads at 2.6:1 is a design
-choice, and the active item is a rung larger and bold as well as coloured, so the mark
-never rests on colour alone. The **default** has no author behind it, so it goes through
+**How the active label gets its colour.** A role you name is used as asked and refused
+only when it cannot be seen at all against this slide's paper. A brand accent that reads
+at 2.6:1 is a design choice, and the active item is a rung larger and bold as well as
+coloured, so the mark never rests on colour alone. The **default** has no author behind it, so it goes through
 the guarded accent — which at caption size wants 4.5:1 and mostly will not get it, and
 gives way to the slide's own ink. Name the role when you want the brand colour; leave it
 out when you want the reader to be certain.
@@ -730,6 +747,7 @@ shape.
 | `decorative` | no | `false` | `true` marks the glyph for a screen reader to skip. Refused beside `alt`. |
 | `size` | no | `1.0` | The glyph's side as a fraction of the placement's short side — literally `min(width, height) * size`, so the drawn square is predictable from the rect the placement was given. `1.0` fills the short side; the long side keeps the leftover as margin. |
 | `ink` | no | — | A colour role, painted verbatim. Omit and the mark takes the first brand accent that reads where it lands, falling back to the surface's ink — and, where no colour reads across the box at all, to a plate of the slide's paper behind the glyph (see [icons.md](icons.md#the-colour-a-glyph-is-painted)). That plate is padded around the glyph and clipped to the placement, so it never reaches the placement beside it. |
+| `opacity` | no | `1` | Above 0 and up to 1. Below 1 the glyph is a ghost behind other content: its fill carries an alpha, it is marked decorative, it gets no plate, it refuses `alt`, and QA holds it to no contrast ratio. QA does not measure words set over it either. |
 
 ```yaml
 place:

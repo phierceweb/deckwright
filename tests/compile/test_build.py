@@ -160,6 +160,79 @@ def test_out_under_a_file_is_refused_naming_the_file(project, tmp_path):
     assert str(caught.value) == f"{dest} cannot be written: {held} is a file, not a directory"
 
 
+def _refusal(project, out):
+    """What a build to ``out`` is refused with, having checked that it wrote nothing."""
+    before = sorted(project.rglob("*"))
+    with pytest.raises(SpecError) as caught:
+        build_deck(project / "d.deck.yaml", theme_path=project / "testtheme.yaml", out=out)
+    assert sorted(project.rglob("*")) == before
+    return str(caught.value)
+
+
+@pytest.mark.parametrize("out", ["decks/new/..", "decks/new/deeper/../..", "new/../decks"])
+def test_out_reaching_a_directory_through_one_not_there_is_refused(project, out):
+    (project / "decks").mkdir()
+    assert _refusal(project, project / out) == (
+        f"{project / out} is a directory, and a deck is written to a file — name the .pptx "
+        f"to write in it, as in {project / 'decks' / 'd.pptx'}"
+    )
+
+
+@pytest.mark.parametrize("out", ["held/D.pptx", "new/../held/D.pptx"])
+def test_out_under_a_file_is_refused_however_it_is_reached(project, out):
+    (project / "held").write_text("kept")
+    assert _refusal(project, project / out) == (
+        f"{project / out} cannot be written: {project / 'held'} is a file, not a directory"
+    )
+
+
+@pytest.mark.parametrize(
+    "out", ["gone/D.pptx", "gone/a/b/D.pptx", "gone/../D.pptx", "new/../gone/D.pptx"]
+)
+def test_out_under_a_link_to_nothing_is_refused_naming_the_link(project, out):
+    (project / "gone").symlink_to("nowhere")
+    assert _refusal(project, project / out) == (
+        f"{project / out} cannot be written: {project / 'gone'} is a link to nothing"
+    )
+
+
+@pytest.mark.parametrize("out", ["D", "D.pdf", "D.pptx.bak", "D v1.2", "D.pptm", "new/"])
+def test_out_that_does_not_end_in_pptx_is_refused(project, out):
+    asked = f"{project}/{out}"
+    named = asked.rstrip("/")
+    assert _refusal(project, asked) == (
+        f"{named} does not end in .pptx, and a deck is written to a file that does — "
+        f"as in {named}.pptx"
+    )
+
+
+def test_the_specs_own_out_that_does_not_end_in_pptx_is_refused(project):
+    spec = project / "d.deck.yaml"
+    spec.write_text(spec.read_text().replace("Demo.pptx", "Demo"))
+    with pytest.raises(SpecError, match=r"Demo does not end in \.pptx"):
+        build_deck(spec, theme_path=project / "testtheme.yaml")
+    assert not (project / "out").exists()
+
+
+@pytest.mark.parametrize(
+    "out", ["D.PPTX", "D v1.2.pptx", "new/a/b/D.pptx", "new/../D.pptx", "decks/../D.pptx"]
+)
+def test_out_where_a_deck_can_be_written_builds(project, out):
+    (project / "decks").mkdir()
+    result = build_deck(
+        project / "d.deck.yaml", theme_path=project / "testtheme.yaml", out=project / out
+    )
+    assert result.deck == project / out
+    assert len(Presentation(str(project / out)).slides) == 3
+
+
+def test_out_that_is_itself_a_link_to_nothing_is_replaced(project):
+    dest = project / "D.pptx"
+    dest.symlink_to("nowhere.pptx")
+    build_deck(project / "d.deck.yaml", theme_path=project / "testtheme.yaml", out=dest)
+    assert dest.is_file() and not dest.is_symlink()
+
+
 def test_rebuilding_over_an_existing_deck_is_still_allowed(project):
     """The guard is about specs, not about existence: rebuilding is the normal case and a
     blanket exists-check would break every second build."""

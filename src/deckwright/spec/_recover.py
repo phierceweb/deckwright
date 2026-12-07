@@ -17,7 +17,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from deckwright.spec._bodyback import component_body, text_lines
 from deckwright.spec._figures import Picture, picture
-from deckwright.spec._glyphback import glyph_name
+from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
 from deckwright.spec._motionback import built_spids, read_animate, read_reveals, read_transition
 from deckwright.spec._origin import Origin, origin_of
 from deckwright.spec._snapshot import FROM_SPEC, Kept, supply
@@ -282,7 +282,9 @@ def _icon(
     if size != 1.0:
         fields["size"] = size
     alt, decorative = described(shape)
-    if decorative:
+    if is_ghost(shape):
+        fields["opacity"] = opacity(shape)  # decorative by being faint, and takes no alt
+    elif decorative:
         fields["decorative"] = True
     elif alt and not is_file_name(alt):
         fields["alt"] = alt
