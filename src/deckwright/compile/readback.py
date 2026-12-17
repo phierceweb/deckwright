@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pptx.oxml.ns import qn
 from pw_foundation.log import get_logger
 from pw_foundation.utils.io import atomic_write_text
 
@@ -21,7 +20,8 @@ from deckwright.compile._slides import moved_slides, paired, unmatched
 from deckwright.compile.record import box_of
 from deckwright.errors import SpecError
 from deckwright.motion.transition import read_kind
-from deckwright.spec.matching import drawn, numbers, placed, recorded, unplaced
+from deckwright.spec.matching import drawn, first_number, placed, recorded, unplaced
+from deckwright.spec.resaved import notes_of, restore_title_names
 from deckwright.utils.a11y import described
 from deckwright.utils.deck import open_presentation
 from deckwright.utils.provenance import find_manifest, read_manifest
@@ -66,6 +66,7 @@ def read_back(deck: str | Path, *, manifest: str | Path | None = None) -> Drift:
             f"{path.name} records no slides — nothing to read {deck.name} back against; build "
             f"the spec again and pass the manifest it writes with --manifest"
         )
+    restore_title_names(prs, slides)
     deck_slides = [drawn(slide, unfilled=False) for slide in prs.slides]
     built = {int(s["index"]): recorded(s.get("shapes")) for s in slides}
     matched = paired(
@@ -73,9 +74,9 @@ def read_back(deck: str | Path, *, manifest: str | Path | None = None) -> Drift:
         built,
         kinds=[read_kind(slide._element) for slide in prs.slides],
         built_kinds={int(s["index"]): s.get("transition") for s in slides},
-        notes=[_notes(slide) for slide in prs.slides],
+        notes=[notes_of(slide) for slide in prs.slides],
         built_notes={int(s["index"]): _flat(str(s.get("notes") or "")) for s in slides},
-        firsts=[_first_number(slide) for slide in prs.slides],
+        firsts=[first_number(slide) for slide in prs.slides],
     )
     recorded_by = {int(s["index"]): list(s.get("shapes") or []) for s in slides}
     changes: list[Change] = []
@@ -288,17 +289,3 @@ def write_drift(drift: Drift, path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, render_drift(drift))
     return path
-
-
-def _notes(slide) -> str:
-    frame = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
-    return _flat(frame.text) if frame is not None else ""
-
-
-def _first_number(slide) -> int | None:
-    """The slide number of the first build-named shape the slide draws, bottom of the stack up:
-    a pasted shape lands on top."""
-    for element in slide.shapes._spTree.iter(qn("p:cNvPr")):
-        for found in numbers({str(element.get("name", "")): ((), "")}):
-            return found
-    return None

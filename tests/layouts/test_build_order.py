@@ -87,6 +87,18 @@ def test_a_chrome_line_that_builds_on_a_slide_with_no_animate_is_its_only_click(
     assert [(a["kind"], a["clicks"]) for a in data["animations"]] == [("line_build", 1)]
 
 
+def test_a_title_moved_ahead_of_the_body_still_builds_last(tmp_path):
+    targets, _, slide = _build(
+        tmp_path,
+        "title: Hold the claim\nanimate: one_at_a_time\n"
+        "chrome:\n  title: {at: {cols: full, rows: {from: 9, to: 11}}, build: last}\n"
+        "place:\n  - {at: {cols: full, rows: {from: 0, to: 8}}, card: {heading: Evidence}}\n",
+    )
+    first = next(slide.iter(qn("p:sp")))
+    assert first.find(f".//{qn('p:cNvPr')}").get("name") == "s1.chrome.title"
+    assert targets[0].startswith("s1.p1.card") and targets[-1] == "s1.chrome.title"
+
+
 def test_a_chart_built_by_category_is_followed_by_the_claim_under_it(tmp_path):
     targets, data, slide = _build(
         tmp_path,

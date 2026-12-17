@@ -100,11 +100,20 @@ place by the one after it:
    background, pick the compose layout.** All four before the first slide is added,
    because a slide added first would be deleted by step two and would inherit the
    unflattened background.
-3. **Per slide: `add_slide`, `begin_slide`, build a `SlideCtx`, `render_slide`.** The
-   recorder must be told the slide has started before any component records against it;
+3. **Per slide: `add_slide`, `begin_slide`, build a `SlideCtx`, `render_slide`.** python-pptx
+   clones the compose layout's placeholders onto each slide it adds; the build fills none of
+   them, so they are removed before anything is drawn, and the title placeholder a built
+   slide has is the one
+   [its own title frame](placement.md#the-title-is-the-slides-title-placeholder) becomes.
+   The recorder must be told the slide has started before any component records against it;
    `record()` raises `PreconditionError` otherwise, rather than appending to the previous
    slide's list.
-4. **Save into a `BytesIO`, then `atomic_write_bytes` the payload.** The buffer exists so
+4. **Say what the file is, then save it.** `compile/docprops.py`'s `describe` sets the
+   file's title to the deck's, clears the text a template's properties carried — author,
+   last editor, comments, subject, keywords, category, status, version — and rewrites
+   `docProps/app.xml` to the application, the slide and notes counts and no hidden slides.
+   Dates, revision and language stay the template's, and a template with no `app.xml` gets
+   none. The save goes into a `BytesIO`, and `atomic_write_bytes` writes the payload, so
    `deck_hash` is a digest of exactly the bytes that land on disk. Writing then re-reading
    would hash a file another process could already have touched.
 5. **Set `manifest.provenance`, then write the manifest.** Provenance carries `deck_hash`,
@@ -320,6 +329,12 @@ empty slides. Anything still unmatched is `slide-added`, with a detail saying wh
 `spec/matching.py` reads each slide's shapes; `extract` matches slides there too, by its own
 stricter rules.
 
+Before either matches, `spec/resaved.py` gives a title placeholder LibreOffice renamed
+(`PlaceHolder <n>`) the name its build wrote, in memory, in a deck carrying a build id. It is a
+heuristic: it looks for what says which build slide this is, such as the numbers in the other
+shapes' names and the title's words, and leaves a title in doubt as it is. `extract` then names
+what is left by how the frame is set, such as in several sizes for stacked lines.
+
 Shapes are walked through groups (`matching.placed`, each with its box in slide space) and
 compared from the **deck** side, because one package shape can answer for several records —
 chrome's stacked lines again — and only the deck knows which names the package really
@@ -327,7 +342,8 @@ carries. A shape claims its own record and any record whose name extends its nam
 name before `#`, with a dot: `s1.chrome` claims `s1.chrome.title`, and a table frame
 `…table#1` claims its cells `…table.r1c1`. A record marked `plate` is a shape of its own, so
 `s1.chrome` does not claim `s1.chrome.kicker.plate`. A layout placeholder nobody filled —
-no words, no fill or outline of its own — is skipped: the build never records one.
+no words, no fill or outline of its own, and no name a build gave it — is skipped: the build
+never records one.
 
 A move must exceed `_MOVED` (0.01in, twenty times the largest error three-decimal rounding
 can introduce) to count, so float dust is not a move. All four of left, top, width and height

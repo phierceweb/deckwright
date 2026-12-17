@@ -204,7 +204,7 @@ Do not put a `---` before the deck document. A deck needs at least one slide doc
 | `out` | yes, unless `--out` is passed | Where to write the `.pptx`. Relative paths resolve **against the spec file's own directory**. |
 | `sections` | no | The deck's chapter names, in order. Every slide's `section:` must be one of them. |
 | `extends` | no | A Python module registering bespoke components. Resolved relative to the spec file. **It is imported and executed**, before any placement is validated — so building someone else's `.deck.yaml` runs their code on your machine. See [Adding a component](#adding-a-component-the-spec-cannot-express). |
-| `title` | no | Metadata only. The compiler does not draw it — the opening slide's own `title:` is what appears. |
+| `title` | no | The file's own title, in its document properties. Nothing draws it on a slide — the opening slide's own `title:` is what appears — and the first 255 characters are kept. Left out, the file has no title. |
 | `lang` | no | The language the deck's Chinese, Japanese or Korean text is written in, as a tag: `ja`, `ko`, `zh-Hans`, `zh-Hant`, `zh-TW`. See [CJK text](#cjk-text). |
 
 Those six are the whole list. Any other key in the deck document is an error, and the message suggests the field you probably meant.
@@ -346,8 +346,8 @@ Two behaviours follow from giving a line an `at:`:
   `box:` holding a title should write `h: auto`: a fixed depth measured on one theme is too
   shallow on a theme with a larger rung, and the build refuses it there.
 
-Chrome is drawn last, above every placement — that is what makes a reversed-out
-title on a `panel` work:
+Chrome that touches a placement is drawn above it — that is what makes a reversed-out
+title on a `panel` work. Chrome that touches none is read before the body:
 
 ```yaml
 title: Reversed out of a panel

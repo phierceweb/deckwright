@@ -1,0 +1,498 @@
+"""A deck LibreOffice saved: it renames every title placeholder, which is the build's chrome."""
+
+from __future__ import annotations
+
+import copy
+import shutil
+import subprocess
+
+import pytest
+import yaml
+from pptx import Presentation
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls, qn
+from pptx.util import Inches, Pt
+
+from deckwright.compile import build_deck
+from deckwright.compile.readback import read_back
+from deckwright.spec.extract import harvest
+from deckwright.utils.deck import delete_slide
+
+_PANEL = {"at": {"box": {"x": "50%", "y": "50%", "w": "20%", "h": "20%"}}, "panel": {}}
+_STACK = {"kicker": "Where it went", "title": "Costs fell", "subtitle": "Two years on"}
+_OWN = {"title": {"at": {"box": {"x": "10%", "y": "30%", "w": "60%", "h": "30%"}}}}
+
+
+def _build(tmp_path, theme_file, *slides):
+    spec = tmp_path / "x.deck.yaml"
+    spec.write_text(yaml.safe_dump_all([{"theme": str(theme_file)}, *slides]))
+    return build_deck(str(spec), out=str(tmp_path / "x.pptx")).deck
+
+
+def _resave(deck, edit=lambda prs: None):
+    """What LibreOffice's save does to the names, after ``edit``."""
+    prs = Presentation(str(deck))
+    edit(prs)
+    for slide in prs.slides:
+        for mark in slide._element.iter(qn("p:ph")):
+            if mark.get("type") == "title":
+                mark.getparent().getparent()[0].set("name", "PlaceHolder 1")
+    prs.save(str(deck))
+    return deck
+
+
+def _alone(tmp_path, deck):
+    there = tmp_path / "alone"
+    there.mkdir()
+    return shutil.copy(deck, there / "y.pptx")
+
+
+def _type_a_title(slide, *lines):
+    """A title placeholder filled in by hand, its lines in falling sizes."""
+    box = slide.shapes.add_textbox(0, 0, Inches(4), Inches(1))
+    box.text_frame.text = "\n".join(lines)
+    for size, paragraph in zip((40, 20, 10), box.text_frame.paragraphs, strict=False):
+        paragraph.runs[0].font.size = Pt(size)
+    box.name = "Title 1"
+    box._element.nvSpPr.nvPr.insert(0, parse_xml(f'<p:ph {nsdecls("p")} type="title"/>'))
+
+
+def _chrome(slide):
+    return slide.kicker, slide.title, slide.subtitle
+
+
+def _found(deck):
+    return [(c.kind, c.slide, c.shape) for c in read_back(deck).changes]
+
+
+_WORDS = ("Where it went", "Costs fell", "Two years on")
+
+
+@pytest.mark.parametrize("body", [[_PANEL], []], ids=["beside-a-shape", "chrome-only"])
+@pytest.mark.parametrize("style", [{}, {"chrome": _OWN}], ids=["stacked", "own-frame"])
+def test_a_resaved_slide_reads_as_the_build_wrote_it(tmp_path, theme_file, body, style):
+    slide = {**_STACK, **style, "place": body}
+    deck = _build(tmp_path, theme_file, slide)
+    before = _found(deck)
+    _resave(deck)
+
+    assert _found(deck) == before
+    assert _chrome(harvest(deck)[0]) == _WORDS
+    (alone,) = harvest(_alone(tmp_path, deck))
+    assert _chrome(alone) == _WORDS
+    assert [f.field for f in alone.frames] == (["title"] if style else [])
+
+
+def test_ink_drawn_on_a_slide_stops_neither_reading(tmp_path, theme_file):
+    """`p:contentPart` is a shape tag python-pptx lists and cannot build a shape from."""
+    deck = _build(tmp_path, theme_file, {**_STACK, "place": [_PANEL]})
+
+    def ink(prs):
+        tree = prs.slides[0].shapes._spTree
+        tree.insert(2, parse_xml(f'<p:contentPart {nsdecls("p", "r")} r:id="rId9"/>'))
+
+    _resave(deck, ink)
+    assert _found(deck) == []
+    assert _chrome(harvest(deck)[0]) == _WORDS
+
+
+def test_a_moved_slide_holding_only_its_chrome_is_known_by_its_words(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"title": "One"}, _STACK, {"title": "Three"})
+
+    def first_goes_last(prs):
+        slides = prs.slides._sldIdLst
+        slides.append(slides[0])
+
+    assert _found(_resave(deck, first_goes_last)) == [("slide-moved", 1, "slide 1")]
+
+
+def test_slides_titled_alike_are_each_taken_where_they_sit(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, *[{"title": "Same"}] * 3)
+
+    assert _found(_resave(deck)) == []
+
+
+def test_words_never_take_a_slide_the_shapes_of_another_are_numbered_for(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"title": "Same", "place": [_PANEL]}, {"title": "Same"})
+
+    def swap(prs):
+        slides = prs.slides._sldIdLst
+        slides.append(slides[0])
+
+    assert [kind for kind, *_ in _found(_resave(deck, swap))] == ["slide-moved"]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ({"place": [_PANEL]}, {}),
+        ({}, {"transition": "morph", "place": [{**_PANEL, "morph": "m"}]}),
+        ({"notes": "Say this."}, {}),
+    ],
+    ids=["its-other-shapes", "its-morph-shapes", "its-notes"],
+)
+def test_of_two_slides_titled_alike_the_rest_of_the_slide_says_which(
+    tmp_path, theme_file, first, second
+):
+    deck = _build(tmp_path, theme_file, {"title": "Same", **first}, {"title": "Same", **second})
+
+    assert _found(_resave(deck, lambda prs: delete_slide(prs, 0))) == [("slide-gone", 1, "slide 1")]
+
+
+def test_a_title_typed_on_a_slide_built_without_one_is_added(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"kicker": "Only", "place": [_PANEL]})
+
+    _resave(deck, lambda prs: _type_a_title(prs.slides[0], "Mine"))
+    assert _found(deck) == [("added", 1, "PlaceHolder 1")]
+
+
+def test_a_title_retyped_or_emptied_by_hand_is_reported_as_that(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, *[{"title": "Costs fell", "place": [_PANEL]}] * 2)
+
+    def edit(prs):
+        prs.slides[0].shapes.title.text_frame.paragraphs[0].runs[0].text = "Costs rose"
+        prs.slides[1].shapes.title.text_frame.paragraphs[0].runs[0].text = ""
+
+    assert _found(_resave(deck, edit)) == [
+        ("retyped", 1, "s1.chrome.title"),
+        ("retyped", 2, "s2.chrome.title"),
+    ]
+
+
+def test_a_slide_added_by_hand_keeps_its_own_title(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, _STACK)
+
+    def add(prs):
+        slide = prs.slides.add_slide(prs.slide_layouts[0])
+        _type_a_title(slide, "Mine", "and mine")
+
+    _resave(deck, add)
+    assert _found(deck) == [("slide-added", 2, "slide 2")]
+    assert _chrome(harvest(deck)[1]) == (None, "Mine and mine", None)
+
+
+def test_a_title_typed_beside_the_one_the_build_drew_takes_no_name(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"title": "Costs fell", "place": [_PANEL]})
+
+    def unmark_and_type(prs):
+        mark = prs.slides[0].shapes.title._element.nvSpPr.nvPr
+        mark.remove(mark[0])
+        _type_a_title(prs.slides[0], "Mine")
+
+    _resave(deck, unmark_and_type)
+    assert ("added", 1, "PlaceHolder 1") in _found(deck)
+
+
+@pytest.mark.parametrize("identifier", ["", "someone-elses:1"])
+def test_a_file_with_no_build_id_is_read_as_it_is(tmp_path, theme_file, identifier):
+    deck = _build(tmp_path, theme_file, _STACK)
+
+    def unsign(prs):
+        prs.core_properties.identifier = identifier
+
+    (slide,) = harvest(_alone(tmp_path, _resave(deck, unsign)))
+    assert _chrome(slide) == (None, " ".join(_WORDS), None)
+
+
+@pytest.mark.parametrize("like_the_build", ["insets", "autofit", "autofit and two insets"])
+def test_a_frame_only_half_like_the_builds_is_not_taken_for_one(
+    tmp_path, theme_file, like_the_build
+):
+    deck = _build(tmp_path, theme_file, _STACK)
+
+    def add(prs):
+        slide = prs.slides.add_slide(prs.slide_layouts[0])
+        _type_a_title(slide, "Mine", "and mine")
+        body = slide.shapes.title.text_frame._txBody.bodyPr
+        assert body.find(qn("a:spAutoFit")) is not None
+        if like_the_build == "autofit and two insets":
+            body.set("lIns", "0")
+            body.set("rIns", "0")
+        if like_the_build == "insets":
+            body.remove(body.find(qn("a:spAutoFit")))
+            for inset in ("lIns", "tIns", "rIns", "bIns"):
+                body.set(inset, "0")
+
+    assert _chrome(harvest(_resave(deck, add))[1]) == (None, "Mine and mine", None)
+
+
+def test_a_placeholder_ahead_of_the_title_is_passed_over(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {**_STACK, "place": [_PANEL]})
+
+    def precede(prs):
+        title = prs.slides[0].shapes.title._element
+        body = copy.deepcopy(title)
+        body.nvSpPr.nvPr[0].set("type", "body")
+        body.nvSpPr.cNvPr.set("name", "PlaceHolder 2")
+        title.addprevious(body)
+
+    _resave(deck, precede)
+    assert _found(deck) == [("added", 1, "PlaceHolder 2")]
+
+
+def test_a_title_libreoffice_did_not_rename_keeps_its_name(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"title": "Costs fell"})
+    prs = Presentation(str(deck))
+    _type_a_title(prs.slides.add_slide(prs.slide_layouts[0]), "Mine", "and mine")
+    prs.save(str(deck))
+
+    assert _chrome(harvest(_alone(tmp_path, deck))[1]) == (None, "Mine and mine", None)
+
+
+def test_a_title_in_paragraphs_of_one_size_is_one_title(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"title": "Costs fell"})
+
+    def split(prs):
+        paragraph = prs.slides[0].shapes.title.text_frame.paragraphs[0]._p
+        paragraph.addnext(copy.deepcopy(paragraph))
+
+    (slide,) = harvest(_alone(tmp_path, _resave(deck, split)))
+    assert _chrome(slide) == (None, "Costs fell Costs fell", None)
+
+
+@pytest.mark.parametrize(("source", "target"), [(0, 1), (1, 0)], ids=["earlier", "later"])
+def test_a_shape_pasted_from_another_slide_is_all_that_is_added(
+    tmp_path, theme_file, source, target
+):
+    slides = [{**_STACK, "place": [_PANEL]}, {**_STACK, "title": "Costs rose", "place": [_PANEL]}]
+    deck = _build(tmp_path, theme_file, *slides)
+
+    def paste(prs):
+        shape = next(s for s in prs.slides[source].shapes if ".panel" in s.name)
+        prs.slides[target].shapes._spTree.append(copy.deepcopy(shape._element))
+
+    _resave(deck, paste)
+    assert _found(deck) == [("added", target + 1, f"s{source + 1}.p1.panel#1")]
+    assert _chrome(harvest(deck)[target]) == tuple(slides[target][k] for k in _STACK)
+
+
+def _retype(prs, slide: int, words: str) -> None:
+    prs.slides[slide].shapes.title.text_frame.paragraphs[0].runs[0].text = words
+
+
+def _swap(prs):
+    _retype(prs, 0, "Two")
+    _retype(prs, 1, "One")
+
+
+@pytest.mark.parametrize(
+    ("edit", "retyped"),
+    [(lambda prs: _retype(prs, 1, "One"), [2]), (_swap, [1, 2])],
+    ids=["as-another", "swapped"],
+)
+def test_a_slide_retitled_as_another_is_still_its_own(tmp_path, theme_file, edit, retyped):
+    sections = {"sections": ["A", "B"]}
+    slides = [
+        {"title": "One", "section": "A", "place": [_PANEL]},
+        {"title": "Two", "section": "B", "place": [_PANEL]},
+    ]
+    spec = tmp_path / "x.deck.yaml"
+    spec.write_text(yaml.safe_dump_all([{"theme": str(theme_file), **sections}, *slides]))
+    deck = _resave(build_deck(str(spec), out=str(tmp_path / "x.pptx")).deck, edit)
+
+    assert _found(deck) == [("retyped", n, f"s{n}.chrome.title") for n in retyped]
+    assert [slide.section for slide in harvest(deck)] == ["A", "B"]
+
+
+@pytest.mark.parametrize("gone", [0, 1, 2])
+def test_slides_sharing_a_morph_shape_are_told_apart_by_their_titles(tmp_path, theme_file, gone):
+    still = {"transition": "morph", "place": [{**_PANEL, "morph": "m"}]}
+    deck = _build(tmp_path, theme_file, *[{"title": t, **still} for t in ("Ask", "Tell", "Act")])
+
+    assert _found(_resave(deck, lambda prs: delete_slide(prs, gone))) == [
+        ("slide-gone", gone + 1, f"slide {gone + 1}")
+    ]
+
+
+def test_a_slides_own_number_outranks_a_morph_shape_it_lost(tmp_path, theme_file):
+    beside = {"at": {"box": {"x": "10%", "y": "50%", "w": "20%", "h": "20%"}}, "panel": {}}
+    both = {"transition": "morph", "place": [{**_PANEL, "morph": "m"}, beside]}
+    deck = _build(tmp_path, theme_file, {"title": "Agenda"}, {"title": "Agenda", **both})
+
+    def cut(prs):
+        shape = next(s for s in prs.slides[1].shapes if s.name.startswith("m."))
+        shape._element.getparent().remove(shape._element)
+
+    assert _found(_resave(deck, cut)) == [("gone", 2, "m.m.panel#1")]
+
+
+@pytest.mark.parametrize("body", [[_PANEL], []], ids=["beside-a-shape", "chrome-only"])
+def test_a_title_fitted_another_way_is_still_the_builds(tmp_path, theme_file, body):
+    deck = _build(tmp_path, theme_file, {**_STACK, "place": body})
+
+    def refit(prs):
+        properties = prs.slides[0].shapes.title._element.txBody.bodyPr
+        properties.remove(properties.find(qn("a:spAutoFit")))
+        properties.set("lIns", "91440")
+
+    _resave(deck, refit)
+    assert _found(deck) == []
+    assert _chrome(harvest(deck)[0]) == _WORDS
+
+
+def test_a_title_named_by_hand_is_left_beside_a_placeholder_libreoffice_named(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, _STACK)
+    prs = Presentation(str(deck))
+    slide = prs.slides.add_slide(prs.slide_layouts[0])
+    _type_a_title(slide, *_WORDS)
+    slide.shapes.add_textbox(0, 0, Inches(1), Inches(1)).name = "PlaceHolder 2"
+    delete_slide(prs, 0)
+    prs.save(str(deck))
+
+    (slide,) = harvest(deck)
+    assert _chrome(slide) == (None, " ".join(_WORDS), None)
+
+
+@pytest.mark.parametrize("bared", [0, 1])
+def test_a_slide_left_with_only_its_title_is_not_one_still_in_the_deck(tmp_path, theme_file, bared):
+    deck = _build(tmp_path, theme_file, *[{"title": "Agenda", "place": [_PANEL]}] * 2)
+
+    def cut(prs):
+        shape = next(s for s in prs.slides[bared].shapes if ".panel" in s.name)
+        shape._element.getparent().remove(shape._element)
+
+    assert _found(_resave(deck, cut)) == [("gone", bared + 1, f"s{bared + 1}.p1.panel#1")]
+
+
+def _sectioned(tmp_path, theme_file, *slides):
+    """A deck whose every slide is in a section of its own, ``S1`` on."""
+    head = {"theme": str(theme_file), "sections": [f"S{n}" for n in range(1, len(slides) + 1)]}
+    sections = [{**slide, "section": f"S{n}"} for n, slide in enumerate(slides, start=1)]
+    spec = tmp_path / "x.deck.yaml"
+    spec.write_text(yaml.safe_dump_all([head, *sections]))
+    return build_deck(str(spec), out=str(tmp_path / "x.pptx")).deck
+
+
+@pytest.mark.parametrize("lines", [["Mine"], ["Mine", "and mine"]], ids=["one-line", "two"])
+def test_a_slide_given_a_title_keeps_its_section(tmp_path, theme_file, lines):
+    deck = _sectioned(tmp_path, theme_file, {"title": "One"}, {"place": [_PANEL]})
+
+    (_, slide) = harvest(_resave(deck, lambda prs: _type_a_title(prs.slides[1], *lines)))
+    assert (slide.section, _chrome(slide)) == ("S2", (None, " ".join(lines), None))
+
+
+def test_a_slide_given_another_slides_title_keeps_its_section(tmp_path, theme_file):
+    deck = _sectioned(tmp_path, theme_file, {"title": "One"}, {"place": [_PANEL]})
+
+    def copy_title(prs):
+        title = prs.slides[0].shapes.title._element
+        prs.slides[1].shapes._spTree.append(copy.deepcopy(title))
+
+    assert [s.section for s in harvest(_resave(deck, copy_title))] == ["S1", "S2"]
+
+
+def test_a_title_two_slides_could_claim_is_given_to_neither(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, *[{"title": "Same", "place": [_PANEL]}] * 2)
+
+    def paste(prs):
+        shape = next(s for s in prs.slides[0].shapes if ".panel" in s.name)
+        prs.slides[1].shapes._spTree.append(copy.deepcopy(shape._element))
+
+    assert ("added", 2, "PlaceHolder 1") in _found(_resave(deck, paste))
+
+
+@pytest.mark.parametrize(("source", "target"), [(0, 1), (1, 0)], ids=["earlier", "later"])
+def test_a_shape_pasted_behind_a_slide_takes_no_title_with_it(tmp_path, theme_file, source, target):
+    slides = [{**_STACK, "place": [_PANEL]}, {"title": "Costs rose", "place": [_PANEL]}]
+    deck = _build(tmp_path, theme_file, *slides)
+
+    def paste(prs):
+        shape = next(s for s in prs.slides[source].shapes if ".panel" in s.name)
+        prs.slides[target].shapes._spTree.insert(2, copy.deepcopy(shape._element))
+
+    _resave(deck, paste)
+    assert _found(deck) == [("added", target + 1, f"s{source + 1}.p1.panel#1")]
+    assert _chrome(harvest(deck)[target]) == (_WORDS, (None, "Costs rose", None))[target]
+
+
+def test_an_added_slide_titled_like_another_takes_nothing_of_it(tmp_path, theme_file):
+    deck = _sectioned(tmp_path, theme_file, {"title": "One"}, {"title": "Two", "place": [_PANEL]})
+
+    def add(prs):
+        _type_a_title(prs.slides.add_slide(prs.slide_layouts[0]), "Two")
+        prs.slides._sldIdLst.insert(0, prs.slides._sldIdLst[-1])
+
+    assert _found(_resave(deck, add)) == [("slide-added", 1, "slide 1")]
+    assert [slide.section for slide in harvest(deck)] == [None, "S1", "S2"]
+
+
+def test_a_morph_shape_tells_its_slides_apart_by_where_it_sits(tmp_path, theme_file):
+    def at(x):
+        box = {"box": {"x": x, "y": "50%", "w": "20%", "h": "20%"}}
+        return {
+            "title": "Same",
+            "transition": "morph",
+            "place": [{"at": box, "morph": "m", "panel": {}}],
+        }
+
+    deck = _build(tmp_path, theme_file, at("5%"), at("40%"), at("75%"))
+    assert _found(_resave(deck, lambda prs: delete_slide(prs, 0))) == [("slide-gone", 1, "slide 1")]
+
+
+def test_a_morphing_slide_changed_past_knowing_takes_no_other_slides_name(tmp_path, theme_file):
+    card = {"at": _PANEL["at"], "morph": "m", "card": {"heading": "H"}}
+    deck = _build(
+        tmp_path,
+        theme_file,
+        {"title": "One"},
+        {"title": "Two", "transition": "morph", "place": [card]},
+    )
+
+    def change(prs):
+        delete_slide(prs, 0)
+        shapes = prs.slides[0].shapes
+        shapes.title.text_frame.paragraphs[0].runs[0].text = "Two again"
+        shapes._spTree.remove(shapes[-1]._element)
+
+    assert ("slide-gone", 1, "slide 1") in _found(_resave(deck, change))
+
+
+def test_a_title_nothing_identifies_takes_no_build_slides_section(tmp_path, theme_file):
+    spec = tmp_path / "x.deck.yaml"
+    slides = [{"title": "One", "section": "A"}, {"title": "Two", "section": "B"}]
+    head = {"theme": str(theme_file), "sections": ["A", "B"]}
+    spec.write_text(yaml.safe_dump_all([head, *slides]))
+    deck = build_deck(str(spec), out=str(tmp_path / "x.pptx")).deck
+
+    def change(prs):
+        delete_slide(prs, 0)
+        _retype(prs, 0, "Two again")
+
+    (slide,) = harvest(_resave(deck, change))
+    assert (slide.title, slide.section) == ("Two again", None)
+
+
+def test_a_stack_nothing_identifies_is_still_read_as_its_lines(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, _STACK)
+
+    def retype(prs):
+        prs.slides[0].shapes.title.text_frame.paragraphs[1].runs[0].text = "Costs rose"
+
+    _resave(deck, retype)
+    assert _found(deck) == [("slide-added", 1, "slide 1"), ("slide-gone", 1, "slide 1")]
+    assert _chrome(harvest(deck)[0]) == ("Where it went", "Costs rose", "Two years on")
+
+
+def test_libreoffice_itself_changes_nothing_the_read_back_reports(tmp_path, theme_file):
+    soffice = shutil.which("soffice")
+    if not soffice:
+        pytest.skip("soffice not on this machine")
+    deck = _build(
+        tmp_path, theme_file, _STACK, {**_STACK, "chrome": _OWN}, {**_STACK, "place": [_PANEL]}
+    )
+    out = tmp_path / "saved"
+    subprocess.run(
+        [soffice, f"-env:UserInstallation=file://{tmp_path}/profile", "--headless"]
+        + ["--convert-to", "pptx:Impress MS PowerPoint 2007 XML", "--outdir", str(out), str(deck)],
+        check=True,
+        capture_output=True,
+    )
+    saved = out / deck.name
+    names = [slide.shapes.title.name for slide in Presentation(str(saved)).slides]
+    assert all(name.startswith("PlaceHolder ") for name in names)
+    drift = read_back(saved, manifest=deck.with_suffix(".manifest.json"))
+
+    assert [
+        c for c in drift.changes if c.kind in ("gone", "added", "slide-gone", "slide-added")
+    ] == []
+    assert [_chrome(slide) for slide in harvest(saved)] == [_WORDS] * 3

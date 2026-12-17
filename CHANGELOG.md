@@ -3,6 +3,41 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.15.0 — 2026-12-17
+
+### Titles
+
+- A slide's `title:` is its title placeholder, so PowerPoint lists the slide by it in Outline
+  view, the link picker and custom shows, and a screen reader announces it. Where a kicker or
+  subtitle shares the title's frame, the title PowerPoint lists is all of those lines. The
+  title draws as before, except that a CJK title can take another substitute face where the
+  template's title style names an East Asian face and the theme has no `type.ea` for the
+  script.
+- A slide's kicker, title and subtitle come before the body in reading order, unless one of
+  them, or a plate under one, touches a placement; then they stay on top of it.
+
+### The file
+
+- The file's title is the deck's `title:`, and empty without one. The author, last editor,
+  comments, subject, keywords, category, status and version a template carried are cleared;
+  its dates, revision and language are left.
+- The file's application properties hold the deck's own slide and notes counts and nothing of
+  the template's: no slide titles, fonts, company or template name.
+- A placeholder the template's layout puts on every slide, such as a picture frame, is removed
+  instead of being left empty.
+
+### Reading a deck back
+
+- `diff`, `extract` and `qa` know a slide's title in a deck LibreOffice has saved, which renames
+  the title's frame. Where the deck was edited as well, a title can read as added, or its slide
+  as gone.
+
+### QA
+
+- `slide-title` reads the saved deck: a slide with no title PowerPoint can find is a warning,
+  and a slide titled like an earlier one is an info. A deck built before this release warns on
+  every slide until it is built again.
+
 ## v0.14.0 — 2026-12-15
 
 ### Build

@@ -1,8 +1,9 @@
 """Which of a slide's words are its chrome, and which are body.
 
-A title placeholder outranks a shape named ``s1.chrome.title``, which outranks a line
-read by its position in a stacked ``s1.chrome`` frame; a losing claim keeps its place in
-reading order as body.
+A shape the build named as chrome is read by that name, a placeholder or not. A placeholder
+of any other name outranks one named ``s1.chrome.title``, which outranks a line read by its
+position in a stacked ``s1.chrome`` frame; a losing claim keeps its place in reading order
+as body.
 """
 
 from __future__ import annotations
@@ -35,8 +36,8 @@ _PLACEHOLDER, _NAMED, _STACKED, _BODY = 0, 1, 2, 3
 class _Text:
     """One run of words, the type they are set in, and their claim on a chrome field.
 
-    ``rank`` orders competing claims: a real placeholder outranks a shape name, which
-    outranks a line read by its position in a stacked frame.
+    ``rank`` orders competing claims: a placeholder the build did not name outranks a chrome
+    name, which outranks a line read by its position in a stacked frame.
     """
 
     lines: Lines
@@ -110,13 +111,14 @@ def _claimed(shapes: list) -> frozenset[str]:
     for shape in shapes:
         if isinstance(shape, Unreadable) or not shape.has_text_frame:
             continue
+        if _CHROME_NAME.match(shape.name):
+            fields.update(filter(None, [_named_field(shape)]))
+            continue
         kind = _placeholder_type(shape)
         if kind in _TITLES:
             fields.add("title")
         elif kind is PP_PLACEHOLDER.SUBTITLE:
             fields.add("subtitle")
-        elif (named := _named_field(shape)) is not None:
-            fields.add(named)
     return frozenset(fields)
 
 
@@ -134,21 +136,21 @@ def _leads(bodies: list[_Text], sizes: list[float]) -> bool:
 def _texts(shape, lines: Lines, taken: frozenset[str]) -> list[_Text]:
     """What claim this shape's words have on the slide's chrome fields.
 
-    A deck deckwright built has no title placeholder: its chrome is text boxes named
-    ``s1.chrome.title``, or one ``s1.chrome`` frame stacking several fields.
+    A deck deckwright built names its chrome: a frame ``s1.chrome.title``, or one
+    ``s1.chrome`` frame stacking several fields.
     """
     largest = _largest(shape)
+    if _CHROME_NAME.match(shape.name):
+        if (named := _named_field(shape)) is not None:
+            return [_Text((" ".join(lines),), largest, named, _NAMED)]
+        stacked = _stacked(shape, taken)
+        return [_Text((text,), largest, field, _STACKED) for field, text in stacked.items()]
     kind = _placeholder_type(shape)
     if kind in _TITLES:
         return [_Text(lines, largest, "title", _PLACEHOLDER)]
     if kind is PP_PLACEHOLDER.SUBTITLE:
         return [_Text(lines, largest, "subtitle", _PLACEHOLDER)]
-    if (named := _named_field(shape)) is not None:
-        return [_Text((" ".join(lines),), largest, named, _NAMED)]
-    if _CHROME_NAME.match(shape.name) is None:
-        return [_Text(lines, largest)]
-    stacked = _stacked(shape, taken)
-    return [_Text((text,), largest, field, _STACKED) for field, text in stacked.items()]
+    return [_Text(lines, largest)]
 
 
 def _resolve(texts: list[_Text]) -> tuple[dict[str, str], list[_Text]]:

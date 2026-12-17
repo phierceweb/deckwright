@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 
 from deckwright.cli import app
 from deckwright.compile import build_deck
+from deckwright.compile.readback import read_back
 from deckwright.errors import SpecError
 from deckwright.spec.draft import render_markdown, render_spec
 from deckwright.spec.extract import MAX_GROUP_DEPTH, harvest
@@ -356,7 +357,7 @@ def _named_deck(tmp_path, names: dict[str, str], *, sizes: dict[str, int] | None
 
 
 def test_deckwright_own_chrome_is_read_off_the_shape_names(tmp_path):
-    """A deck deckwright built has no title placeholder — its chrome is named text boxes."""
+    """No placeholder at all, as in a deck built before the title was one."""
     path = _named_deck(
         tmp_path,
         {
@@ -728,6 +729,42 @@ def test_a_chrome_field_deckwright_wrote_comes_back_as_itself(tmp_path, fields):
         name: _CHROME_TEXT[name] for name in fields
     }
     assert slide.blocks == ()
+
+
+def test_a_real_title_placeholder_outranks_the_title_deckwright_marked(tmp_path):
+    """A title pasted in from another deck, beside the build's own: the author's is read."""
+    deck = _chrome_deck(tmp_path, ("title",))
+    prs = Presentation(str(deck))
+    own = prs.slides[0].shapes.title
+    pasted = copy.deepcopy(own._element)
+    own._element.addnext(pasted)
+    pasted.find(f".//{qn('p:cNvPr')}").set("name", "Title 1")
+    pasted.find(f".//{qn('a:t')}").text = "The pasted one"
+    prs.save(str(deck))
+
+    slide = harvest(deck)[0]
+    assert slide.title == "The pasted one"
+    assert slide.blocks == (("Revenue is up",),)
+
+
+@pytest.mark.parametrize(
+    ("fields", "line", "field"),
+    [(("title",), 0, "title"), (("kicker", "title", "subtitle"), 2, "subtitle")],
+)
+def test_a_line_retyped_in_the_title_placeholder_is_reported_and_drafted(
+    tmp_path, fields, line, field
+):
+    deck = _chrome_deck(tmp_path, fields)
+    prs = Presentation(str(deck))
+    prs.slides[0].shapes.title.text_frame.paragraphs[line].runs[0].text = "Retyped by hand"
+    prs.save(str(deck))
+
+    (change,) = read_back(deck).changes
+    assert change.kind == "retyped"
+    assert change.detail.endswith("Retyped by hand'")
+    slide = harvest(deck)[0]
+    words = {name: _CHROME_TEXT[name] for name in fields} | {field: "Retyped by hand"}
+    assert {name: getattr(slide, name) for name in _CHROME_TEXT if getattr(slide, name)} == words
 
 
 def test_a_kicker_over_a_subtitle_keeps_both_lines_and_reads_the_lower_as_the_title(tmp_path):

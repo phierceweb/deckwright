@@ -341,7 +341,9 @@ type:
 The keys are `ja`, `ko`, `zh-Hans` and `zh-Hant`. A script the theme leaves out takes the
 face the template's `fontScheme` names for it in its `a:font script=` entries (`Jpan`,
 `Hang`, `Hans`, `Hant`); most templates name Microsoft faces there. `base` has no template
-and names none, so a viewer's own CJK face sets that text. How a run picks its script is
+and names none, so a viewer's own CJK face sets that text. Name the script where a template's
+title style has an East Asian face of its own, or a title may be set in another substitute
+than the body. How a run picks its script is
 [`authoring.md`](authoring.md#cjk-text).
 
 ## Where the built-in theme lives

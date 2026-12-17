@@ -793,3 +793,22 @@ def test_a_list_built_together_fades_its_box_once(project):
     assert animation["steps"] == [["s1.p1.bullets#1"]]
     xml = Presentation(str(result.deck)).slides[0]._element.xml
     assert xml.count('presetClass="entr"') == 1
+
+
+def test_a_layout_with_a_title_of_its_own_leaves_one_title_and_it_is_the_builds(tmp_path):
+    from tests.utils.test_title import assert_states_every_property
+
+    Presentation().save(str(tmp_path / "brand.pptx"))
+    (tmp_path / "brand.theme.yaml").write_text(
+        "name: brand\ntemplate: brand.pptx\ncompose_layout: Title Only\n"
+    )
+    spec = tmp_path / "d.deck.yaml"
+    spec.write_text(
+        f"theme: {tmp_path / 'brand.theme.yaml'}\nout: out/D.pptx\n---\ntitle: Mine\n"
+        "place:\n  - {at: {cols: full}, card: {heading: H}}\n"
+    )
+    slide = Presentation(str(build_deck(spec).deck)).slides[0]
+    assert slide.slide_layout.name == "Title Only"
+    assert [ph.name for ph in slide.placeholders] == ["s1.chrome.title"]
+    assert "Title 1" not in [s.name for s in slide.shapes]
+    assert_states_every_property(slide.shapes.title)

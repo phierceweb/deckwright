@@ -1472,3 +1472,33 @@ def test_a_click_sequence_with_a_chained_group_validates(schema):
     prs, slide, text, blank, _ = _deck()
     add_click_sequence(slide, [[text], [blank], [(text, "wiperight")]], chain={2}, beat_ms=200)
     assert _validate(schema, prs) == []
+
+
+def _described(**counts) -> bytes:
+    from deckwright.compile.docprops import describe
+
+    prs = Presentation()
+    describe(prs, title="T", **counts)
+    buf = io.BytesIO()
+    prs.save(buf)
+    return zipfile.ZipFile(buf).read("docProps/app.xml")
+
+
+def test_the_extended_properties_the_build_writes_are_valid():
+    assert ooxml.validate_properties(etree.fromstring(_described(slides=3, notes=1))) == []
+
+
+def test_extended_properties_counting_slides_in_words_are_named():
+    """The negative control: the count is judged, not only the element's name."""
+    (fault,) = ooxml.validate_properties(etree.fromstring(_described(slides="three", notes=1)))
+    assert "Slides" in fault and "'three'" in fault
+
+
+def test_a_deck_whose_extended_properties_are_wrong_is_faulted_whole(tmp_path):
+    deck = tmp_path / "d.pptx"
+    Presentation().save(str(deck))
+    part = "docProps/app.xml"
+    assert part in ooxml.validate_deck(deck).valid
+    ooxml.replace_part(deck, part, _described(slides="three", notes=1), deck)
+    (fault,) = ooxml.validate_deck(deck).invalid[part]
+    assert "Slides" in fault

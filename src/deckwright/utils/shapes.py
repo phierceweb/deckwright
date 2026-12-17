@@ -5,6 +5,9 @@ Colors are ``RGBColor``; positions and sizes are in inches.
 
 from __future__ import annotations
 
+from collections.abc import Collection, Sequence
+from typing import Any
+
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
@@ -148,3 +151,19 @@ def bring_to_front(shape) -> None:
     """Move ``shape`` to the top of its slide's z-order — python-pptx exposes no z-order API."""
     el = shape._element
     el.getparent().append(el)
+
+
+def send_behind(shapes: Sequence[Any], *, above: Collection[int]) -> None:
+    """Move ``shapes``, in the order given, to just over the last shape whose id is in
+    ``above`` — or under every shape when none is."""
+    if not shapes:
+        return
+    tree = shapes[0]._element.getparent()
+    moved = [shape._element for shape in shapes]
+    for element in moved:
+        tree.remove(element)
+    floor = [element for element in tree.iter_shape_elms() if element.shape_id in above]
+    # Not the first shape python-pptx lists: it leaves out one inside mc:AlternateContent.
+    at = tree.index(floor[-1] if floor else tree.find(qn("p:grpSpPr"))) + 1
+    for offset, element in enumerate(moved):
+        tree.insert(at + offset, element)

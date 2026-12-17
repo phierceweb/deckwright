@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from pptx import Presentation
 
 from deckwright.compile import build_deck
 from deckwright.qa.chrome import check_chrome_overlap
@@ -114,4 +115,23 @@ def test_a_line_anchored_middle_is_measured_where_its_words_sit(tmp_path, top, r
     found = check_chrome_overlap(json.loads(built.manifest.read_text()), _theme(), deck=built.deck)
     assert [f.detail.split(" can be drawn")[0] for f in found] == (
         ["chrome 'subtitle'"] if reported else []
+    )
+
+
+@pytest.mark.parametrize(("top", "reported"), [("50%", False), ("68%", True)])
+def test_a_title_libreoffice_renamed_is_measured_at_its_own_anchor(tmp_path, top, reported):
+    spec = tmp_path / "m.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: T\nout: out/M.pptx\n---\ntitle: First\n---\ntitle: The claim\n"
+        "chrome:\n  title: {at: {box: {x: 6%, y: 50%, w: 88%, h: 50%}}, anchor: middle}\n"
+        f"place:\n- {{at: {{box: {{x: 6%, y: {top}, w: 40%, h: 12%}}}}, card: {{heading: H}}}}\n"
+    )
+    built = build_deck(spec)
+    prs = Presentation(str(built.deck))
+    for slide in prs.slides:
+        slide.shapes.title.name = "PlaceHolder 1"
+    prs.save(str(built.deck))
+    found = check_chrome_overlap(json.loads(built.manifest.read_text()), _theme(), deck=built.deck)
+    assert [f.detail.split(" can be drawn")[0] for f in found] == (
+        ["chrome 'title'"] if reported else []
     )

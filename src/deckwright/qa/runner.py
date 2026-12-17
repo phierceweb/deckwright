@@ -35,6 +35,7 @@ from deckwright.qa.placeholder import check_placeholder
 from deckwright.qa.rendered_fonts import check_rendered_faces
 from deckwright.qa.report import write_json, write_markdown
 from deckwright.qa.textflow import check_overflow, extract_pages
+from deckwright.qa.titles import check_slide_titles
 from deckwright.services.render import render_to_images, reuse_render
 from deckwright.theme import load_theme
 from deckwright.theme.model import Theme
@@ -182,6 +183,7 @@ def run_qa(
     findings.extend(check_charts(deck))
     findings.extend(check_triggers(deck))
     findings.extend(check_alt_text(deck))
+    findings.extend(check_slide_titles(deck))
     findings.extend(check_links(deck))
     findings.extend(check_link_contrast(deck, data))
 

@@ -40,9 +40,10 @@ def placed(slide) -> list[tuple[Any, tuple[int, int, int, int] | None]]:
 def unplaced(shape) -> bool:
     """A layout placeholder nobody filled: a `p:sp` with no words and nothing of its own that
     paints it — no fill, no outline with a fill, no shape style that references a fill or line.
-    Filled with a picture it is a `p:pic`, with a table or chart a `p:graphicFrame`."""
+    Filled with a picture it is a `p:pic`, with a table or chart a `p:graphicFrame`. The title
+    placeholder a build named is the build's own, emptied or not."""
     element = shape._element
-    if element.tag != qn("p:sp") or not shape.is_placeholder:
+    if element.tag != qn("p:sp") or not shape.is_placeholder or _NUMBERED.match(shape.name):
         return False
     if shape.has_text_frame and shape.text_frame.text.strip():
         return False
@@ -122,6 +123,15 @@ def matched_slides(deck: list[Drawn], built: dict[int, Drawn | None]) -> dict[in
 def numbers(shapes: Drawn) -> set[int]:
     """The slide numbers the shapes are named for."""
     return set(tally(shapes))
+
+
+def first_number(slide) -> int | None:
+    """The slide number of the first build-named shape the slide draws, bottom of the stack up:
+    a pasted shape lands on top."""
+    for element in slide.shapes._spTree.iter(qn("p:cNvPr")):
+        if match := _NUMBERED.match(str(element.get("name", ""))):
+            return int(match[1])
+    return None
 
 
 def tally(shapes: Drawn) -> Counter[int]:

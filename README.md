@@ -1,8 +1,12 @@
-# deckwright
+# <img src="https://raw.githubusercontent.com/phierceweb/deckwright/main/.github/images/icon.png" alt="" width="32" height="32" align="absmiddle"> deckwright
 
 [Project page](https://phierceweb.com/projects/deckwright/)
 
 Tell an AI agent your story; get a branded PowerPoint deck.
+
+![Two versions of one slide: a bar chart of revenue by quarter, then a chart of July, August and September against last year with September highlighted.](https://raw.githubusercontent.com/phierceweb/deckwright/main/.github/images/before-after.png)
+
+<sub>One slide, before and after “Drop the full-year chart. Q3 is where the interesting thing happened — go into it month by month, and show it against last year.” The edit changes the title, the subtitle and the data; deckwright added the second color and the legend. The numbers are made up.</sub>
 
 ## Why deckwright?
 

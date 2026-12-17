@@ -16,7 +16,7 @@ from deckwright.layouts.chrome import (
     chrome_bands,
     statement_fields,
 )
-from deckwright.layouts.chrome_ink import write_chrome
+from deckwright.layouts.chrome_ink import SLACK_IN, overlaps, write_chrome
 from deckwright.layouts.place import (
     Placed,
     check_placements,
@@ -29,18 +29,21 @@ from deckwright.spec._origin import token_of
 from deckwright.spec.model import Placement
 from deckwright.theme.model import Rect
 from deckwright.layouts.motion import apply_click_reveals, apply_reveal, apply_transition
+from deckwright.utils.shapes import send_behind
 
 
 def render_slide(ctx: SlideCtx) -> None:
     """Paint the backdrop, draw every placement, write the chrome, apply the reveal.
 
     The chrome is *placed* first, because the content band starts below the stacked
-    lines, but *drawn* last: a title told to sit on a painted panel has to land on
-    top of it.
+    lines, but *written* last: its ink is settled against what the placements painted, and
+    a title told to sit on a painted panel has to land on top of it. Where it touches no
+    placement it then moves to just over the backdrop, so the title is read first.
     """
     ctx.manifest.origin = f"s{ctx.spec.index}.bg"
     paint_backdrop(ctx)
     ctx.manifest.origin = None
+    backdrop = {s.shape_id for s in ctx.slide.shapes}
     bands = _chrome(ctx)
     if ctx.spec.chrome_preset == "side":
         # The chrome is a rail, not a header: the body takes the columns beside it.
@@ -71,9 +74,16 @@ def render_slide(ctx: SlideCtx) -> None:
         drawn.append((placement, made))
         if not placement.still:
             groups.extend(made)
-    framed = write_chrome(ctx, bands)
+    before = {s.shape_id for s in ctx.slide.shapes}
+    taken = [item.rect for item in placed]
+    # A placement can draw past its box: a `grid` starts at the theme's first column.
+    taken += [_extent(s) for s in ctx.slide.shapes if s.shape_id not in backdrop]
+    chrome = write_chrome(ctx, bands)
+    if not any(overlaps(extent, rect) for extent in chrome.extents for rect in taken):
+        own = [s for s in ctx.slide.shapes if s.shape_id not in before]
+        send_behind(own, above=backdrop)
     last: list[list[RevealItem]] = [
-        [(framed[band.name], "text")] for band in bands if band.field.build == "last"
+        [(chrome.framed[band.name], "text")] for band in bands if band.field.build == "last"
     ]
     if any(p.reveals for p, _ in drawn):
         if last:
@@ -154,6 +164,15 @@ def _chrome_fields(ctx: SlideCtx) -> dict[str, ChromeField]:
 
 
 _EMU_PER_INCH = 914400
+
+
+def _extent(shape) -> Rect:
+    """The box a drawn shape covers, in inches. A straight line's is zero deep or zero wide,
+    so each side is at least what a crossing needs to count."""
+    left, top, wide, deep = (
+        v / _EMU_PER_INCH for v in (shape.left, shape.top, shape.width, shape.height)
+    )
+    return Rect(left, top, max(wide, 2 * SLACK_IN), max(deep, 2 * SLACK_IN))
 
 
 def _settle(ctx: SlideCtx, rect: Rect, anchor: str, drawn: list) -> None:

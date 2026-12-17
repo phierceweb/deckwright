@@ -288,8 +288,16 @@ def save_blank_deck(path):
     return path
 
 
+def save_titled_deck(path):
+    """One slide, titled, so the manifest beside it decides what a QA run finds."""
+    prs = Presentation()
+    prs.slides.add_slide(prs.slide_layouts[5]).shapes.title.text = "A title"
+    prs.save(str(path))
+    return path
+
+
 def _qa_deck(tmp_path, theme_file, *, box):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     manifest.write_text(
         json.dumps(

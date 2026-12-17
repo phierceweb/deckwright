@@ -16,6 +16,7 @@ import deckwright.components  # noqa: F401 — import registers the built-in bod
 from deckwright.compile.background import flatten_master_background
 from deckwright.compile.beats import write_beats
 from deckwright.compile.content import write_content
+from deckwright.compile.docprops import describe
 from deckwright.compile.eastasian import mark_east_asian
 from deckwright.compile.goto import write_gotos
 from deckwright.compile.record import Provenance
@@ -119,6 +120,8 @@ def build_deck(
     refused: list[tuple[int, LayoutError]] = []
     for slide_spec in spec.slides:
         slide = prs.slides.add_slide(blank)
+        for empty in list(slide.placeholders):  # cloned off the layout; the build fills none
+            empty._element.getparent().remove(empty._element)
         if slide_spec.id is not None:
             by_id[slide_spec.id] = slide
         manifest.begin_slide(
@@ -164,6 +167,8 @@ def build_deck(
     build_id = _digest(spec_hash.encode(), theme.hash.encode(), _version().encode())
     # A copy saved under another name finds its manifest by this; see readback._manifest_for.
     prs.core_properties.identifier = f"{BUILD_PREFIX}{build_id}"
+    noted = sum(slide.has_notes_slide for slide in prs.slides)
+    describe(prs, title=spec.title, slides=len(prs.slides), notes=noted)
     dest.parent.mkdir(parents=True, exist_ok=True)
     buf = io.BytesIO()
     prs.save(buf)

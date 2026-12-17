@@ -86,14 +86,16 @@ half — what it structurally cannot.
   relationship *and* the `sldId`. Removing only the `sldId` leaves an orphan part →
   "Duplicate name" zip warning and a corrupt file.
 - Reusable primitives in `deckwright.utils.shapes`: `solid`, `para`, `textbox`, `rrect`,
-  `rect`, `notes`, `bring_to_front` (z-order — python-pptx has no z-order API).
+  `rect`, `notes`, `bring_to_front` and `send_behind` (z-order — python-pptx has no z-order API).
 
 ## Body components — composing a slide
 
 A slide has no layout. `deckwright.layouts.compose.render_slide` paints the
 backdrop, places the chrome (`kicker`/`title`/`subtitle`), walks the spec's
-placements calling one **component** for each, then writes the chrome over the
-top — so a title told to sit on a painted panel lands above it. Components live in
+placements calling one **component** for each, then writes the chrome — over any
+placement it touches, so a title told to sit on a painted panel lands above it, and
+otherwise [first in reading order](placement.md#chrome-is-written-last-and-read-first).
+Components live in
 `deckwright.layouts.components` (the registry) with implementations in
 `deckwright.components.*`; register one with `@component("name")`. For the spec
 side of this — every component's fields and a worked example each — see
@@ -304,6 +306,9 @@ change the deck by **surgically editing the latest `.pptx`** with python-pptx:
 - `Presentation(path)` → find shapes (`shape_type == MSO_SHAPE_TYPE.PICTURE`, or match on
   `.name` / titlebar text) → reposition (`shape.left/top/width/height = Inches(...)`) → add
   new shapes / `add_picture` → `save()` as the next `vN`.
+- A slide's title is its title placeholder: `slide.shapes.title` finds it, named
+  `s<N>.chrome.title`, or `s<N>.chrome` where a kicker or subtitle shares its frame, one
+  paragraph each. Retype its runs in place, and `diff` and `extract` read the new words.
 - Repositioning a picture that a connector points at? Re-aim the connector too (set its
   bounding box), or it will float.
 - Verify by rendering **that specific file**: `bin/run render "<Name> vN.pptx" --contact-sheet`.

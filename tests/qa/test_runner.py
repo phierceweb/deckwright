@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tests.conftest import save_blank_deck
+from tests.conftest import save_blank_deck, save_titled_deck
 
 from deckwright.compile.scaffold import new_deck
 from deckwright.errors import SpecError
@@ -54,7 +54,7 @@ def _write_manifest(path, theme_path, *, bad_box=False):
 
 
 def test_a_clean_manifest_yields_no_findings(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     report = run_qa(deck, manifest=manifest, render=False, outdir=tmp_path)
@@ -62,7 +62,7 @@ def test_a_clean_manifest_yields_no_findings(tmp_path, theme_file):
 
 
 def test_an_out_of_bounds_shape_is_reported(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file, bad_box=True)
     report = run_qa(deck, manifest=manifest, render=False, outdir=tmp_path)
@@ -71,7 +71,7 @@ def test_an_out_of_bounds_shape_is_reported(tmp_path, theme_file):
 
 
 def test_reports_are_written(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     run_qa(deck, manifest=manifest, render=False, outdir=tmp_path)
@@ -80,7 +80,7 @@ def test_reports_are_written(tmp_path, theme_file):
 
 
 def test_a_manifest_with_no_slides_key_is_flagged(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     manifest.write_text(
         json.dumps(
@@ -100,7 +100,7 @@ def test_a_manifest_with_no_slides_key_is_flagged(tmp_path, theme_file):
 
 
 def test_a_manifest_with_an_empty_slides_list_is_flagged(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     manifest.write_text(
         json.dumps(
@@ -120,7 +120,7 @@ def test_a_manifest_with_an_empty_slides_list_is_flagged(tmp_path, theme_file):
 
 
 def test_a_manifest_with_slides_is_not_flagged_as_empty(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     report = run_qa(deck, manifest=manifest, render=False, outdir=tmp_path)
@@ -128,19 +128,19 @@ def test_a_manifest_with_slides_is_not_flagged_as_empty(tmp_path, theme_file):
 
 
 def test_a_missing_manifest_is_rejected(tmp_path):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     with pytest.raises(SpecError, match="manifest not found"):
         run_qa(deck, render=False, outdir=tmp_path)
 
 
 def test_the_manifest_defaults_to_the_deck_sibling(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     _write_manifest(tmp_path / "d.manifest.json", theme_file)
     assert run_qa(deck, render=False, outdir=tmp_path).findings == ()
 
 
 def test_findings_are_sorted_by_slide(tmp_path, theme_file):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file, bad_box=True)
     data = json.loads(manifest.read_text())
@@ -203,7 +203,7 @@ def _shape(**over):
 
 
 def test_every_check_is_wired_into_the_run(tmp_path, theme_file):
-    """One slide breaking all four rules — a check dropped from the tuple goes silent."""
+    """An untitled slide that breaks three more rules — a check left out goes silent."""
     deck = save_blank_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     manifest.write_text(
@@ -228,7 +228,7 @@ def test_every_check_is_wired_into_the_run(tmp_path, theme_file):
         )
     )
     report = run_qa(deck, manifest=manifest, render=False, outdir=tmp_path)
-    assert {f.check for f in report.findings} == {"bounds", "min-font", "contrast"}
+    assert {f.check for f in report.findings} == {"bounds", "min-font", "contrast", "slide-title"}
 
 
 def test_the_package_check_runs_on_the_deck_itself(tmp_path, theme_file):
@@ -236,7 +236,7 @@ def test_the_package_check_runs_on_the_deck_itself(tmp_path, theme_file):
     stay green on every manifest-derived assertion above while the deck refuses to open."""
     import zipfile
 
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     broken = tmp_path / "broken.pptx"
     with zipfile.ZipFile(deck) as zin, zipfile.ZipFile(broken, "w") as zo:
         for item in zin.infolist():
@@ -252,7 +252,7 @@ def test_the_package_check_runs_on_the_deck_itself(tmp_path, theme_file):
 
 def test_findings_are_ordered_by_slide_then_severity(tmp_path, theme_file):
     """The checks append in their own order, so only the sort can produce this one."""
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     manifest.write_text(
         json.dumps(
@@ -275,7 +275,7 @@ def test_findings_are_ordered_by_slide_then_severity(tmp_path, theme_file):
 
 
 def test_a_manifest_naming_no_theme_is_rejected(tmp_path):
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     manifest.write_text(json.dumps({"deck": "d.pptx", "slides": []}))
     with pytest.raises(SpecError, match="no theme_path recorded"):
@@ -295,7 +295,7 @@ def test_overflow_consults_the_layout_extraction_too(tmp_path, theme_file, monke
     monkeypatch.setattr(runner, "render_to_images", lambda deck, out: [out / "s1.png"])
     monkeypatch.setattr(runner, "check_render_contrast", lambda data, images: [])
 
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     report = run_qa(deck, manifest=manifest, render=True, outdir=tmp_path)
@@ -312,7 +312,7 @@ def test_an_unmappable_canvas_reaches_the_report_from_the_render_check(
     monkeypatch.setattr(runner, "extract_pages", lambda pdf, **kw: ["hello"])
     monkeypatch.setattr(runner, "render_to_images", lambda deck, out: [out / "s1.png"])
 
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     data = json.loads(manifest.read_text())
@@ -333,7 +333,7 @@ def _digest_of(path):
 def test_a_deck_edited_after_the_build_is_reported_as_stale(tmp_path, theme_file):
     """Every other check reads the manifest and believes it, so a deck hand-edited in PowerPoint
     was checked against a description of a file that no longer existed."""
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     data = json.loads(manifest.read_text())
@@ -351,7 +351,7 @@ def test_a_deck_edited_after_the_build_is_reported_as_stale(tmp_path, theme_file
 
 def test_a_manifest_recording_no_deck_hash_is_not_reported_stale(tmp_path, theme_file):
     """Older manifests predate the field; absence is not a mismatch."""
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
     assert [
@@ -367,7 +367,7 @@ def test_a_relative_theme_path_resolves_against_the_manifest(tmp_path, theme_fil
     import os
 
     (tmp_path / "sub").mkdir()
-    deck = save_blank_deck(tmp_path / "sub" / "d.pptx")
+    deck = save_titled_deck(tmp_path / "sub" / "d.pptx")
     manifest = tmp_path / "sub" / "d.manifest.json"
     _write_manifest(manifest, os.path.relpath(theme_file, manifest.parent))
     assert run_qa(deck, manifest=manifest, render=False, outdir=tmp_path).findings == ()
@@ -392,7 +392,7 @@ def test_the_font_check_runs_only_once_something_has_been_rendered(
 ):
     """A machine with nothing installed still substituted nothing when nothing rendered."""
     monkeypatch.setattr("deckwright.qa.fonts.installed_families", lambda: frozenset())
-    deck = save_blank_deck(tmp_path / "d.pptx")
+    deck = save_titled_deck(tmp_path / "d.pptx")
     manifest = tmp_path / "d.manifest.json"
     _write_manifest(manifest, theme_file)
 

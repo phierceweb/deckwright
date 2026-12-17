@@ -42,8 +42,10 @@ _GENERIC_XML = ("application/xml", "text/xml")
 _XML_WITHOUT_SUFFIX = (f"{OFFICE}vmldrawing",)
 _ENCODINGS = ("utf-8", "utf-16")
 _LINE = re.compile(r"line \d+ ")
-# Slides and what hangs off them: the build's own, whatever the template held.
-_BUILDS_OWN = re.compile(r"^ppt/(slides|notesSlides|charts)/")
+# Slides and what hangs off them, and the file's own counts: the build's, whatever the
+# template held.
+_BUILDS_OWN = re.compile(r"^(ppt/(slides|notesSlides|charts)/|docProps/app\.xml$)")
+_EXTENDED = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Properties"
 
 #: The package's own parts, whose roots no vendored schema declares.
 PACKAGE_ROOTS = frozenset(
@@ -51,7 +53,6 @@ PACKAGE_ROOTS = frozenset(
         f"{{{CONTENT_TYPES}}}Types",
         "{http://schemas.openxmlformats.org/package/2006/relationships}Relationships",
         "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}coreProperties",
-        "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Properties",
     }
 )
 
@@ -153,9 +154,7 @@ EXPECTED_ROOT = {
     f"{_PACKAGE}core-properties+xml": (
         "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}coreProperties"
     ),
-    f"{OFFICE}extended-properties+xml": (
-        "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Properties"
-    ),
+    f"{OFFICE}extended-properties+xml": _EXTENDED,
     f"{OFFICE}custom-properties+xml": (
         "{http://schemas.openxmlformats.org/officeDocument/2006/custom-properties}Properties"
     ),
@@ -387,6 +386,12 @@ def _math_errors(root: Any) -> list[str]:
     return errors
 
 
+def validate_properties(root: Any) -> list[str]:
+    """What the extended-properties schema finds in a ``docProps/app.xml``."""
+    xsd = schema("shared-documentPropertiesExtended.xsd")
+    return [] if xsd.validate(root) else _messages("", xsd.error_log)
+
+
 def validate(root: Any, xsd: etree.XMLSchema | None = None) -> list[str]:
     """What the schemas find in ``root``: each view of its markup compatibility, its wrappers
     and its Office Math, after the rewrites ``docs/testing.md`` names."""
@@ -597,6 +602,11 @@ def validate_deck(deck: str | pathlib.Path) -> DeckReport:
                 invalid[part] = (f"root {name} where {ctype} expects {expected}",)
             elif expected is None and sheltered:
                 invalid[part] = (f"root {name} under {ctype}, a type that does not own it",)
+            elif name == _EXTENDED:
+                if errors := validate_properties(root):
+                    invalid[part] = tuple(errors)
+                else:
+                    valid.append(part)
             elif name not in roots:
                 unchecked[part] = name
             else:

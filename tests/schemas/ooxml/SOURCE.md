@@ -13,8 +13,10 @@ python-pptx models neither. Nothing else can check that output: LibreOffice
 converts schema-invalid timing to PDF without complaint, and a `deckwright qa`
 render sees only the final state of a slide.
 
-Fourteen files: the closure of `pml.xsd`'s `schemaLocation` imports, and of
-`shared-math.xsd`'s, which validates the Office Math an `equation:` writes. They
+Sixteen files: the closure of `pml.xsd`'s `schemaLocation` imports, and of
+`shared-math.xsd`'s, which validates the Office Math an `equation:` writes, and
+`shared-documentPropertiesExtended.xsd` with the variant types it imports, which
+validates the `docProps/app.xml` the build rewrites. They
 are not packaged into the wheel, but they do ship in the sdist, which carries a
 runnable suite, given the tools `CONTRIBUTING.md` names —
 `tests/test_ooxml_schema.py` fails rather than skips when the schema is absent, so

@@ -289,6 +289,12 @@ keeps a shape name through an edit — see
 deck's side, since one shape can answer for several records: chrome's stacked lines
 are paragraphs in a single frame.
 
+LibreOffice renames a slide's title frame when it saves a deck, and keeps the other names.
+`diff`, `extract` and `qa` know the frame again in a deck that was saved there and not
+edited. In one that was edited as well they go by what the slide still holds, such as the
+numbers in its other shapes' names or the title's own words, so a title can be reported as
+added, or its slide as gone.
+
 A built deck carries its build id, so a copy saved under another name in the same
 directory is read against the right manifest with no flag.
 
@@ -576,12 +582,12 @@ shape's, and a fallback picture comes back as a picture.
 
 Three things can put a line in the chrome rather than the bullets, in this order.
 
-- A title, centre-title or subtitle placeholder, whatever the shape is named.
+- A title, centre-title or subtitle placeholder `build` did not name.
 - A shape named `s<n>.chrome.title`, `s<n>.chrome.kicker` or `s<n>.chrome.subtitle` —
   the names `build` writes — so a deck deckwright built comes back with the chrome it was
   authored with. One frame named `s<n>.chrome` carries stacked lines: three are read by
-  position, since that is the order the compiler stacks them in, and two are ambiguous —
-  the larger line is the title and the other is named for the side of it it sits on.
+  position, since that is the order the compiler stacks them in, and two are ambiguous — the
+  larger line is the title and the other is named for the side of it it sits on.
 - Failing both, the slide's first block, when it is a single line, is set larger than
   every other block on the slide, and runs at least 1.4× the slide's median type size.
   Anything looser leaves it a bullet.
@@ -595,9 +601,10 @@ The bullet marker `build` writes into a `bullets` component is taken off again, 
 can be extracted and rebuilt any number of times without the dot accreting. A leading dot
 in a deck deckwright did not build is left alone; there it is a character the author typed.
 
-A placeholder outranks a shape name, each field is claimed once, and a losing claim keeps
-its place in the reading order as bullets. The size test reads only runs carrying a size
-of their own, so a deck that leaves every size to its layout gets no title from it.
+A placeholder `build` did not name outranks a shape name, each field is claimed once, and a
+losing claim keeps its place in the reading order as bullets. The size test reads only runs
+carrying a size of their own, so a deck that leaves every size to its layout gets no title
+from it.
 
 Two things are passed over without a comment, because neither held anything: a layout
 placeholder nobody typed into, and an empty text box. A shape painting the whole canvas in

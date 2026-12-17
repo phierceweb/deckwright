@@ -1,4 +1,5 @@
-"""Chrome is drawn last, over every placement: a line or its plate that lands on one hides it."""
+"""Chrome that touches a placement is drawn over it: a line or its plate that lands on one
+hides it."""
 
 from __future__ import annotations
 
@@ -8,17 +9,16 @@ from typing import Any
 from deckwright.compile.record import box_of, owns
 from deckwright.errors import SpecError
 from deckwright.layouts.chrome import ChromeBand, ChromeField
-from deckwright.layouts.chrome_ink import reaches
+from deckwright.layouts.chrome_ink import overlaps, reaches
 from deckwright.qa.model import Finding, Severity
 from deckwright.qa.walk import all_shapes, slides
+from deckwright.spec.resaved import restore_title_names
 from deckwright.theme.model import Rect, Theme
 from deckwright.utils.deck import open_presentation
 from deckwright.utils.text import LINE_HEIGHT, wrapped_lines
 
 # Placements a chrome line is meant to sit on: a colour field, a photograph it reverses out of.
 _BACKDROPS = frozenset({"panel", "image"})
-# Shared edges and anti-aliasing are not an overlap.
-_SLACK_IN = 0.02
 _ANCHORS = {"t": "top", "ctr": "middle", "b": "bottom"}
 _ALIGNS = {"l": "left", "ctr": "center", "r": "right"}
 
@@ -33,13 +33,13 @@ def check_chrome_overlap(
     supplies each boxed line's anchor and alignment, which the manifest does not record.
     """
     findings: list[Finding] = []
-    frames = _frames(deck)
+    frames = _frames(deck, list(slides(manifest)))
     for slide in slides(manifest):
         index = int(slide.get("index", 0))
         chrome = f"s{index}.chrome"
         shapes = all_shapes(slide)
         plates = [
-            (str(s["name"])[len(chrome) + 1 :].split(".")[0], box)
+            (str(s["name"])[len(chrome) + 1 :].split(".")[0], Rect(*box))
             for s in shapes
             if s.get("plate") and owns(chrome, str(s.get("name") or "")) and (box := box_of(s))
         ]
@@ -47,12 +47,13 @@ def check_chrome_overlap(
         if not lines and not plates:
             continue
         for placement in slide.get("placements") or []:
-            origin, box = str(placement.get("origin") or ""), box_of(placement)
-            if box is None:
+            origin, recorded = str(placement.get("origin") or ""), box_of(placement)
+            if recorded is None:
                 continue
+            where = Rect(*recorded)
             what = f"{origin} ({placement.get('component')})"
             for field, plate in plates:
-                if _overlaps(plate, box):
+                if overlaps(plate, where):
                     findings.append(
                         Finding(
                             slide=index,
@@ -68,7 +69,7 @@ def check_chrome_overlap(
             if placement.get("component") in _BACKDROPS or _bleeds(origin, shapes):
                 continue
             for field, reach in lines.items():
-                if _overlaps((reach.left, reach.top, reach.width, reach.height), box):
+                if overlaps(reach, where):
                     findings.append(
                         Finding(
                             slide=index,
@@ -126,7 +127,7 @@ def _lines(
     return reaches(tuple(bands), faces)
 
 
-def _frames(deck: Path | None) -> dict[int, dict[str, Any]]:
+def _frames(deck: Path | None, built: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
     """Each slide's chrome shapes by name, from the saved deck; nothing without one."""
     if deck is None:
         return {}
@@ -134,6 +135,7 @@ def _frames(deck: Path | None) -> dict[int, dict[str, Any]]:
         prs = open_presentation(deck, what="deck", error=SpecError)
     except SpecError:
         return {}  # an unreadable package is `package`'s finding, not this one's
+    restore_title_names(prs, built)
     return {
         index: {s.name: s for s in slide.shapes if ".chrome" in (s.name or "")}
         for index, slide in enumerate(prs.slides, start=1)
@@ -152,11 +154,3 @@ def _set(frame: Any, *, paragraph: int) -> tuple[str | None, str | None]:
 
 def _bleeds(origin: str, shapes: list[dict[str, Any]]) -> bool:
     return any(s.get("bleed") and owns(origin, str(s.get("name") or "")) for s in shapes)
-
-
-def _overlaps(a: tuple, b: tuple) -> bool:
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    across = min(ax + aw, bx + bw) - max(ax, bx)
-    down = min(ay + ah, by + bh) - max(ay, by)
-    return across > _SLACK_IN and down > _SLACK_IN

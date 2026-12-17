@@ -392,3 +392,206 @@ def test_no_unedited_microsoft_accent_is_adopted_as_a_brand_colour(built):
     assert accents, "nothing bound — the assertion below would hold over an empty set"
     adopted = sorted((role, hex_) for role, hex_ in accents.items() if hex_ in _MICROSOFT_ACCENTS)
     assert adopted == [], f"{built.template} adopted Microsoft's own colours: {adopted}"
+
+
+# --- the title PowerPoint lists ----------------------------------------------------------
+
+
+def _slides_of(built):
+    """Each slide the build wrote: its manifest record beside its parsed part."""
+    import json
+    import zipfile
+
+    from lxml import etree
+
+    manifest = json.loads(built.deck.with_suffix(".manifest.json").read_text())
+    with zipfile.ZipFile(built.deck) as archive:
+        return [
+            (slide, etree.fromstring(archive.read(f"ppt/slides/slide{slide['index']}.xml")))
+            for slide in manifest["slides"]
+        ]
+
+
+def test_every_built_slide_has_the_title_powerpoint_lists(built):
+    """One title placeholder a slide, on the frame the build drew its title in."""
+    from pptx.oxml.ns import qn
+
+    titled, wrong = 0, []
+    for slide, root in _slides_of(built):
+        index = slide["index"]
+        recorded = [
+            s["text"]
+            for s in slide.get("shapes", [])
+            if s.get("name") == f"s{index}.chrome.title" and s.get("text")
+        ]
+        if not recorded:
+            continue
+        titled += 1
+        marked = [
+            sp
+            for sp in root.iter(qn("p:sp"))
+            if (ph := sp.find(f".//{qn('p:nvPr')}/{qn('p:ph')}")) is not None
+            and ph.get("type") == "title"
+        ]
+        names = [sp.find(f".//{qn('p:cNvPr')}").get("name") for sp in marked]
+        words = ["".join(t.text or "" for t in sp.iter(qn("a:t"))) for sp in marked]
+        if names not in ([f"s{index}.chrome"], [f"s{index}.chrome.title"]):
+            wrong.append(f"slide {index}: title placeholders {names}")
+        elif recorded[0] not in words[0]:
+            wrong.append(f"slide {index}: {words[0]!r} lacks {recorded[0]!r}")
+    assert titled, f"{built.template}: no slide records a title"
+    assert wrong == [], f"{built.template}: {wrong}"
+
+
+# What a template's title may set that the frame need not answer: its own geometry, the
+# paragraph's own level, a bullet's dress under `buNone`, and a fit under `spAutoFit`.
+_MOOT = {
+    "SHAPE": {"xfrm", "prstGeom"},
+    "BODY": {"normAutofit", "noAutofit"},
+    "PARAGRAPH": {"lvl", "buClr", "buSzPts", "buSzPct", "buFont"},
+    "RUN": set(),
+}
+
+
+def _title_style_sets(template: pathlib.Path, layout_name: str) -> dict[str, set[str]]:
+    """Every attribute and child the template gives a title, from its own XML: the title style
+    of the composing master, and the title placeholders of that master and its layout."""
+    from lxml import etree
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    def names(element) -> set[str]:
+        if element is None:
+            return set()
+        children = {etree.QName(c).localname for c in element if isinstance(c.tag, str)}
+        return set(element.attrib) | children - {"extLst"}
+
+    out: dict[str, set[str]] = {"SHAPE": set(), "BODY": set(), "PARAGRAPH": set(), "RUN": set()}
+
+    def level(element) -> None:
+        out["PARAGRAPH"] |= names(element)
+        if element is not None:
+            out["RUN"] |= names(element.find(qn("a:defRPr")))
+
+    for master in Presentation(str(template)).slide_masters:
+        layouts = [layout for layout in master.slide_layouts if layout.name == layout_name]
+        if not layouts:
+            continue
+        level(master._element.find(f".//{qn('p:titleStyle')}/{qn('a:lvl1pPr')}"))
+        for part in (master, *layouts):
+            for sp in part._element.iter(qn("p:sp")):
+                ph = sp.find(f".//{qn('p:nvPr')}/{qn('p:ph')}")
+                if ph is None or ph.get("type") not in ("title", "ctrTitle"):
+                    continue
+                out["SHAPE"] |= names(sp.find(qn("p:spPr")))
+                out["BODY"] |= names(sp.find(f"{qn('p:txBody')}/{qn('a:bodyPr')}"))
+                level(sp.find(f"{qn('p:txBody')}/{qn('a:lstStyle')}/{qn('a:lvl1pPr')}"))
+    return out
+
+
+def test_the_title_frame_takes_nothing_from_the_templates_title_style(built):
+    """A title placeholder inherits whatever it leaves unsaid, so a property the template
+    sets and the frame does not is a title that draws as the template's."""
+    import json
+
+    from deckwright.utils import title
+
+    manifest = json.loads(built.deck.with_suffix(".manifest.json").read_text())
+    supplied = _title_style_sets(_source(built), manifest["compose_layout"])
+    assert supplied["RUN"], f"{built.template}: no title style found to compare with"
+    unsaid = {
+        where: sorted(names - getattr(title, where) - _MOOT[where])
+        for where, names in supplied.items()
+        if names - getattr(title, where) - _MOOT[where]
+    }
+    assert unsaid == {}, f"{built.template}: {unsaid}"
+
+
+def _meet(a: dict, b: dict) -> bool:
+    """Whether two recorded boxes share more than an edge, in inches."""
+    across = min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"])
+    down = min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"])
+    return across > 0.02 and down > 0.02
+
+
+def test_the_title_is_read_before_what_it_does_not_touch(built):
+    """Shapes are read in the order the file holds them. Chrome that lands on a placement
+    stays over it; on every other slide it comes first."""
+    import re
+
+    from pptx.oxml.ns import qn
+
+    clear, touching, late = 0, 0, []
+    for slide, root in _slides_of(built):
+        index = slide["index"]
+        own = re.compile(rf"s{index}\.chrome(\.|$)")
+        placement = re.compile(rf"(s{index}|m)\.(?!chrome|bg\b)")
+        boxes = [s["box"] for s in slide.get("shapes", []) if own.match(s.get("name") or "")]
+        placed = [p["box"] for p in slide.get("placements", [])]
+        if not boxes or not placed:
+            continue
+        if any(_meet(box, other) for box in boxes for other in placed):
+            touching += 1
+            continue
+        clear += 1
+        tree = root.find(f".//{qn('p:spTree')}")
+        names = [
+            props.get("name") for child in tree[2:] for props in [child.find(f".//{qn('p:cNvPr')}")]
+        ]
+        chrome = [i for i, name in enumerate(names) if own.match(name)]
+        body = [i for i, name in enumerate(names) if placement.match(name)]
+        if body and max(chrome) > min(body):
+            late.append(f"slide {index}: {names}")
+    assert clear and touching, f"{built.template}: {clear} clear, {touching} touching"
+    assert late == [], f"{built.template}: {late[:3]}"
+
+
+# --- what the file says of itself --------------------------------------------------------
+
+
+def _listed_in_properties(deck) -> set[str]:
+    """Every name a file's extended properties list: its slides, themes and fonts."""
+    import zipfile
+
+    from lxml import etree
+
+    with zipfile.ZipFile(deck) as archive:
+        if "docProps/app.xml" not in archive.namelist():
+            return set()
+        root = etree.fromstring(archive.read("docProps/app.xml"))
+    return {(el.text or "").strip() for el in root.iter("{*}lpstr")} - {""}
+
+
+def test_the_file_describes_the_deck_not_its_template(built):
+    """The exercise deck has no `title:`, so a title here is one the template left."""
+    import re
+    import zipfile
+
+    from lxml import etree
+    from pptx import Presentation
+
+    spec = built.deck.parent / ".build" / f"{built.deck.stem}.deck.yaml"
+    titled = next(yaml.safe_load_all(spec.read_text())).get("title", "")
+    core = Presentation(str(built.deck)).core_properties
+    assert core.title == titled
+    assert (core.author, core.last_modified_by, core.comments) == ("", "", "")
+    with zipfile.ZipFile(built.deck) as archive:
+        members = archive.namelist()
+        app = etree.fromstring(archive.read("docProps/app.xml"))
+    slides = [m for m in members if re.fullmatch(r"ppt/slides/slide\d+\.xml", m)]
+    assert app.findtext("{*}Slides") == str(len(slides))
+    kept = _listed_in_properties(built.deck) & _listed_in_properties(_source(built))
+    assert kept == set(), f"{built.template}: {sorted(kept)}"
+
+
+def test_no_built_slide_keeps_a_placeholder_nobody_filled(built):
+    """A layout's placeholders are cloned onto each slide; the build fills none but its title."""
+    from pptx.oxml.ns import qn
+
+    left = [
+        f"slide {slide['index']}: {ph.get('type')}"
+        for slide, root in _slides_of(built)
+        for ph in root.iter(qn("p:ph"))
+        if ph.get("type") != "title"
+    ]
+    assert left == [], f"{built.template}: {left[:3]}"

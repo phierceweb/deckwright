@@ -299,18 +299,18 @@ embedded workbook is a package of its own and is not opened. libxml2 names the f
 a content model and does not judge the siblings after it, so one fault can stand for several.
 
 What a verdict passes over is recorded beside it. A part whose root nothing declares is
-listed unchecked: the package's content types, relationships and document properties, SVG
-and VML drawings, a template's `customXml`, and Microsoft parts the ISO schemas do not define,
-such as `p1510:revInfo` and `cs:chartStyle`. Per part, every namespace the views do not judge
-— anything `pml.xsd` does not reach beyond Office Math and markup compatibility — is listed,
-on an element or an attribute, with an element in no namespace as one more entry; and, apart
-from those, the tag at the top of each ISO subtree the schemas could not reach: one directly
-inside an `extLst` entry or under an element they do not define, unless it is a global element
-a lax wildcard reaches, and any under an element a reader's view drops. The catalogue test
-pins all three sets, so one more is a change to look at. The corpus test requires every
-unchecked root to be of those kinds and every passed-over namespace to be Microsoft's, and
-does not assert on the unreached tags, since Office writes ISO colour elements inside its own
-extensions.
+listed unchecked: the package's content types, relationships, core and custom properties,
+SVG and VML drawings, a template's `customXml`, and Microsoft parts the ISO schemas do not
+define, such as `p1510:revInfo` and `cs:chartStyle`. Per part, every namespace the views do
+not judge — anything `pml.xsd` does not reach beyond Office Math and markup compatibility —
+is listed, on an element or an attribute, with an element in no namespace as one more entry;
+and, apart from those, the tag at the top of each ISO subtree the schemas could not reach:
+one directly inside an `extLst` entry or under an element they do not define, unless it is a
+global element a lax wildcard reaches, and any under an element a reader's view drops. The
+catalogue test pins all three sets, so one more is a change to look at. The corpus test
+requires every unchecked root to be of those kinds and every passed-over namespace to be
+Microsoft's, and does not assert on the unreached tags, since Office writes ISO colour
+elements inside its own extensions.
 
 `tests/test_ooxml_schema.py` builds the capability catalogue against `base` on a cache of its
 own, requires every part valid and every `.xml` and `.rels` member accounted for, and holds
@@ -320,7 +320,7 @@ under the branch that carries the fault; every other rule gets a case that break
 asserts it is named. The test ids are the inventory. `tests/test_templates.py` requires each
 brand template's build valid apart from faults the template handed it, reading the template's
 own verdicts for that. A fault is the template's only in a part the build carried over —
-never a slide, notes slide or chart — whose digest, its content type and its canonical form
+never a slide, notes slide, chart or `docProps/app.xml` — whose digest, its content type and its canonical form
 with blank text between elements dropped as python-pptx reads a part, equals the template's,
 and whose errors are the template's; it is reported as an `xfail` naming the part and its
 first error, which `-rx` shows. `tests/test_templates_gate.py` hands those assertions stock

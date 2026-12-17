@@ -336,3 +336,139 @@ def test_what_a_build_leaves_unjudged_must_be_of_a_known_kind(stock, tmp_path, c
     build = replace_part(stock, part, data, tmp_path / "build.pptx")
     with pytest.raises(AssertionError, match="stray"):
         corpus.test_what_the_build_leaves_unjudged_is_known(_built(build, stock))
+
+
+# --- the title assertions, handed a stock file -------------------------------------------
+
+
+def _recorded(deck, *, title: str = "Revenue is up"):
+    """``deck`` with the manifest a build would leave beside it, recording one title."""
+    import json
+
+    shapes = [{"name": "s1.chrome.title", "text": title}]
+    deck.with_suffix(".manifest.json").write_text(
+        json.dumps({"compose_layout": "Blank", "slides": [{"index": 1, "shapes": shapes}]})
+    )
+    return deck
+
+
+def test_a_stock_slide_does_not_pass_for_one_with_a_title(stock):
+    import tests.test_templates as corpus
+
+    with pytest.raises(AssertionError, match=r"slide 1: title placeholders \[\]"):
+        corpus.test_every_built_slide_has_the_title_powerpoint_lists(
+            _built(_recorded(stock), stock)
+        )
+
+
+def test_a_title_property_the_frame_leaves_unsaid_is_named(stock, monkeypatch):
+    """The stock master's title style sets an East Asian face."""
+    import tests.test_templates as corpus
+    from deckwright.utils import title
+
+    built = _built(_recorded(stock), stock)
+    corpus.test_the_title_frame_takes_nothing_from_the_templates_title_style(built)
+    monkeypatch.setattr(title, "RUN", title.RUN - {"ea"})
+    with pytest.raises(AssertionError, match=r"'RUN': \['ea'\]"):
+        corpus.test_the_title_frame_takes_nothing_from_the_templates_title_style(built)
+
+
+def test_a_template_whose_title_style_was_not_found_is_not_one_that_sets_nothing(stock):
+    import tests.test_templates as corpus
+
+    manifest = _recorded(stock).with_suffix(".manifest.json")
+    manifest.write_text(manifest.read_text().replace("Blank", "A layout it does not have"))
+    with pytest.raises(AssertionError, match="no title style found"):
+        corpus.test_the_title_frame_takes_nothing_from_the_templates_title_style(
+            _built(stock, stock)
+        )
+
+
+@pytest.mark.parametrize(
+    ("names", "late"),
+    [(("s1.chrome.title", "s1.p1.panel#1"), False), (("s1.p1.panel#1", "s1.chrome.title"), True)],
+)
+def test_a_title_the_file_holds_after_the_body_is_named(tmp_path, names, late):
+    import json
+
+    import tests.test_templates as corpus
+
+    prs = Presentation()
+    for shapes in (names, ()):
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        for name in shapes:
+            slide.shapes.add_textbox(0, 0, 9, 9).name = name
+    deck = tmp_path / "ordered.pptx"
+    prs.save(str(deck))
+    above, below = {"x": 1, "y": 0, "w": 5, "h": 1}, {"x": 1, "y": 2, "w": 5, "h": 1}
+    slides = [
+        {
+            "index": index,
+            "shapes": [{"name": f"s{index}.chrome.title", "box": above}],
+            "placements": [{"box": box}],
+        }
+        for index, box in ((1, below), (2, above))
+    ]
+    deck.with_suffix(".manifest.json").write_text(json.dumps({"slides": slides}))
+    if late:
+        with pytest.raises(AssertionError, match="slide 1"):
+            corpus.test_the_title_is_read_before_what_it_does_not_touch(_built(deck, "t"))
+    else:
+        corpus.test_the_title_is_read_before_what_it_does_not_touch(_built(deck, "t"))
+
+
+def _described(stock, *, slides: int = 1, lists: str = "", **core):
+    """A build of ``stock`` that describes itself, but for what the arguments say."""
+    from tests.ooxml import replace_part
+
+    kept = stock.parent / ".build" / "built.deck.yaml"
+    kept.parent.mkdir()
+    kept.write_text("title: Mine\n")
+    prs = Presentation(str(stock))
+    words = {"title": "Mine", "author": "", "last_modified_by": "", "comments": ""}
+    for field, value in {**words, **core}.items():
+        setattr(prs.core_properties, field, value)
+    deck = stock.parent / "built.pptx"
+    prs.save(str(deck))
+    app = (
+        '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/'
+        f'extended-properties"><Slides>{slides}</Slides><TitlesOfParts><lpstr>{lists}</lpstr>'
+        "</TitlesOfParts></Properties>"
+    )
+    return _built(replace_part(deck, "docProps/app.xml", app.encode(), deck), stock)
+
+
+def test_a_file_that_describes_itself_passes(stock):
+    import tests.test_templates as corpus
+
+    corpus.test_the_file_describes_the_deck_not_its_template(_described(stock))
+
+
+@pytest.mark.parametrize(
+    ("said", "named"),
+    [
+        ({"title": "PowerPoint Presentation"}, "PowerPoint Presentation"),
+        ({"author": "A. Designer"}, "A. Designer"),
+        ({"last_modified_by": "A. Designer"}, "A. Designer"),
+        ({"comments": "a template"}, "a template"),
+        ({"slides": 9}, "9"),
+        ({"lists": "Office Theme"}, "Office Theme"),
+    ],
+    ids=["title", "author", "editor", "comments", "slides", "names"],
+)
+def test_a_file_still_described_as_its_template_is_named(stock, said, named):
+    import tests.test_templates as corpus
+
+    with pytest.raises(AssertionError, match=named):
+        corpus.test_the_file_describes_the_deck_not_its_template(_described(stock, **said))
+
+
+def test_a_placeholder_a_layout_left_on_a_slide_is_named(tmp_path):
+    import tests.test_templates as corpus
+
+    prs = Presentation()
+    prs.slides.add_slide(prs.slide_layouts[8])
+    deck = tmp_path / "cloned.pptx"
+    prs.save(str(deck))
+    with pytest.raises(AssertionError, match="slide 1: pic"):
+        corpus.test_no_built_slide_keeps_a_placeholder_nobody_filled(_built(_recorded(deck), "t"))

@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TypeVar
+from typing import Any, TypeVar
 
+from deckwright.errors import SpecError
 from deckwright.spec._recover import Box
 from deckwright.spec._snapshot import Kept, kept_placements
 from deckwright.spec.matching import drawn, matched_slides, recorded
+from deckwright.spec.resaved import name_titles_by_size, restore_title_names
 from deckwright.utils.provenance import find_manifest, read_manifest
 
 _T = TypeVar("_T")
@@ -31,13 +33,17 @@ class Built:
 
 def from_manifest(deck: Path, prs) -> Built:
     """``Built`` from the manifest that describes ``deck``, found beside it or by its build
-    id; a copy with no manifest is read from its shapes alone."""
+    id; a copy with no manifest is read from its shapes alone. Either way a title LibreOffice
+    renamed is named in ``prs`` afterwards, where the deck says what it is."""
     identifier = str(prs.core_properties.identifier or "")
     found = find_manifest(deck, identifier)
-    if found is None:
+    data = _read(found) if found is not None else None
+    restore_title_names(prs, (data or {}).get("slides") or [])
+    deck_slides = [drawn(slide) for slide in prs.slides]  # before a size names a title
+    name_titles_by_size(prs)
+    if found is None or data is None:
         return Built()
     try:
-        data = read_manifest(found, records=False)
         width, height = float(data["canvas"]["w"]), float(data["canvas"]["h"])
         if not (0 < width < math.inf and 0 < height < math.inf):
             return Built()
@@ -62,9 +68,8 @@ def from_manifest(deck: Path, prs) -> Built:
             )
             for s in slides
         }
-    except (ValueError, KeyError, TypeError, OverflowError):  # SpecError among them
+    except (ValueError, KeyError, TypeError, OverflowError):
         return Built()
-    deck_slides = [drawn(slide) for slide in prs.slides]
     matched = matched_slides(deck_slides, {s["index"]: recorded(s.get("shapes")) for s in slides})
     return Built(
         boxes=_moved(boxes, matched),
@@ -74,6 +79,13 @@ def from_manifest(deck: Path, prs) -> Built:
         theme=str(data["theme"]) if data.get("theme") else None,
         kept=kept_placements(found, data, identifier, matched),
     )
+
+
+def _read(path: Path) -> dict[str, Any] | None:
+    try:
+        return read_manifest(path, records=False)
+    except SpecError:
+        return None
 
 
 def _moved(by_index: dict[int, _T], matched: dict[int, int]) -> dict[int, _T]:

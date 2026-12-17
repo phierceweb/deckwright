@@ -31,6 +31,7 @@ with teeth, and `bin/check-framework` is what enforces it.
 - [`mce.py` — shapes inside `mc:AlternateContent`](#mcepy--shapes-inside-mcalternatecontent)
 - [`a11y.py` — alternative text and the decorative flag](#a11ypy--alternative-text-and-the-decorative-flag)
 - [`links.py` — `[words](address)` in copy](#linkspy--wordsaddress-in-copy)
+- [`title.py` — the slide's title placeholder](#titlepy--the-slides-title-placeholder)
 - [`provenance.py` — which manifest describes a deck](#provenancepy--which-manifest-describes-a-deck)
 - [What was checked against pw-foundation](#what-was-checked-against-pw-foundation)
 - [Adding a helper here](#adding-a-helper-here)
@@ -293,7 +294,7 @@ to sit across a logo.
 ## `shapes.py` and `deck.py` — the python-pptx primitives
 
 `shapes.py` is the drawing floor every native component sits on: `solid`,
-`drop_theme_effects`, `para`, `textbox`, `rrect`, `rect`, `notes`, `bring_to_front`.
+`drop_theme_effects`, `para`, `textbox`, `rrect`, `rect`, `notes`, `bring_to_front`, `send_behind`.
 Positions and sizes are inches, colours are `RGBColor` — resolution from theme roles
 happens above, in the component.
 `DEFAULT_FONT` is only the fallback for a caller that passes no font; components pass
@@ -314,14 +315,14 @@ Three behaviours in here are not python-pptx defaults and are relied on everywhe
 
 `deck.py` holds the two presentation-level operations python-pptx does not expose.
 `open_presentation(path, what=, error=)` exists because python-pptx surfaces a corrupt,
-truncated or foreign package as any of `PackageNotFoundError`, `KeyError`, `ValueError`
-or `XMLSyntaxError` — four classes sharing no base, which reach the CLI as a traceback
-with no path in it. Every reader goes through it: `compile/build.py` and `theme/load.py`
-for a template (default `ThemeError`), `qa/inspect.py` and `compile/readback.py` for a
-built deck (`error=SpecError`, `what="deck"`). `delete_slide(prs, index)` drops the
-slide's `sldIdLst` entry and releases its part relationship; `compile/build.py` calls it
-newest-index-first to strip a template's own sample slides, because indices shift under
-a forward loop.
+truncated or foreign package as any of `PackageNotFoundError`, `KeyError`, `ValueError` or
+`XMLSyntaxError` — four classes sharing no base, which reach the CLI as a traceback with no
+path in it. Every reader goes through it, such as `compile/build.py` and `theme/load.py` for a
+template (default `ThemeError`), `qa/inspect.py`, `qa/chrome.py`, `qa/titles.py` and
+`compile/readback.py` for a built deck (`error=SpecError`, `what="deck"`).
+`delete_slide(prs, index)` drops the slide's `sldIdLst` entry and releases its part
+relationship; `compile/build.py` calls it newest-index-first to strip a template's own
+sample slides, because indices shift under a forward loop.
 
 Both modules carry deliberately broad `except Exception` clauses, each with a
 `noqa: BLE001` and a stated reason — no shared base class, a shape with no adjustment
@@ -401,6 +402,16 @@ drawn; and `spec/_tree.py` writes a hyperlinked run back as markup for `extract`
 `para(links=False)` and `record(literal=True)` keep markup as written, which is what `code`
 asks for. `web_address_problem` is the one test of an address, shared by the spec check,
 `para()` and `qa`'s `link` check.
+
+## `title.py` — the slide's title placeholder
+
+`mark_title(shape)` turns a text box into its slide's title placeholder and states the
+properties the onboarded templates' title styles set, so it draws as the text box did, [one
+CJK case](placement.md#the-title-is-the-slides-title-placeholder) apart. The text's values
+come from the presentation's `defaultTextStyle`, then the schema's defaults; what `para()`
+wrote on a paragraph or run is left alone. `SHAPE`, `BODY`, `PARAGRAPH` and `RUN` name what
+the frame answers for. `tests/test_templates.py` fails where a template's title style sets a
+property that matters and none of them lists: add it to the table it belongs to.
 
 ## `provenance.py` — which manifest describes a deck
 

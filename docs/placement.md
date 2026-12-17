@@ -156,7 +156,7 @@ both pass on a slide whose chrome is illegibly doubled up.
 `content_rect()` derives the content band's top from the **stacked** bands only.
 A placed line is exact geometry like a `box:` placement: it may sit beside the
 body or over it, which is what a column title and a title on a colour panel need.
-The build does not compare it with the placements; `qa`'s `chrome-overlap` reports a line
+The build refuses neither; `qa`'s `chrome-overlap` reports a line
 drawn over anything but a `panel`, an `image` or a bleeding placement.
 
 The ink a line is tried against, and any plate it is given, covers only where its words can
@@ -165,12 +165,22 @@ box's anchor and as deep as its words; and for a stacked line from as high as it
 when the lines above it wrap shorter than estimated — down to its slot.
 `content_rect()` raises when the stack leaves no band at all.
 
-### Chrome is drawn last
+### Chrome is written last, and read first
 
 `render_slide()` *places* chrome first — the content band starts below the stacked
-lines — but *draws* it after every placement, so a title told to sit on a painted
-panel lands on top of the panel rather than under it. Chrome is never animated, so
-moving it to the end of the z-order changes no reveal.
+lines — but *writes* it after every placement, because its ink and plates are settled
+against what the placements painted. Where that leaves it in the file decides two things:
+what draws over what, and the order a screen reader reads the slide in.
+
+- **The chrome touches no placement.** Its plates and frames move, in their own order, to
+  just over the slide's backdrop, so the title is read before the body.
+- **Any line's reach, or any plate, overlaps a placement's box, or a shape it drew**, by
+  more than `SLACK_IN` (0.02in). All the chrome stays last, so a title told to sit on a
+  painted panel lands on top of it. Every placement counts here, a `panel`, an `image` and a
+  bleeding one included.
+
+Placements stay in spec order either way, and the manifest records shapes in the order they
+were drawn. Builds and reveals name shapes by id, so neither follows the move.
 
 ### The wrap estimate, and why chrome is one frame
 
@@ -193,6 +203,22 @@ frame instead of drawing it through the title's last line. Only lines of the sam
 measure can share, so a field narrowed to its own `cols:` starts a new frame. A
 line placed with a `box:` or with `rows:` gets its own frame — that is what lets it
 carry an `anchor`, and it has no sibling below it to run into.
+
+### The title is the slide's title placeholder
+
+The frame that holds the `title` line, its own or the stack it shares, is written as the
+slide's title placeholder (`p:ph type="title"`), which is what PowerPoint's Outline view, link
+picker and accessibility checker look for. On a stack the title they find is every line in it,
+kicker first. A slide with no `title:` has no placeholder.
+
+A placeholder inherits from the template's title style whatever it leaves unsaid, so
+`utils/title.py`'s `mark_title()` states the properties the onboarded templates' title styles
+set: no outline or effects on the shape, the body's rotation and direction, and in the frame's
+own list style the spacing, indents, bullets, tabs, caps, tracking, kerning and faces a text
+box resolves to. The frame draws as an ordinary text box does, but for one case: where the
+template's title style names an East Asian face and neither the theme nor the template's
+`fontScheme` names one for the script, LibreOffice substitutes a different face for a CJK
+title than for a text box. [`type.ea`](theme.md#cjk-faces) settles it.
 
 ## What is rejected
 

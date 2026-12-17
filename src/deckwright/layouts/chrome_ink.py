@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from deckwright.errors import LayoutError
 from deckwright.layouts.chrome import ChromeBand
@@ -11,10 +12,29 @@ from deckwright.theme.model import Rect
 from deckwright.utils.color import contrast_ratio, required_ratio
 from deckwright.utils.shapes import ALIGN, ANCHOR, para, textbox
 from deckwright.utils.text import LINE_HEIGHT, text_em, wrapped_lines
+from deckwright.utils.title import mark_title
+
+SLACK_IN = 0.02
+"""Shared edges and anti-aliasing are not an overlap."""
 
 
-def write_chrome(ctx: SlideCtx, bands: tuple[ChromeBand, ...]) -> dict[str, int]:
-    """Write the chrome lines; return the shape id of each line in a frame of its own.
+@dataclass(frozen=True)
+class Written:
+    """What :func:`write_chrome` put on the slide."""
+
+    framed: dict[str, int]  # the shape id of each line in a frame of its own
+    extents: tuple[Rect, ...]  # where each line's words can land, and each plate
+
+
+def overlaps(a: Rect, b: Rect) -> bool:
+    """Whether two boxes share more than an edge."""
+    across = min(a.right, b.right) - max(a.left, b.left)
+    down = min(a.bottom, b.bottom) - max(a.top, b.top)
+    return across > SLACK_IN and down > SLACK_IN
+
+
+def write_chrome(ctx: SlideCtx, bands: tuple[ChromeBand, ...]) -> Written:
+    """Write the chrome lines, and say which frames and how much of the slide they took.
 
     Stacked lines share one frame, a paragraph each, so a title wrapping wider than the
     build-time estimate pushes the subtitle down instead of drawing through it. A line
@@ -29,12 +49,16 @@ def write_chrome(ctx: SlideCtx, bands: tuple[ChromeBand, ...]) -> dict[str, int]
         band.name: ctx.theme.font_for(ctx.style(band.field.rung or band.name)) for band in bands
     }
     reach = reaches(bands, faces)
+    painted = len(ctx.painted)
     paint = {band.name: _chrome_paint(ctx, band, reach[band.name]) for band in bands}
+    plates = [rect for rect, _ in ctx.painted[painted:]]
     for run in _runs([band for band in bands if band.stacked]):
         frame = _stack(run)
         tf = textbox(ctx.slide, frame.left, frame.top, frame.width, frame.height)
         for i, band in enumerate(run):
             _chrome_para(ctx, tf, band, paint[band.name], first=(i == 0), part=band.name)
+        if any(band.name == "title" for band in run):
+            mark_title(tf._parent)
     framed: dict[str, int] = {}
     for band in bands:
         if band.stacked:
@@ -49,9 +73,11 @@ def write_chrome(ctx: SlideCtx, bands: tuple[ChromeBand, ...]) -> dict[str, int]
             anchor=ANCHOR[band.field.anchoring],
         )
         _chrome_para(ctx, tf, band, paint[band.name], first=True, part=band.name)
+        if band.name == "title":
+            mark_title(tf._parent)
         framed[band.name] = tf._parent.shape_id
     ctx.manifest.origin = None
-    return framed
+    return Written(framed, (*reach.values(), *plates))
 
 
 def reaches(bands: tuple[ChromeBand, ...], faces: Mapping[str, str | None]) -> dict[str, Rect]:
