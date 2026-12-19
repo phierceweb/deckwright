@@ -13,6 +13,7 @@ from deckwright.components.card import GHOST_OPACITY
 from deckwright.components.table import TABLE_DEFAULTS
 from deckwright.spec._chartback import chart_block
 from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
+from deckwright.spec._origin import origin_of
 from deckwright.spec._tree import flat, linked_text, table_grid
 from deckwright.utils.shapes import ALIGN, ANCHOR
 
@@ -45,12 +46,12 @@ def component_body(
             if max(columns) - min(columns) > sum(columns) / 100:
                 table["widths"] = [round(c / sum(columns), 3) for c in columns]
             table.update(_table_look(shapes[0].table))
-            return {"table": table}, None, ()
+            return {"table": table | _caption(shapes)}, None, ()
     if component == "chart" and shapes[0].has_chart:
         block, why = chart_block(shapes[0])
         if block is None:
             return None, f"not converted: {why}", ()
-        return {"chart": block}, None, ()
+        return {"chart": block | _caption(shapes)}, None, ()
     if component == "rule":
         wide = shapes[0].width >= shapes[0].height
         return {"rule": {} if wide else {"orient": "vertical"}}, None, ()
@@ -64,6 +65,16 @@ def component_body(
         f"drafted as bullets: a {component} placement's fields are not in the file, only its words",
         words,
     )
+
+
+def _caption(shapes: list[Any]) -> dict[str, str]:
+    """The ``caption:`` a chart or table was drawn with, from the frame named for it."""
+    for shape in shapes:
+        found = origin_of(str(shape.name))
+        if found is not None and found.part == "caption" and shape.has_text_frame:
+            if lines := text_lines(shape):
+                return {"caption": " ".join(lines)}
+    return {}
 
 
 def _table_look(table) -> dict[str, Any]:

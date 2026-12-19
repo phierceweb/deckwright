@@ -22,7 +22,7 @@ from deckwright.paths import SCRATCH, scratch
 logger = get_logger(__name__)
 
 # Bump when a change to how a deck is rendered should retire every earlier render.
-RECIPE = 1
+RECIPE = 2
 _NAME = "render.json"
 
 

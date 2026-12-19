@@ -17,7 +17,10 @@ def check_morph(data: dict[str, Any], theme: Theme) -> list[Finding]:
     findings: list[Finding] = []
     slides = list(data.get("slides") or [])
     before: dict[str, set[str]] = {}
+    shown = 0
     for slide in slides:
+        if slide.get("hidden"):
+            continue  # reached only by a jump, from whichever slide made it
         here = _names(slide)
         if slide.get("transition") == MORPH:
             index = int(slide.get("index", 0))
@@ -33,7 +36,7 @@ def check_morph(data: dict[str, Any], theme: Theme) -> list[Finding]:
                         check="morph-unpaired",
                         severity=Severity.WARN,
                         detail=(
-                            f"'morph: {name}' has no namesake on slide {index - 1}, where "
+                            f"'morph: {name}' has no namesake on slide {shown}, where "
                             f"{gone} no longer {appears} — if it is the same shape renamed, "
                             f"Morph fades one out and the other in rather than gliding"
                         ),
@@ -52,6 +55,7 @@ def check_morph(data: dict[str, Any], theme: Theme) -> list[Finding]:
                     )
                 )
         before = here
+        shown = int(slide.get("index", 0))
     return findings
 
 

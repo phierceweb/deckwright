@@ -89,8 +89,8 @@ def test_a_non_numeric_width_is_refused(ctx_factory):
 
 
 def test_an_unknown_field_names_the_component(ctx_factory):
-    ctx = _ctx(ctx_factory, caption="not a table field")
-    with pytest.raises(LayoutError, match=r"component 'table'.*unknown field 'caption'"):
+    ctx = _ctx(ctx_factory, footnote="not a table field")
+    with pytest.raises(LayoutError, match=r"component 'table'.*unknown field 'footnote'"):
         get_component("table")(ctx)
 
 

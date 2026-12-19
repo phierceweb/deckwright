@@ -108,9 +108,10 @@ def _check_morphs(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
 
     Raises:
         SpecError: a name on a chart, on two placements of one slide, or on two different
-            components on consecutive slides.
+            components on consecutive shown slides.
     """
     before: dict[str, str] = {}
+    shown = 0  # the slide the show leaves for this one; it passes over a hidden slide
     for slide in slides:
         here: dict[str, tuple[int, str]] = {}
         for n, placement in enumerate(slide.place, start=1):
@@ -128,14 +129,16 @@ def _check_morphs(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
                     f"{where}: 'morph: {name}' is already placement {here[name][0]} — a name "
                     f"pairs one placement with its namesake on the next slide"
                 )
-            if name in before and before[name] != placement.component:
+            if not slide.hidden and name in before and before[name] != placement.component:
                 raise SpecError(
-                    f"{where}: 'morph: {name}' is a {before[name]} on slide {slide.index - 1} "
+                    f"{where}: 'morph: {name}' is a {before[name]} on slide {shown} "
                     f"and a {placement.component} here — PowerPoint pairs shapes in the order "
                     f"they were drawn, so the two must be the same component"
                 )
             here[name] = (n, placement.component)
-        before = {name: component for name, (_, component) in here.items()}
+        if not slide.hidden:
+            before = {name: component for name, (_, component) in here.items()}
+            shown = slide.index
 
 
 def _check_links(slide: SlideSpec, *, where: str) -> None:
@@ -151,15 +154,21 @@ def _check_links(slide: SlideSpec, *, where: str) -> None:
         spot = f"{where}: placement {n} ({placement.component})"
         if placement.component in _LITERAL_COMPONENTS:
             continue
-        for text in _strings(placement.body):
-            found = LINK.search(text)
-            if found is not None and placement.component in _UNLINKABLE_COMPONENTS:
-                raise SpecError(
-                    f"{spot}: {found.group(0)!r} — a chart's labels are drawn by the chart, "
-                    f"not set as runs, so a link has nowhere to go. Put it in the slide's "
-                    f"own text beside the chart"
-                )
-            _refuse_bad_links(text, where=spot)
+        for key, value in placement.body.items():
+            for text in _strings(value):
+                _refuse_unlinkable(text, key=key, component=placement.component, where=spot)
+                _refuse_bad_links(text, where=spot)
+
+
+def _refuse_unlinkable(text: str, *, key: str, component: str, where: str) -> None:
+    """A chart draws its labels itself; only the caption under it is set as runs."""
+    found = LINK.search(text)
+    if found is not None and component in _UNLINKABLE_COMPONENTS and key != "caption":
+        raise SpecError(
+            f"{where}: {found.group(0)!r} — a chart's labels are drawn by the chart, "
+            f"not set as runs, so a link has nowhere to go. Put it in the slide's "
+            f"own text beside the chart, or in its caption"
+        )
 
 
 def _refuse_bad_links(text: str | None, *, where: str) -> None:

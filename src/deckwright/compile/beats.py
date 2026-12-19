@@ -98,6 +98,8 @@ def _slide(slide: dict[str, Any]) -> Iterator[str]:
     head = f"## Slide {slide.get('index')}"
     if title := words.get(f"s{slide.get('index')}.chrome.title"):
         head += f" · {title}"
+    if slide.get("hidden"):
+        head += " *(hidden)*"
     yield from ("---", "", head, "")
     reveals = [a for a in slide["animations"] if a.get("kind") == "click_reveals"]
     if reveals:
@@ -127,6 +129,8 @@ def _slide(slide: dict[str, Any]) -> Iterator[str]:
 
 def _beat(step: list[str], words: dict[str, str]) -> str:
     said = [w for w in dict.fromkeys(words.get(name) or "" for name in step) if w]
+    if not any(words.get(name) for name in step if split_name(name)[1] != "caption"):
+        said = []
     if not said:
         # A table's frame says nothing; its cells, recorded under its origin, say it all.
         heard = (words.get(split_name(name)[0]) or "" for name in step)

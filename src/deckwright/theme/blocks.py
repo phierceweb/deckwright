@@ -347,13 +347,15 @@ def icons(cfg: Any, *, path: Path) -> Path | None:
 
 
 def chrome(cfg: Any, *, path: Path) -> dict[str, ChromeField]:
-    """The theme's title treatment: where each chrome line sits and how it is set.
+    """The theme's title treatment: where each chrome line sits and how it is set, and
+    where the slide number goes in a deck that asks for one.
 
     Every value is a fraction of the canvas plus ``align``/``anchor``. A field the
     theme omits stacks from the top margin at the content width.
     """
     # Imported here for the same reason as _region below.
-    from deckwright.layouts.chrome import chrome_field
+    from deckwright.layouts.chrome import NUMBER, chrome_field
+    from deckwright.layouts.number import number_field
 
     if cfg is None:
         return {}
@@ -363,6 +365,12 @@ def chrome(cfg: Any, *, path: Path) -> dict[str, ChromeField]:
         )
     out: dict[str, ChromeField] = {}
     for key, entry in cfg.items():
+        if key == NUMBER:
+            try:
+                out[NUMBER] = number_field(entry)
+            except LayoutError as e:
+                raise ThemeError(f"theme {path}: {e}") from None
+            continue
         if isinstance(entry, dict) and "build" in entry:
             raise ThemeError(
                 f"theme {path}: chrome field {str(key)!r}: 'build' is a slide's — on a theme it "

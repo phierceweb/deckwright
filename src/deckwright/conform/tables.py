@@ -26,6 +26,20 @@ def table_slides() -> dict[str, dict[str, Any]]:
                 }
             ],
         },
+        "table-caption": {
+            "title": "A table with its source beneath",
+            "place": [
+                {
+                    "at": {"cols": {"from": 0, "to": 10}, "rows": "top-half"},
+                    "table": {
+                        "header": ["Region", "Share"],
+                        "align": ["left", "right"],
+                        "rows": [["North", "41%"], ["South", "35%"], ["West", "24%"]],
+                        "caption": "Source: the 2025 customer survey, 1,240 replies",
+                    },
+                }
+            ],
+        },
         "table-spanned": {
             "title": "A header that spans, a total that rules",
             "place": [

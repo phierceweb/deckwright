@@ -75,6 +75,19 @@ def test_chrome_cmd_shape():
     assert cmd[-1] == "file:///x.html"
 
 
+def test_chrome_cmd_keeps_chrome_out_of_the_keychain():
+    cmd = chrome_cmd(
+        "chrome",
+        "file:///x.html",
+        "/tmp/o.png",
+        width=940,
+        height=4000,
+        scale=2,
+        user_data_dir="/tmp/p",
+    )
+    assert "--use-mock-keychain" in cmd
+
+
 def test_the_probe_reads_the_published_document_height():
     assert _probe_height(_dom(6743)) == 6743
 

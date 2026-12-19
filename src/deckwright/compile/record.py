@@ -167,6 +167,7 @@ class SlideRecord:
     animations: list[dict[str, Any]] = field(default_factory=list)
     transition: str | None = None  # the kind the show arrives on; `none` for a hard cut
     chrome: str | None = None  # the slide's `chrome:` preset, so a draft can name it again
+    hidden: bool = False  # `hide: true`: in the file, skipped by the show
 
     def texts(self) -> list[str]:
         """Text a PDF extractor should be able to find — native records, one entry per line."""

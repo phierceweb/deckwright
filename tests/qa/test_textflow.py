@@ -298,3 +298,21 @@ def test_unreadable_word_boxes_report_the_finding_rather_than_swallowing_it(monk
     monkeypatch.setattr(tf, "page_words", _fail)
     m = _manifest(_slide(1, _rec(lines=["Left line one left line two"])))
     assert len(check_overflow(m, [_two_column_page()], pdf_path="d.pdf")) == 1
+
+
+def _number(index):
+    return {**_rec(text=str(index)), "name": f"s{index}.chrome.number"}
+
+
+def test_a_number_anywhere_but_its_own_box_is_an_error(monkeypatch):
+    """Any page holds the digit somewhere; only the number's own frame shows it drew."""
+    _words_are(monkeypatch, _set("Q3", "grew", "3", top=400.0))
+    m = _manifest(_slide(1, _number(3)))
+    findings = check_overflow(m, ["Q3 grew 3"], pdf_path="d.pdf")
+    assert [f.detail for f in findings] == ["'3' was not found inside its own box"]
+
+
+def test_a_number_its_own_box_holds_is_clean(monkeypatch):
+    _words_are(monkeypatch, _set("3"))
+    m = _manifest(_slide(1, _number(3)))
+    assert check_overflow(m, ["3"], pdf_path="d.pdf") == []

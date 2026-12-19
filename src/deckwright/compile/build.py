@@ -26,6 +26,7 @@ from deckwright.paths import scratch
 from deckwright.utils.provenance import BUILD_PREFIX
 from deckwright.errors import LayoutError, SpecError, ThemeError
 from deckwright.layouts.compose import render_slide
+from deckwright.layouts.number import write_number
 from deckwright.layouts.registry import SlideCtx
 from deckwright.layouts.resolve import pick_compose_layout
 from deckwright.spec import parse_deck
@@ -124,12 +125,15 @@ def build_deck(
             empty._element.getparent().remove(empty._element)
         if slide_spec.id is not None:
             by_id[slide_spec.id] = slide
+        if slide_spec.hidden:
+            slide._element.set("show", "0")
         manifest.begin_slide(
             slide_spec.index,
             background=slide_spec.background.pair,
             section=slide_spec.section,
             notes=slide_spec.notes,
             chrome=slide_spec.chrome_preset,
+            hidden=slide_spec.hidden,
         )
         ctx = SlideCtx(
             slide=slide,
@@ -141,6 +145,8 @@ def build_deck(
         )
         try:
             render_slide(ctx)
+            if spec.numbers:
+                write_number(ctx)
         except LayoutError as e:
             # The rest of a refused slide is not drawn: its reveals and chrome act on what its
             # placements drew. The other slides are, so one build names every refusal.
@@ -168,7 +174,8 @@ def build_deck(
     # A copy saved under another name finds its manifest by this; see readback._manifest_for.
     prs.core_properties.identifier = f"{BUILD_PREFIX}{build_id}"
     noted = sum(slide.has_notes_slide for slide in prs.slides)
-    describe(prs, title=spec.title, slides=len(prs.slides), notes=noted)
+    hidden = sum(slide_spec.hidden for slide_spec in spec.slides)
+    describe(prs, title=spec.title, slides=len(prs.slides), notes=noted, hidden=hidden)
     dest.parent.mkdir(parents=True, exist_ok=True)
     buf = io.BytesIO()
     prs.save(buf)

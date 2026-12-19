@@ -132,3 +132,14 @@ def test_a_component_the_deck_registers_itself_is_read_by_its_name(theme):
     assert [(f.slide, f.detail.split(" — ")[0]) for f in found] == [
         (3, "'morph: hero2' has no namesake on slide 2, where 'hero' no longer appears")
     ]
+
+
+def test_a_morph_slide_after_a_hidden_one_pairs_with_the_slide_shown_before_it(theme):
+    hidden = {**_slide(2, "b", transition=None), "hidden": True}
+    paired = {"slides": [_slide(1, "a", transition=None), hidden, _slide(3, "a")]}
+    assert check_morph(paired, theme) == []
+
+    renamed = {"slides": [_slide(1, "a", transition=None), hidden, _slide(3, "c")]}
+    (found,) = check_morph(renamed, theme)
+    assert found.slide == 3
+    assert found.detail.startswith("'morph: c' has no namesake on slide 1, where 'a' no longer")

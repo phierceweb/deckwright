@@ -212,6 +212,8 @@ a `--user-data-dir` inside the same temp directory as the HTML, `--force-device-
 `--window-size=<width>,<canvas height>`, `--screenshot=<out>`, `--dump-dom`, and the
 `file://` URL last. The flags disabling background networking, component update, breakpad,
 sync and pings stop full Chrome waking its updater and crash reporter on every panel.
+`--use-mock-keychain` keeps it out of the macOS keychain, which a screenshot never needs and
+which would otherwise raise a dialog per launch wherever `HOME` has no login keychain.
 `--dump-dom` rides the same run as the screenshot, so the height probe below costs no
 second launch. A transparent shot adds `--default-background-color=00000000`.
 

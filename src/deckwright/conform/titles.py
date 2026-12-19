@@ -84,4 +84,9 @@ def title_slides() -> dict[str, dict[str, Any]]:
                 }
             ],
         },
+        "numbered": {
+            "title": "Every slide carries its number",
+            "subtitle": "Switched on for the deck, set where the theme says",
+            "deck": {"numbers": True},
+        },
     }

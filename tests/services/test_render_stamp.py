@@ -3,12 +3,14 @@ they leave is the real one ``render_to_images`` writes."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from deckwright.paths import scratch
 from deckwright.services import render as render_mod
 from deckwright.services import render_stamp
 
@@ -107,3 +109,12 @@ def test_a_coarser_request_reuses_a_finer_render(rendered):
     """So `render --dpi 200` then `qa` keeps the finer pages rather than replacing them."""
     deck, out, images = rendered
     assert render_mod.reuse_render(deck, out, dpi=72) == images
+
+
+@pytest.mark.parametrize("recipe", [1, 3])
+def test_a_render_stamped_with_another_recipe_is_not_reused(rendered, recipe):
+    """v0.15.0's renders (recipe 1) may have dropped a hidden slide, so page N was not slide N."""
+    deck, out, images = rendered
+    stamp = scratch(out) / "render.json"
+    stamp.write_text(json.dumps({**json.loads(stamp.read_text()), "recipe": recipe}))
+    assert render_mod.reuse_render(deck, out) is None

@@ -29,6 +29,15 @@ def fill(text: str, assets: dict[str, Path]) -> str:
 
 
 def spec(slides: list[dict[str, Any]], *, theme: str, out: str) -> str:
-    """A deck spec: the deck document, then one document per slide."""
-    head = yaml.safe_dump({"theme": theme, "out": out}, sort_keys=False)
-    return head + "".join("---\n" + yaml.safe_dump(s, sort_keys=False) for s in slides)
+    """A deck spec: the deck document, then one document per slide.
+
+    An exercise's ``deck:`` mapping is a deck field it needs, lifted into the deck document,
+    so every slide built beside it carries it too.
+    """
+    config: dict[str, Any] = {"theme": theme, "out": out}
+    bodies = []
+    for slide in slides:
+        config.update(slide.get("deck") or {})
+        bodies.append({k: v for k, v in slide.items() if k != "deck"})
+    head = yaml.safe_dump(config, sort_keys=False)
+    return head + "".join("---\n" + yaml.safe_dump(s, sort_keys=False) for s in bodies)

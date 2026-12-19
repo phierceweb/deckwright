@@ -18,7 +18,7 @@ from pw_foundation.log import get_logger
 
 from deckwright.errors import SpecError
 from deckwright.icons.load import configured
-from deckwright.layouts.chrome import CHROME_ORDER
+from deckwright.layouts.chrome import CHROME_ORDER, NUMBER, is_number
 from deckwright.spec._chartback import chart_block
 from deckwright.spec._motionback import built_spids
 from deckwright.spec._figures import Picture, cards_of, picture, plate
@@ -50,7 +50,7 @@ from deckwright.spec._tree import (
 )
 from deckwright.spec.draft import render_markdown, render_spec  # noqa: F401 — re-exported
 from deckwright.utils.a11y import described, is_file_name
-from deckwright.utils.deck import open_presentation
+from deckwright.utils.deck import is_hidden, open_presentation
 from deckwright.theme.model import Theme
 
 __all__ = ["MAX_GROUP_DEPTH", "SlideContent", "harvest", "render_markdown", "render_spec"]
@@ -64,7 +64,7 @@ _Table = tuple[_Lines, ...]
 # inches rather than EMU.
 _EDGE = 12700  # one point
 
-_CHROME_PLATE = re.compile(rf"^s\d+\.chrome\.({'|'.join(CHROME_ORDER)})\.plate$")
+_CHROME_PLATE = re.compile(rf"^s\d+\.chrome\.({'|'.join((*CHROME_ORDER, NUMBER))})\.plate$")
 
 
 @dataclass(frozen=True)
@@ -93,6 +93,8 @@ class SlideContent:
     built_with: str | None = None  # the theme the manifest says built the deck
     chrome_preset: str | None = None  # from the manifest; the file holds only the boxes
     lang: str | None = None  # the language the build marked the slide's CJK runs with
+    hidden: bool = False  # the show skips it
+    numbered: bool = False  # carries the slide-number frame the build sets
 
 
 def _lang(slide) -> str | None:
@@ -152,6 +154,7 @@ def _slide_content(
     plates: dict[Any, tuple[Any, str]] = {}  # by element: a plate a card may lie on, and its name
     dropped: list[str] = []
     alt: list[str] = []
+    numbered = False
     background, covered = _backdrop(slide, canvas)
     shapes = list(leaves(slide.shapes))
     taken = _claimed(shapes)
@@ -163,6 +166,9 @@ def _slide_content(
             continue  # the background, a full-bleed panel under it, or a placement read back
         if _CHROME_PLATE.match(str(shape.name)):
             continue  # the build lays it again under the line it was laid for
+        if is_number(str(shape.name)):
+            numbered = True
+            continue
         if shape.has_table:
             tables.append(table_grid(shape))
             continue
@@ -224,6 +230,8 @@ def _slide_content(
         section=built.sections.get(index),
         chrome_preset=built.presets.get(index),
         lang=_lang(slide),
+        hidden=is_hidden(slide),
+        numbered=numbered,
         frames=own_frames(slide, canvas, built_spids(slide)),
         built_with=built.theme,
     )

@@ -425,3 +425,20 @@ def test_a_placements_box_is_rounded_outward_and_never_flat(box, drafted):
     from deckwright.spec._themeback import _box
 
     assert _box(*box) == drafted
+
+
+def test_a_numbered_slide_drafts_a_numbered_deck():
+    numbered = [SlideContent(index=1, title="A"), SlideContent(index=2, title="B", numbered=True)]
+    assert _docs(render_spec(numbered, title="Deck"))[0]["numbers"] is True
+    plain = [SlideContent(index=1, title="A")]
+    assert "numbers" not in _docs(render_spec(plain, title="Deck"))[0]
+
+
+def test_a_hidden_slide_drafts_hidden_and_is_marked_in_the_transcript():
+    slides = [SlideContent(index=1, title="Shown"), SlideContent(index=2, title="B", hidden=True)]
+    docs = _docs(render_spec(slides, title="Deck"))
+    assert ["hide" in d for d in docs[1:]] == [False, True]
+    assert docs[2]["hide"] is True
+    markdown = render_markdown(slides, title="Deck")
+    assert "## Slide 1\n" in markdown
+    assert "## Slide 2 *(hidden)*\n" in markdown

@@ -527,6 +527,22 @@ def test_a_link_in_a_chart_is_refused(tmp_path):
         parse_deck_text(_deck(slide), source=tmp_path / "d.deck.yaml")
 
 
+def test_a_link_in_a_charts_caption_is_set_as_a_link_and_still_checked(tmp_path):
+    chart = (
+        "title: A\nplace:\n  - at: {cols: full}\n    chart:\n      kind: column\n"
+        "      data: [{category: Q1, value: 1}]\n      caption: '{}'"
+    )
+    deck = parse_deck_text(
+        _deck(chart.replace("{}", "Source: [ONS](https://ons.gov.uk)")),
+        source=tmp_path / "d.deck.yaml",
+    )
+    assert deck.slides[0].place[0].body["caption"] == "Source: [ONS](https://ons.gov.uk)"
+    with pytest.raises(SpecError, match=r"placement 1 \(chart\): the link '\[ONS\]\(ftp://x\)'"):
+        parse_deck_text(
+            _deck(chart.replace("{}", "[ONS](ftp://x)")), source=tmp_path / "d.deck.yaml"
+        )
+
+
 def test_a_link_in_a_section_name_is_checked_with_the_deck_config_named(tmp_path):
     text = "theme: base\nsections: ['[One](ftp://x.io)']\nout: out/D.pptx\n---\ntitle: A\n"
     with pytest.raises(
@@ -678,3 +694,45 @@ def test_one_morph_name_may_be_two_components_on_slides_apart(tmp_path):
     third = "title: Three\n" + _MORPH_CARD.format("hero", "panel: {}")
     deck = _parse(_deck(first, between, third), tmp_path)
     assert [s.place[0].morph for s in deck.slides if s.place] == ["hero", "hero"]
+
+
+@pytest.mark.parametrize(("value", "hidden"), [("true", True), ("yes", True), ("false", False)])
+def test_hide_is_read_as_the_truth_it_spells(tmp_path, value, hidden):
+    deck = _parse(_deck("title: One", f"title: Backup\nhide: {value}"), tmp_path)
+    assert [s.hidden for s in deck.slides] == [False, hidden]
+
+
+@pytest.mark.parametrize(("value", "numbered"), [("true", True), ("yes", True), ("false", False)])
+def test_numbers_is_read_as_the_truth_it_spells(tmp_path, value, numbered):
+    deck = _parse(f"theme: base\nnumbers: {value}\n---\ntitle: One\n", tmp_path)
+    assert deck.numbers is numbered
+
+
+def test_a_deck_is_unnumbered_unless_it_asks(tmp_path):
+    assert _parse(_deck("title: One"), tmp_path).numbers is False
+
+
+def test_numbers_takes_only_true_or_false(tmp_path):
+    with pytest.raises(
+        SpecError, match=r"d\.deck\.yaml: deck config: 'numbers' must be true or false, got 'all'"
+    ):
+        _parse("theme: base\nnumbers: all\n---\ntitle: One\n", tmp_path)
+
+
+def test_hide_takes_only_true_or_false(tmp_path):
+    with pytest.raises(SpecError, match=r"slide 1: 'hide' must be true or false, got 'later'"):
+        _parse(_deck("title: One\nhide: later"), tmp_path)
+
+
+def test_a_morph_pairs_across_a_hidden_slide_with_the_slide_shown_before(tmp_path):
+    first = "title: One\n" + _MORPH_CARD.format("hero", "card: {heading: H}")
+    hidden = "title: Backup\nhide: true\n" + _MORPH_CARD.format("hero", "panel: {}")
+    third = "title: Three\ntransition: morph\n" + _MORPH_CARD.format("hero", "card: {heading: H}")
+    deck = _parse(_deck(first, hidden, third), tmp_path)
+    assert [s.place[0].component for s in deck.slides] == ["card", "panel", "card"]
+
+    third = "title: Three\ntransition: morph\n" + _MORPH_CARD.format("hero", "panel: {}")
+    with pytest.raises(
+        SpecError, match=r"slide 3: placement 1: 'morph: hero' is a card on slide 1 and a panel"
+    ):
+        _parse(_deck(first, hidden, third), tmp_path)

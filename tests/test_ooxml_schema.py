@@ -14,6 +14,7 @@ from lxml import etree
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
+from pptx.oxml.ns import qn
 from pptx.util import Inches
 
 from deckwright.motion import (
@@ -439,6 +440,31 @@ def test_a_link_run_with_its_colour_extension_validates(schema):
     frame = next(s for s in slide.shapes if s.shape_id == blank).text_frame
     para(frame, "Read [the guide](https://example.com/g) first", 18, RGBColor(0, 0, 0), first=True)
     assert _validate(schema, prs) == []
+
+
+def _numbered():
+    """The deck's blank box holding the slide-number field, as the build writes it."""
+    from deckwright.layouts.number import _as_field
+    from deckwright.utils.shapes import para
+    from pptx.dml.color import RGBColor
+
+    prs, slide, text, blank, chart = _deck()
+    frame = next(s for s in slide.shapes if s.shape_id == blank).text_frame
+    para(frame, "1", 13, RGBColor(0, 0, 0), first=True, space_after=0, links=False)
+    _as_field(frame.paragraphs[0]._p)
+    return prs, frame.paragraphs[0]._p.find(qn("a:fld"))
+
+
+def test_the_slide_number_field_validates(schema):
+    prs, field = _numbered()
+    assert field.get("type") == "slidenum"
+    assert _validate(schema, prs) == []
+
+
+def test_the_gate_catches_a_slide_number_field_without_its_id(schema):
+    prs, field = _numbered()
+    del field.attrib["id"]
+    assert _validate(schema, prs) != []
 
 
 def test_a_cjk_run_marked_with_its_language_and_face_validates(schema):
@@ -1485,12 +1511,16 @@ def _described(**counts) -> bytes:
 
 
 def test_the_extended_properties_the_build_writes_are_valid():
-    assert ooxml.validate_properties(etree.fromstring(_described(slides=3, notes=1))) == []
+    assert (
+        ooxml.validate_properties(etree.fromstring(_described(slides=3, notes=1, hidden=1))) == []
+    )
 
 
 def test_extended_properties_counting_slides_in_words_are_named():
     """The negative control: the count is judged, not only the element's name."""
-    (fault,) = ooxml.validate_properties(etree.fromstring(_described(slides="three", notes=1)))
+    (fault,) = ooxml.validate_properties(
+        etree.fromstring(_described(slides="three", notes=1, hidden=0))
+    )
     assert "Slides" in fault and "'three'" in fault
 
 
@@ -1499,6 +1529,6 @@ def test_a_deck_whose_extended_properties_are_wrong_is_faulted_whole(tmp_path):
     Presentation().save(str(deck))
     part = "docProps/app.xml"
     assert part in ooxml.validate_deck(deck).valid
-    ooxml.replace_part(deck, part, _described(slides="three", notes=1), deck)
+    ooxml.replace_part(deck, part, _described(slides="three", notes=1, hidden=0), deck)
     (fault,) = ooxml.validate_deck(deck).invalid[part]
     assert "Slides" in fault

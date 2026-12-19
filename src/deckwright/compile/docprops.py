@@ -21,7 +21,7 @@ _CLEARED = (
 )
 
 
-def describe(prs: Any, *, title: str | None, slides: int, notes: int) -> None:
+def describe(prs: Any, *, title: str | None, slides: int, notes: int, hidden: int) -> None:
     """Title the file ``title``, clear the template's other words, and count what it holds.
 
     Dates, revision and language stay as the template has them.
@@ -32,13 +32,13 @@ def describe(prs: Any, *, title: str | None, slides: int, notes: int) -> None:
         setattr(core, field, "")
     for part in prs.part.package.iter_parts():
         if part.partname == _APP:
-            part.blob = _extended(slides=slides, notes=notes)
+            part.blob = _extended(slides=slides, notes=notes, hidden=hidden)
 
 
-def _extended(*, slides: int, notes: int) -> bytes:
+def _extended(*, slides: int, notes: int, hidden: int) -> bytes:
     return (
         "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>\n"
         f'<Properties xmlns="{_EXTENDED}"><Application>deckwright</Application>'
-        f"<Slides>{slides}</Slides><Notes>{notes}</Notes><HiddenSlides>0</HiddenSlides>"
+        f"<Slides>{slides}</Slides><Notes>{notes}</Notes><HiddenSlides>{hidden}</HiddenSlides>"
         "</Properties>"
     ).encode()

@@ -111,6 +111,7 @@ SLIDE_FIELDS = {
     "backdrop": "flag",
     "transition": "text",
     "chrome": "text",
+    "hidden": "flag",
 }
 # The per-slide lists `qa` and `diff` walk record by record: what one record is called, the
 # field that names it, and its fields.

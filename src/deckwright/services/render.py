@@ -135,7 +135,7 @@ def render_to_images(
                     f"-env:UserInstallation=file://{profile}",
                     "--headless",
                     "--convert-to",
-                    "pdf",
+                    _PDF_KEEPING_HIDDEN if _hides_a_slide(pptx_path) else "pdf",
                     "--outdir",
                     str(outdir),
                     str(pptx_path),
@@ -214,6 +214,27 @@ def _refuse_no_place_for_images(outdir: Path) -> None:
     held = next((p for p in (outdir, *outdir.parents) if p.exists()), None)
     if held is not None and not held.is_dir():
         raise SpecError(f"cannot render into {outdir}: {held} is a file, not a directory")
+
+
+# LibreOffice leaves a hidden slide out of the PDF unless told otherwise, and qa reads page N
+# as slide N. Passed only when needed, so every other deck converts as it always has.
+_PDF_KEEPING_HIDDEN = (
+    'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}'
+)
+_HIDDEN = re.compile(rb"<p:sld\b[^>]*?\bshow=\"(?:0|false)\"")
+_SLIDE_PART = re.compile(r"ppt/slides/slide\d+\.xml")
+
+
+def _hides_a_slide(pptx_path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(pptx_path) as deck:
+            return any(
+                _HIDDEN.search(deck.read(name))
+                for name in deck.namelist()
+                if _SLIDE_PART.fullmatch(name)
+            )
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False
 
 
 _EMU_PER_INCH = 914400

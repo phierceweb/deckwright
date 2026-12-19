@@ -2287,3 +2287,67 @@ def test_an_empty_slide_with_its_notes_prefers_an_empty_build_slide_to_a_deleted
         ("slide-gone", 2),
         ("retimed", 3),
     ]
+
+
+def test_a_slide_hidden_by_hand_and_one_shown_by_hand_are_both_named(project):
+    from deckwright.compile import build_deck
+    from pptx import Presentation
+
+    (project / "h.deck.yaml").write_text(
+        "theme: testtheme\nout: out/H.pptx\n---\ntitle: A\n---\ntitle: B\nhide: true\n"
+    )
+    deck = build_deck(project / "h.deck.yaml", theme_path=project / "testtheme.yaml").deck
+    assert read_back(deck).changes == ()
+    prs = Presentation(str(deck))
+    prs.slides[0]._element.set("show", "0")
+    del prs.slides[1]._element.attrib["show"]
+    prs.save(str(deck))
+    assert [(c.kind, c.slide, c.detail) for c in read_back(deck).changes] == [
+        ("slide-hidden", 1, "built shown; the show now skips it"),
+        ("slide-shown", 2, "built hidden; the show now runs it"),
+    ]
+
+
+def test_a_caption_is_a_shape_of_its_own_and_not_part_of_its_figure(project):
+    from deckwright.compile import build_deck
+    from pptx import Presentation
+
+    (project / "c.deck.yaml").write_text(
+        "theme: testtheme\nout: out/C.pptx\n---\ntitle: A\nplace:\n"
+        "  - at: {cols: left-half}\n    chart:\n      kind: column\n      alt: A chart\n"
+        "      caption: 'Source: ONS'\n      data: [{category: a, value: 1}]\n"
+        "  - at: {cols: right-half}\n    table:\n      header: [A, B]\n      rows: [['1', '2']]\n"
+        "      caption: 'Source: a survey'\n"
+    )
+    deck = build_deck(project / "c.deck.yaml", theme_path=project / "testtheme.yaml").deck
+    prs = Presentation(str(deck))
+    shapes = {s.name: s for s in prs.slides[0].shapes}
+    shapes["s1.p1.chart.caption"].text_frame.paragraphs[0].runs[0].text = "Source: me"
+    gone = shapes["s1.p2.table.caption"]._element
+    gone.getparent().remove(gone)
+    prs.save(str(deck))
+    assert [(c.kind, c.shape, c.detail) for c in read_back(deck).changes] == [
+        ("retyped", "s1.p1.chart.caption", "'Source: ONS' → 'Source: me'"),
+        ("gone", "s1.p2.table.caption", "the build drew this and the deck no longer has it"),
+    ]
+
+
+def test_the_number_is_a_frame_of_its_own_whose_words_are_never_compared(project):
+    from deckwright.compile import build_deck
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    (project / "n.deck.yaml").write_text(
+        "theme: testtheme\nout: out/N.pptx\nnumbers: true\n---\n"
+        "kicker: K\ntitle: A\nsubtitle: S\n---\ntitle: B\n"
+    )
+    deck = build_deck(project / "n.deck.yaml", theme_path=project / "testtheme.yaml").deck
+    assert read_back(deck).changes == ()
+    prs = Presentation(str(deck))
+    first, second = ({s.name: s for s in slide.shapes} for slide in prs.slides)
+    # What LibreOffice leaves as the field's words when it saves.
+    first["s1.chrome.number"]._element.find(".//" + qn("a:fld")).find(qn("a:t")).text = "<number>"
+    gone = second["s2.chrome.number"]._element
+    gone.getparent().remove(gone)
+    prs.save(str(deck))
+    assert [(c.kind, c.shape) for c in read_back(deck).changes] == [("gone", "s2.chrome.number")]

@@ -19,11 +19,12 @@ from deckwright.compile._drift import Change, Kind, motion_drift, style_drift
 from deckwright.compile._slides import moved_slides, paired, unmatched
 from deckwright.compile.record import box_of
 from deckwright.errors import SpecError
+from deckwright.layouts.chrome import is_number
 from deckwright.motion.transition import read_kind
 from deckwright.spec.matching import drawn, first_number, placed, recorded, unplaced
 from deckwright.spec.resaved import notes_of, restore_title_names
 from deckwright.utils.a11y import described
-from deckwright.utils.deck import open_presentation
+from deckwright.utils.deck import is_hidden, open_presentation
 from deckwright.utils.provenance import find_manifest, read_manifest
 
 logger = get_logger(__name__)
@@ -31,6 +32,7 @@ logger = get_logger(__name__)
 _EMU_PER_INCH = 914400
 # Inches — twenty times the manifest's rounding, so float dust is not a move.
 _MOVED = 0.01
+_CAPTION = ".caption"
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,8 @@ def read_back(deck: str | Path, *, manifest: str | Path | None = None) -> Drift:
         was, now = record.get("transition"), read_kind(indexed[index]._element)
         if was is not None and was != now:
             changes.append(Change("retimed", index, f"slide {index}", f"transition {was} → {now}"))
+        if bool(record.get("hidden")) != is_hidden(indexed[index]):
+            changes.append(_visibility(index, hidden=not record.get("hidden")))
     drift = Drift(
         deck=str(deck),
         spec=str(data.get("spec") or "?"),
@@ -119,6 +123,12 @@ def read_back(deck: str | Path, *, manifest: str | Path | None = None) -> Drift:
     )
     logger.info("deck_read_back", deck=deck.name, edited=drift.edited, changes=len(drift.changes))
     return drift
+
+
+def _visibility(index: int, *, hidden: bool) -> Change:
+    if hidden:
+        return Change("slide-hidden", index, f"slide {index}", "built shown; the show now skips it")
+    return Change("slide-shown", index, f"slide {index}", "built hidden; the show now runs it")
 
 
 def _manifest_for(deck: Path, prs) -> Path:
@@ -151,14 +161,20 @@ def _claimed(name: str, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     ``s1.chrome`` claims ``s1.chrome.title``. A frame ``…table#1`` claims ``…table.r1c1``,
     and ``…chart#1`` claims ``…chart.labels``: parts that are records and never shapes. A
-    record marked ``plate`` is a shape of its own, so only that shape claims it.
+    record marked ``plate``, a figure's ``caption`` and the slide's number are shapes of their
+    own, so only that shape claims each.
     """
     prefixes = (f"{name}.", f"{name.rsplit('#', 1)[0]}.")
     return [
         r
         for r in records
         if r.get("name") == name
-        or (str(r.get("name", "")).startswith(prefixes) and not r.get("plate"))
+        or (
+            str(r.get("name", "")).startswith(prefixes)
+            and not r.get("plate")
+            and not str(r.get("name")).endswith(_CAPTION)
+            and not is_number(str(r.get("name")))
+        )
     ]
 
 
@@ -210,7 +226,9 @@ def _shape_drift(
     before = " ".join(t for t in (_text(r) for r in claimed) if t).strip()
     after = _shape_text(shape)
     was_text, now_text = _flat(before), _flat(after)
-    if was_text and was_text != now_text and (now_text or _emptied(shape, claimed)):
+    # The number is a field: its words are whatever the reader last computed.
+    words = was_text and not is_number(name)
+    if words and was_text != now_text and (now_text or _emptied(shape, claimed)):
         out.append(Change("retyped", index, name, f"{was_text!r} → {now_text!r}"))
     out.extend(style_drift(shape, claimed, index, name))
     own = next((r for r in claimed if r.get("name") == name), None)

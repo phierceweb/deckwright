@@ -19,6 +19,8 @@ Kind = Literal[
     "slide-added",
     "slide-moved",
     "slide-gone",
+    "slide-hidden",
+    "slide-shown",
 ]
 
 _A = "http://schemas.openxmlformats.org/drawingml/2006/main"

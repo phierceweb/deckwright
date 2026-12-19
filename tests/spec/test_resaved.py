@@ -15,6 +15,7 @@ from pptx.util import Inches, Pt
 
 from deckwright.compile import build_deck
 from deckwright.compile.readback import read_back
+from deckwright.spec.draft import render_spec
 from deckwright.spec.extract import harvest
 from deckwright.utils.deck import delete_slide
 
@@ -23,9 +24,9 @@ _STACK = {"kicker": "Where it went", "title": "Costs fell", "subtitle": "Two yea
 _OWN = {"title": {"at": {"box": {"x": "10%", "y": "30%", "w": "60%", "h": "30%"}}}}
 
 
-def _build(tmp_path, theme_file, *slides):
+def _build(tmp_path, theme_file, *slides, deck=None):
     spec = tmp_path / "x.deck.yaml"
-    spec.write_text(yaml.safe_dump_all([{"theme": str(theme_file)}, *slides]))
+    spec.write_text(yaml.safe_dump_all([{"theme": str(theme_file), **(deck or {})}, *slides]))
     return build_deck(str(spec), out=str(tmp_path / "x.pptx")).deck
 
 
@@ -496,3 +497,61 @@ def test_libreoffice_itself_changes_nothing_the_read_back_reports(tmp_path, them
         c for c in drift.changes if c.kind in ("gone", "added", "slide-gone", "slide-added")
     ] == []
     assert [_chrome(slide) for slide in harvest(saved)] == [_WORDS] * 3
+
+
+def _saved_by_libreoffice(tmp_path, deck):
+    soffice = shutil.which("soffice")
+    if not soffice:
+        pytest.skip("soffice not on this machine")
+    out = tmp_path / "saved"
+    subprocess.run(
+        [soffice, f"-env:UserInstallation=file://{tmp_path}/profile", "--headless"]
+        + ["--convert-to", "pptx:Impress MS PowerPoint 2007 XML", "--outdir", str(out), str(deck)],
+        check=True,
+        capture_output=True,
+    )
+    return out / deck.name
+
+
+def test_a_deck_of_the_small_fields_reads_back_as_built_once_libreoffice_saved_it(
+    tmp_path, theme_file
+):
+    hidden = {"title": "A backup", "hide": True, "place": [_PANEL]}
+    chart = {"kind": "column", "alt": "A chart", "caption": "Source: ONS"}
+    chart["data"] = [{"category": "a", "value": 1}, {"category": "b", "value": 2}]
+    table = {"header": ["A", "B"], "rows": [["1", "2"]], "caption": "Source: a survey"}
+    captioned = {
+        **_STACK,
+        "place": [
+            {"at": {"cols": "left-half"}, "chart": chart},
+            {"at": {"cols": "right-half"}, "table": table},
+        ],
+    }
+    deck = _build(tmp_path, theme_file, _STACK, hidden, captioned, deck={"numbers": True})
+    saved = _saved_by_libreoffice(tmp_path, deck)
+    fields = [
+        (shape.name, field.get("type"))
+        for slide in Presentation(str(saved)).slides
+        for shape in slide.shapes
+        for field in shape._element.iter(qn("a:fld"))
+    ]
+    assert fields == [(f"s{n}.chrome.number", "slidenum") for n in (1, 2, 3)]
+
+    drift = read_back(saved, manifest=deck.with_suffix(".manifest.json"))
+    # The save drops a chart's alt text, caption or none.
+    assert [(c.kind, c.slide, c.shape) for c in drift.changes] == [
+        ("relabelled", 3, "s3.p1.chart#1")
+    ]
+    slides = harvest(saved)
+    assert [slide.hidden for slide in slides] == [False, True, False]
+    (read_chart, read_table) = (item.body for item in slides[2].placed)
+    assert read_chart["chart"]["caption"] == "Source: ONS"
+    assert read_table["table"]["caption"] == "Source: a survey"
+    assert [slide.numbered for slide in slides] == [True, True, True]
+    drafted = list(yaml.safe_load_all(render_spec(slides, title="x")))
+    assert drafted[0]["numbers"] is True
+    assert drafted[1] == {
+        "kicker": "Where it went",
+        "title": "Costs fell",
+        "subtitle": "Two years on",
+    }

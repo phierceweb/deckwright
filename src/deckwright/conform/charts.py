@@ -103,6 +103,23 @@ def chart_legend_slides() -> dict[str, dict[str, Any]]:
                 }
             ],
         },
+        "chart-caption": {
+            "title": "A chart that says where its numbers came from",
+            "place": [
+                {
+                    "at": {"cols": "full", "rows": "top-two-thirds"},
+                    "chart": {
+                        "alt": CHART_ALT,
+                        "kind": "column",
+                        "caption": (
+                            "Source: [quarterly filings](https://example.com/filings), "
+                            "restated for the 2025 change of year end"
+                        ),
+                        "data": [dict(r) for r in CATEGORY_ROWS],
+                    },
+                }
+            ],
+        },
         "chart-stacked-highlight": {
             "title": "A stacked column whose marked quarter keeps its colours",
             "place": [

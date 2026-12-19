@@ -143,3 +143,52 @@ def test_the_right_edge_of_a_dark_slide_is_the_slide(tmp_path, theme_file):
         rgb = img.convert("RGB")
         edge, inside = rgb.getpixel((rgb.width - 1, 400)), rgb.getpixel((rgb.width - 20, 400))
     assert edge == inside == (0, 0, 0)
+
+
+def _built(tmp_path, slides: str):
+    from deckwright.compile import build_deck
+
+    spec = tmp_path / "d.deck.yaml"
+    spec.write_text(f"theme: base\nout: out/D.pptx\n{slides}")
+    return build_deck(spec).deck
+
+
+_SHOWN = "---\ntitle: A\n---\ntitle: B\n"
+_ONE_HIDDEN = "---\ntitle: A\n---\ntitle: B\nhide: true\n---\ntitle: C\n"
+
+
+@pytest.fixture
+def no_fonts(monkeypatch):
+    """A built deck names real faces; the fake above would answer fc-list with pages."""
+    monkeypatch.setattr(render_mod, "deck_font_files", lambda _: [])
+
+
+def test_a_deck_hiding_no_slide_converts_with_the_plain_filter(captured, no_fonts, tmp_path):
+    render_mod.render_to_images(_built(tmp_path, _SHOWN), tmp_path / "r")
+    convert = next(argv for argv in captured if "--convert-to" in argv)
+    assert convert[convert.index("--convert-to") + 1] == "pdf"
+
+
+@pytest.mark.parametrize("show", ["0", "false"])
+def test_a_deck_hiding_a_slide_asks_for_its_page_too(captured, no_fonts, tmp_path, show):
+    from pptx import Presentation
+
+    deck = _built(tmp_path, _SHOWN)
+    prs = Presentation(str(deck))
+    prs.slides[1]._element.set("show", show)
+    prs.save(str(deck))
+    render_mod.render_to_images(deck, tmp_path / "r")
+    convert = next(argv for argv in captured if "--convert-to" in argv)
+    assert convert[convert.index("--convert-to") + 1] == (
+        'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}'
+    )
+
+
+def test_a_hidden_slide_is_rendered_in_its_place(tmp_path):
+    """Through the real tools: LibreOffice drops a hidden slide from the PDF unless asked."""
+    import shutil
+
+    if not (shutil.which("soffice") and shutil.which("pdftoppm")):
+        pytest.skip("needs LibreOffice and pdftoppm")
+    pages = render_mod.render_to_images(_built(tmp_path, _ONE_HIDDEN), tmp_path / "r")
+    assert len(pages) == 3

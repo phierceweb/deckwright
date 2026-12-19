@@ -1838,3 +1838,47 @@ def test_a_tables_column_widths_draft_back(tmp_path):
     )
     (entry,) = doc["place"]
     assert entry["table"]["widths"] == pytest.approx([0.6, 0.2, 0.2], abs=0.01)
+
+
+def test_a_slide_the_show_skips_is_read_as_hidden(tmp_path):
+    prs = Presentation()
+    for _ in range(3):
+        prs.slides.add_slide(prs.slide_layouts[6])
+    prs.slides[1]._element.set("show", "0")
+    prs.slides[2]._element.set("show", "false")
+    prs.save(str(tmp_path / "h.pptx"))
+    assert [s.hidden for s in harvest(tmp_path / "h.pptx")] == [False, True, True]
+
+
+def test_a_caption_comes_back_on_the_chart_or_table_it_was_drawn_under(tmp_path):
+    from deckwright.compile import build_deck
+
+    spec = tmp_path / "c.deck.yaml"
+    spec.write_text(
+        "theme: base\nout: out/C.pptx\n---\ntitle: A\nplace:\n"
+        "  - at: {cols: left-half}\n    chart:\n      kind: column\n      alt: A chart\n"
+        "      caption: 'Source: [ONS](https://ons.gov.uk)'\n      data: [{category: a, value: 1}]\n"
+        "  - at: {cols: right-half}\n    table:\n      header: [A, B]\n      rows: [['1', '2']]\n"
+        "      caption: 'Source: a survey'\n"
+    )
+    (slide,) = harvest(build_deck(spec).deck)
+    chart, table = (item.body for item in slide.placed)
+    assert chart["chart"]["caption"] == "Source: [ONS](https://ons.gov.uk)"
+    assert table["table"]["caption"] == "Source: a survey"
+    assert slide.dropped == () and slide.blocks == ()
+
+
+def test_the_number_and_its_plate_mark_the_slide_numbered_and_draft_as_nothing(tmp_path):
+    from pptx.enum.shapes import MSO_SHAPE
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    plate = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), Inches(6), Inches(1), Inches(1))
+    plate.name = "s1.chrome.number.plate"
+    number = slide.shapes.add_textbox(Inches(1), Inches(6), Inches(1), Inches(1))
+    number.name, number.text_frame.text = "s1.chrome.number", "1"
+    words = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1))
+    words.text_frame.text = "words"
+    prs.save(str(tmp_path / "n.pptx"))
+    (read,) = harvest(tmp_path / "n.pptx")
+    assert (read.numbered, read.blocks, read.dropped) == (True, (("words",),), ())

@@ -19,6 +19,7 @@ reference for what a spec gets *for free* when it names no template.
 - [The face, and whether deckwright can measure it](#the-face-and-whether-deckwright-can-measure-it)
 - [Geometry: fractions, not inches](#geometry-fractions-not-inches)
 - [Chrome: the theme's title treatment](#chrome-the-themes-title-treatment)
+  - [The slide number](#the-slide-number)
 - [Icons: the brand's own, or ours](#icons-the-brands-own-or-ours)
 - [Motion](#motion)
 - [Motion roles](#motion-roles)
@@ -495,6 +496,30 @@ takes the same keys and merges over the theme's, key by key. A slide's block als
 theme declaring inches is a transcription of one deck at one canvas size, which is
 exactly what a fraction-based system exists to stop. `align`/`anchor` are the only
 non-geometric values, and neither has a size.
+
+### The slide number
+
+`chrome: number:` places the number a deck with `numbers: true` sets on each slide. It
+takes `at`, `align`, `rung` and `ink`:
+
+```yaml
+chrome:
+  number: {at: {cols: right-third}, align: right}
+```
+
+| Key | Default | What it does |
+|---|---|---|
+| `at` | the first quarter of the content width | `cols:` alone moves the number along the bottom margin. `cols:` with `rows:`, or `box:`, places it anywhere on the canvas; a box too shallow for one line at its rung is refused. |
+| `align` | `left` | `left`, `center` or `right` within its box. |
+| `rung` | `caption` | The type rung it is set at. |
+| `ink` | `muted` where it reads | A palette role. Named, it must read on every slide or the build stops on the slide where it does not. Left out, the number takes the muted ink on the page, the slide's own ink elsewhere, and the other ink or a plate of the slide's paper where neither reads. |
+
+The default sits at the left because a brand's logo often holds the bottom right corner.
+The box sits in the bottom margin, centred down it, and grows upward when the margin is
+shallower than one line. The number is a text box named `s<n>.chrome.number` holding
+PowerPoint's slide-number field, not a placeholder, so PowerPoint's Header & Footer dialog
+does not switch it. It is the last shape on the slide, so a screen reader reads it after
+everything else.
 
 ## Icons: the brand's own, or ours
 

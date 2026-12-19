@@ -516,7 +516,7 @@ def _meet(a: dict, b: dict) -> bool:
 
 def test_the_title_is_read_before_what_it_does_not_touch(built):
     """Shapes are read in the order the file holds them. Chrome that lands on a placement
-    stays over it; on every other slide it comes first."""
+    stays over it; on every other slide it comes first. The slide's number is read last."""
     import re
 
     from pptx.oxml.ns import qn
@@ -524,7 +524,7 @@ def test_the_title_is_read_before_what_it_does_not_touch(built):
     clear, touching, late = 0, 0, []
     for slide, root in _slides_of(built):
         index = slide["index"]
-        own = re.compile(rf"s{index}\.chrome(\.|$)")
+        own = re.compile(rf"s{index}\.chrome(\.(?!number\b)|$)")
         placement = re.compile(rf"(s{index}|m)\.(?!chrome|bg\b)")
         boxes = [s["box"] for s in slide.get("shapes", []) if own.match(s.get("name") or "")]
         placed = [p["box"] for p in slide.get("placements", [])]
@@ -544,6 +544,16 @@ def test_the_title_is_read_before_what_it_does_not_touch(built):
             late.append(f"slide {index}: {names}")
     assert clear and touching, f"{built.template}: {clear} clear, {touching} touching"
     assert late == [], f"{built.template}: {late[:3]}"
+
+
+def test_the_slide_number_is_read_last_on_every_slide(built):
+    from pptx.oxml.ns import qn
+
+    last = [
+        root.find(f".//{qn('p:spTree')}")[-1].find(f".//{qn('p:cNvPr')}").get("name")
+        for _, root in _slides_of(built)
+    ]
+    assert last == [f"s{n}.chrome.number" for n in range(1, len(last) + 1)], built.template
 
 
 # --- what the file says of itself --------------------------------------------------------

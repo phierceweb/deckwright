@@ -60,3 +60,18 @@ def test_the_spec_that_built_it_is_kept(tmp_path):
     """Generated, so it is the one artifact saying what this deck was."""
     demo("base", tmp_path, exercises={"a": {"title": "Alpha"}})
     assert (tmp_path / "base capabilities.deck.yaml").is_file()
+
+
+def test_a_deck_field_an_exercise_needs_reaches_every_slide_beside_it(tmp_path):
+    deck = demo(
+        "base",
+        tmp_path,
+        exercises={"a": {"title": "Alpha"}, "b": {"title": "Beta", "deck": {"numbers": True}}},
+    )
+    names = [[sh.name for sh in slide.shapes] for slide in Presentation(str(deck)).slides]
+    assert [n for n in sum(names, []) if n.endswith(".number")] == [
+        "s1.chrome.number",
+        "s2.chrome.number",
+    ]
+    assert "### Beta" in deck.with_suffix(".content.md").read_text()
+    assert "\n1\n" not in deck.with_suffix(".content.md").read_text()

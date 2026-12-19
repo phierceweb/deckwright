@@ -101,6 +101,8 @@ def _slide_doc(slide: SlideContent, *, theme: Theme, rect: Rect, frames: bool) -
         value = getattr(slide, key)
         if value:
             doc[key] = value
+    if slide.hidden:
+        doc["hide"] = True
     chrome = _chrome(slide, theme) if frames else {}
     if slide.chrome_preset:
         doc["chrome"] = slide.chrome_preset
@@ -175,6 +177,8 @@ def draft_spec(
     sections = list(dict.fromkeys(s.section for s in slides if s.section))
     if sections:
         config["sections"] = sections
+    if any(s.numbered for s in slides):
+        config["numbers"] = True
     other = next((s.built_with for s in slides if s.built_with not in (None, loaded.name)), None)
     header = _HEADER.format(source=source)
     if other:
@@ -257,7 +261,7 @@ def render_markdown(slides: list[SlideContent], *, title: str) -> str:
     """The deck's words, slide by slide — the shape ``compile/content.py`` writes."""
     lines = [f"# {title}", "", f"{len(slides)} slide(s), read from the file. Not a build.", ""]
     for slide in slides:
-        lines += ["---", "", f"## Slide {slide.index}", ""]
+        lines += ["---", "", f"## Slide {slide.index}{' *(hidden)*' * slide.hidden}", ""]
         if slide.kicker:
             lines += [f"**{slide.kicker}**", ""]
         if slide.title:

@@ -22,6 +22,11 @@ _FOOTERS = 3
 _TITLE_TOP_MIN = 8
 
 
+def _shown(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """The slides the show runs through: a hidden one breaks no run and is in none."""
+    return [s for s in slides(manifest) if not s.get("hidden")]
+
+
 def check_rhythm(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
     """INFO findings for the runs `treatments.md`'s run test asks an author to count: a look
     repeated slide after slide, a band closing slide after slide, a title that never moves,
@@ -31,9 +36,9 @@ def check_rhythm(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
         float(canvas.get("w") or theme.grid.slide_w),
         float(canvas.get("h") or theme.grid.slide_h),
     )
-    looks = [(s["index"], _look(s, w, h), s.get("transition") == "morph") for s in slides(manifest)]
+    looks = [(s["index"], _look(s, w, h), s.get("transition") == "morph") for s in _shown(manifest)]
     findings = [_run(looks)] if looks else []
-    footed = [s["index"] for s in slides(manifest) if _footed(s, w, h)]
+    footed = [s["index"] for s in _shown(manifest) if _footed(s, w, h)]
     if len(footed) >= _FOOTERS and len(footed) * 4 >= len(looks):
         findings.append(
             _info(
@@ -136,7 +141,7 @@ def _builds(manifest: dict[str, Any]) -> Finding | None:
     """The longest run of slides that each build one group per click."""
     best: list[int] = []
     run: list[int] = []
-    for slide in slides(manifest):
+    for slide in _shown(manifest):
         kinds = [a.get("kind") for a in slide.get("animations") or []]
         if kinds == ["click_sequence"] and int(slide["animations"][0].get("clicks", 0)) > 1:
             run.append(slide["index"])

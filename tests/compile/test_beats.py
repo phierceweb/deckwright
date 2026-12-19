@@ -215,3 +215,37 @@ def test_a_paragraph_beat_with_no_words_names_its_step_not_the_whole_list():
     anim = {"kind": "click_sequence", "clicks": 1, "steps": [["s1.p1.bullets#1 ¶2"]]}
     out = render_beats({"deck": "d.pptx", "slides": [_slide(1, [anim], [shape])]})
     assert "1. *(1 shape(s), no words: s1.p1.bullets#1 ¶2)*" in out
+
+
+def test_a_hidden_slide_is_marked_beside_its_title():
+    step = [{"kind": "click_sequence", "clicks": 1, "steps": [["s2.p1.card#1"]]}]
+    hidden = {**_slide(2, step, title="Backup"), "hidden": True}
+    out = render_beats({"deck": "d.pptx", "slides": [_slide(1, step, title="Shown"), hidden]})
+    assert "## Slide 1 · Shown\n" in out
+    assert "## Slide 2 · Backup *(hidden)*\n" in out
+
+
+def test_a_captioned_table_beat_reads_its_cells_then_its_caption():
+    shapes = [
+        {"name": "s1.p1.table#1"},
+        {"name": "s1.p1.table.r1c1", "lines": ["Judgement"]},
+        {"name": "s1.p1.table.r1c2", "lines": ["Observation"]},
+        {"name": "s1.p1.table.caption", "lines": ["Source: the survey"]},
+    ]
+    step = [["s1.p1.table#1", "s1.p1.table.caption"]]
+    anim = {"kind": "click_sequence", "clicks": 1, "steps": step}
+    out = render_beats({"deck": "d.pptx", "slides": [_slide(1, [anim], shapes)]})
+    assert "1. Judgement · Observation · Source: the survey\n" in out
+
+
+def test_a_caption_revealed_with_a_worded_placement_keeps_its_words():
+    shapes = [
+        {"name": "s1.p1.card", "lines": ["Verdict"]},
+        {"name": "s1.p2.table#1"},
+        {"name": "s1.p2.table.r1c1", "lines": ["Judgement"]},
+        {"name": "s1.p2.table.caption", "lines": ["Source: the survey"]},
+    ]
+    step = [["s1.p1.card", "s1.p2.table#1", "s1.p2.table.caption"]]
+    anim = {"kind": "click_sequence", "clicks": 1, "steps": step}
+    out = render_beats({"deck": "d.pptx", "slides": [_slide(1, [anim], shapes)]})
+    assert "1. Verdict · Source: the survey\n" in out

@@ -6,6 +6,7 @@ Validation is strict: an unknown or malformed field is an error, never a silent 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -18,14 +19,14 @@ from deckwright.spec._checks import (
     _check_section_runs,
     _refuse_bad_links,
 )
-from deckwright.spec._scalars import SpecLoader
+from deckwright.spec._scalars import SpecLoader, boolean
 from deckwright.spec._slide import _SLIDE_FIELDS, _lang, _slide  # noqa: F401 — _SLIDE_FIELDS re-exported for tests
 from deckwright.spec.model import SlideSpec, DeckSpec
 from deckwright.utils.keys import refuse_unknown
 
 logger = get_logger(__name__)
 
-_DECK_CONFIG_FIELDS = ("theme", "title", "sections", "extends", "out", "lang")
+_DECK_CONFIG_FIELDS = ("theme", "title", "sections", "extends", "out", "lang", "numbers")
 
 
 def parse_deck(path: str | Path) -> DeckSpec:
@@ -97,9 +98,17 @@ def parse_deck_text(text: str, *, source: Path) -> DeckSpec:
         out=(base / str(config["out"])) if config.get("out") else None,
         extends=extends,
         lang=_lang(config.get("lang"), where=f"{source.name}: deck config"),
+        numbers=_numbers(config.get("numbers"), where=f"{source.name}: deck config"),
     )
     logger.info("spec_parsed", source=str(source), slides=len(slides), theme=deck.theme)
     return deck
+
+
+def _numbers(value: Any, *, where: str) -> bool:
+    numbered = boolean(False if value is None else value)
+    if not isinstance(numbered, bool):
+        raise SpecError(f"{where}: 'numbers' must be true or false, got {value!r}")
+    return numbered
 
 
 def _load_extension(path: Path) -> None:

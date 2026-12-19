@@ -10,7 +10,7 @@ from typing import Any
 from deckwright.errors import LayoutError, SpecError
 from deckwright.spec._checks import _check_links
 from deckwright.spec._place import _named, place
-from deckwright.spec._scalars import has_text
+from deckwright.spec._scalars import boolean, has_text
 from deckwright.spec.model import GOTO_JUMPS, Background, Placement, SlideSpec
 from deckwright.utils.keys import refuse_unknown
 
@@ -29,6 +29,7 @@ _SLIDE_FIELDS = (
     "lang",
     "carry",
     "drop",
+    "hide",
 )
 _LANG_TAG = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*")
 _BACKGROUND_FIELDS = ("image", "fit", "crop", "scrim")
@@ -49,6 +50,13 @@ _GONE = {
 
 def _text(value: Any) -> str | None:
     return None if value is None else str(value)
+
+
+def _hide(value: Any, *, where: str) -> bool:
+    hidden = boolean(False if value is None else value)
+    if not isinstance(hidden, bool):
+        raise SpecError(f"{where}: 'hide' must be true or false, got {value!r}")
+    return hidden
 
 
 def _lang(value: Any, *, where: str) -> str | None:
@@ -106,6 +114,7 @@ def _slide(
         place=_carried(doc, place(doc.get("place"), where=where), before=before, where=where),
         chrome=_chrome(doc, where=where),
         chrome_preset=_preset(doc, where=where),
+        hidden=_hide(doc.get("hide"), where=where),
     )
     _check_links(spec, where=where)
     _check_still(spec)

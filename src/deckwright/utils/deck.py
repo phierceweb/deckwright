@@ -62,3 +62,8 @@ def register_notes_master(prs) -> None:
     lst = root.makeelement(qn("p:notesMasterIdLst"), {})
     lst.append(root.makeelement(qn("p:notesMasterId"), {qn("r:id"): rid}))
     root.find(qn("p:sldMasterIdLst")).addnext(lst)
+
+
+def is_hidden(slide) -> bool:
+    """Whether the show skips ``slide``: ``show`` is an ``xsd:boolean``, so ``0`` or ``false``."""
+    return slide._element.get("show") in ("0", "false")

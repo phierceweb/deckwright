@@ -16,6 +16,7 @@ _CHROME_ORDER = ("kicker", "title", "subtitle")
 # divider, a line between two placements.
 _UNSPOKEN = ("bg", "rule", "connector")
 _CELL = re.compile(r"^r(\d+)c(\d+)$")
+_CAPTION = "caption"
 
 
 def split_name(name: str) -> tuple[str, str | None]:
@@ -60,16 +61,21 @@ def _slide(slide: dict[str, Any]) -> Iterator[str]:
     head = f"## Slide {slide.get('index')}"
     if slide.get("section"):
         head += f" · {slide['section']}"
+    if slide.get("hidden"):
+        head += " *(hidden)*"
     yield from ("---", "", head, "")
     chrome, tables, body = _sort(slide.get("shapes") or [])
     for field in _CHROME_ORDER:
         if field in chrome:
             yield from _chrome_line(field, chrome[field])
     for origin, shapes in body:
+        drawn = [s for s in shapes if split_name(str(s.get("name") or ""))[1] != _CAPTION]
         if origin in tables:
             yield from _table(tables.pop(origin))
         else:
-            yield from _block(origin, shapes)
+            yield from _block(origin, drawn)
+        for caption in (s for s in shapes if s not in drawn):
+            yield from (f"*{_one_line(caption)}*", "")
     if slide.get("notes"):
         yield from (f"> {line}" for line in str(slide["notes"]).strip().splitlines())
         yield ""

@@ -172,6 +172,9 @@ value on a non-chart component is rejected rather than silently downgraded. See
 `docs/pptx-deck-building.md`'s Animations section for the OOXML and the
 verification caveat.
 
+The build moves the chart's marks and nothing else, so a `caption:` under the chart is
+a separate text box that is on screen from the slide's arrival.
+
 **Keynote does not play a chart build.** The same file that builds one category per
 click in PowerPoint shows the chart whole in Keynote — `<p:bldGraphic>`/`<a:bldChart>`
 is the one construct here with a known consumer gap. For a Keynote audience use

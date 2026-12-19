@@ -135,3 +135,23 @@ def test_write_content_puts_the_markdown_where_it_was_told(tmp_path):
     out = tmp_path / "nested" / "Demo.content.md"
     write_content(_manifest([_shape("s1.chrome.title", text="Demo")]), out)
     assert "### Demo" in out.read_text()
+
+
+def test_a_hidden_slide_is_marked_beside_its_number():
+    assert "## Slide 1 · Charts *(hidden)*\n" in render_content(
+        _manifest([], section="Charts", hidden=True)
+    )
+    assert "*(hidden)*" not in render_content(_manifest([], section="Charts"))
+
+
+def test_a_caption_is_written_under_the_figure_it_belongs_to():
+    shapes = [
+        _shape("s1.p1.chart#1"),
+        _shape("s1.p1.chart.caption", text="Source: ONS"),
+        _shape("s1.p2.table#1"),
+        _shape("s1.p2.table.r1c1", lines=["Region"]),
+        _shape("s1.p2.table.caption", text="Source: a survey"),
+    ]
+    out = render_content(_manifest(shapes))
+    assert "`s1.p1.chart`\n\n*(chart)*\n\n*Source: ONS*\n" in out
+    assert "| Region |\n|---|\n\n*Source: a survey*\n" in out

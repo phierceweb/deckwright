@@ -169,6 +169,7 @@ rather than one grey rectangle.
 | `color` | no | `line` | A palette **role** for the rules. |
 | `weight` | no | `1.0` | Rule weight as a multiple of the theme's line weight. A hairline is about `0.3`. |
 | `density` | no | `1.0` | Multiplies the padding inside every cell. `0.6` is dense, `1.4` airy. It is a multiplier and not a measurement because nothing else in a spec is one. |
+| `caption` | no | — | A line set under the table in the caption rung and the muted ink: where the figures came from, or what they leave out. It takes its height from the placement, so the rows get what is left. |
 
 **A cell is a string, or a mapping when a string cannot say enough.** Any cell in
 `rows:`, `header:` or `total:` may be written as a mapping instead:
@@ -1038,3 +1039,20 @@ place:
 
 The chart block — `kind:`, the three row shapes, `highlight:` and all 29 kinds — is
 [`docs/authoring.md`](authoring.md#the-chart-block).
+
+**`caption:` sets a line under the chart** — the source, the sample, what the figures
+leave out — in the caption rung and the muted ink. It takes its height from the
+placement, so the chart is drawn shorter; a caption that would take more than half the
+placement is refused. A link in it is kept, which is where a chart's source link goes.
+
+```yaml
+chart:
+  kind: column
+  caption: "Source: [company filings](https://example.com/filings), FY2024"
+  data:
+    - {category: Q1, value: 12}
+    - {category: Q2, value: 18}
+```
+
+On a chart that builds (`animate: by_category` or `by_series`) the caption is on screen
+from the slide's arrival.

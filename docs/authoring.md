@@ -52,6 +52,7 @@ Read this first. Several of these words are jargon kept deliberately in the code
 - [transition](#transition)
 - [reveals](#reveals)
 - [goto](#goto)
+- [hide](#hide)
 - [Links in text](#links-in-text)
 - [CJK text](#cjk-text)
 - [What lives in the theme, not the spec](#what-lives-in-the-theme-not-the-spec)
@@ -206,8 +207,9 @@ Do not put a `---` before the deck document. A deck needs at least one slide doc
 | `extends` | no | A Python module registering bespoke components. Resolved relative to the spec file. **It is imported and executed**, before any placement is validated — so building someone else's `.deck.yaml` runs their code on your machine. See [Adding a component](#adding-a-component-the-spec-cannot-express). |
 | `title` | no | The file's own title, in its document properties. Nothing draws it on a slide — the opening slide's own `title:` is what appears — and the first 255 characters are kept. Left out, the file has no title. |
 | `lang` | no | The language the deck's Chinese, Japanese or Korean text is written in, as a tag: `ja`, `ko`, `zh-Hans`, `zh-Hant`, `zh-TW`. See [CJK text](#cjk-text). |
+| `numbers` | no | `true` sets each slide's number on it, in the bottom margin at the left unless the theme places it (see [`theme.md`](theme.md#the-slide-number)). Off by default. Every slide carries one, a hidden slide and a `chrome: statement` slide too, and it is PowerPoint's own slide-number field, so it follows a slide moved by hand. |
 
-Those six are the whole list. Any other key in the deck document is an error, and the message suggests the field you probably meant.
+Those seven are the whole list. Any other key in the deck document is an error, and the message suggests the field you probably meant.
 
 ```yaml
 theme: base
@@ -245,6 +247,7 @@ There is no `layout:`. Every field below is optional; an absent field draws noth
 | `drop` | A list of `morph:` names `carry:` leaves behind. |
 | `id` | A name for the slide, so a placement's `goto:` can jump to it. Unique in the deck. See [goto](#goto). |
 | `lang` | The language this slide's CJK text is written in, over the deck's `lang`. See [CJK text](#cjk-text). |
+| `hide` | `true` keeps the slide in the file and out of the show — PowerPoint's Hide Slide. See [hide](#hide). |
 
 ```yaml
 kicker: Q3 RESULTS
@@ -537,6 +540,7 @@ deck-local component into the library, are [`docs/extending.md`](extending.md).
 | `decimals` | no | How many decimal places the data labels print, 0 to 6. Omit it and the places are read off the data — a series of `11.2, 9.6` labels to one place, whole numbers to none — so this is only for overriding that: `0` rounds a noisy series to whole numbers, a larger number pads to a fixed width. |
 | `labels` | no | Which named series print their data labels — a mapping of series name to `true` or `false`. Reach for it when a flat reference series would otherwise stamp the same number over every point: `labels: {Platform average: false}` keeps the line, its colour and its legend entry, and drops only its labels. Every series prints them by default and `true` is that default written out, so this key only ever takes labels away. It needs named series, which means `values:` rows — the `value:` shorthand and the xy/bubble kinds have one unnamed series and refuse it. |
 | `y_min` / `y_max` | no | Pin the value axis. Set them to stop auto-scaling from making a 12-point move look like a 90-point one. |
+| `caption` | no | A line set under the chart — the source, the sample, what it leaves out — in the caption rung and the muted ink. It takes its height from the placement; more than half is refused. A link in it is kept. See [`components.md`](components.md#chart--a-real-editable-powerpoint-chart). |
 
 ```yaml
 chart:
@@ -956,6 +960,37 @@ to a slide the show no longer contains.
 
 ---
 
+## hide
+
+`hide: true` writes the slide hidden: it stays in the file, PowerPoint and Keynote pass over
+it in the show, and the presenter reaches it by a `goto:` jump or by unhiding it. A backup
+slide reached by a click is the use, so a `goto:` may name a hidden slide.
+
+```yaml
+---
+title: Pricing
+place:
+  - at: {cols: right-half}
+    goto: workings
+    card: {heading: How we got there, body: The workings}
+---
+id: workings
+hide: true
+title: The workings
+```
+
+Everything a deck does to a shown slide it does to a hidden one: it is built, rendered in
+its place by `render` and checked by `qa`. Two things go by the show instead. A morph slide
+pairs with the slide shown before it, skipping a hidden one between them, so the build's
+morph checks and `qa`'s `morph-unpaired` compare those two; and `qa`'s `rhythm` leaves hidden
+slides out of the runs it counts. `carry: previous` still copies from the document above.
+
+The file's own properties count the hidden slides, the manifest records each as `hidden`,
+`<deck>.content.md` and `<deck>.beats.md` mark it, `extract` drafts `hide: true` back, and
+`diff` names a slide hidden or shown by hand since the build.
+
+---
+
 ## Links in text
 
 Any line of copy a component sets can link part of itself, written the way Markdown writes
@@ -1041,6 +1076,7 @@ Every aesthetic decision lives in the theme file — `templates/<name>.theme.yam
 | `marks` | Art laid over a painted background. A mark's name *is* the background it decorates, so `marks.inverse` is the only one there is — any other name is rejected at load rather than silently ignored. Mark media is resolved beside the brand template or out of it, so `marks:` needs a `template:`. |
 | `compose_layout` | Names the template layout generated slides are built on. Optional — the compiler picks the emptiest layout across every master, and this is only needed when two equally empty layouts would compose differently, which it reports rather than guessing. |
 | `reserve` | Regions content must avoid, as polygons in fractions of the canvas. The compiler narrows the content band for a region that spans it edge to edge, and rejects any placement that hits the rest. A region applies to every slide — there is no layout to scope one to, so `applies_to:` is rejected at load. Each entry is a mapping with a `name:` and a `poly:` list of `[x, y]` pairs; a malformed entry or point is rejected at load, naming the region and showing the value. |
+| `chrome` | Where the kicker, title and subtitle sit and how they are set, and where the slide number goes in a deck with `numbers: true`. See [`theme.md`](theme.md#chrome-the-themes-title-treatment). |
 | `chart` | Gradients, drop shadows, bar gap width, marker size and shape, gridlines, data-label position, thousands separators. |
 | `motion` | How a reveal is paced — `stagger_ms` cascades what arrives on a single click. The spec says how many beats an argument has; the theme says what a beat looks like. |
 

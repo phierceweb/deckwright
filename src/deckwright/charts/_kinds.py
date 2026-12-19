@@ -59,6 +59,7 @@ _CHART_KEYS = (
     "labels",
     "y_min",
     "y_max",
+    "caption",
 )
 # A category build needs each category to be a mark of its own. A radar's categories are
 # vertices of one closed outline, so the build would emit clicks that move nothing.

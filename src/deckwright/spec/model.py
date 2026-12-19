@@ -80,6 +80,7 @@ class SlideSpec:
     place: tuple[Placement, ...] = ()
     chrome: dict[str, ChromeField] = field(default_factory=dict)
     chrome_preset: str | None = None  # `chrome: side` or `chrome: statement`
+    hidden: bool = False  # `hide: true`: in the file, skipped by the show
 
 
 @dataclass(frozen=True)
@@ -94,3 +95,4 @@ class DeckSpec:
     out: Path | None = None
     extends: Path | None = None
     lang: str | None = None  # a BCP 47 tag: which language Han-only text is written in
+    numbers: bool = False  # every slide carries its number

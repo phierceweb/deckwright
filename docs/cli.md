@@ -192,6 +192,10 @@ the render is the ground truth, not the spec.
 | `--contact-sheet` | Also write `contact_sheet.png`, the whole deck as one grid, each slide numbered in a strip above it so the number covers nothing on the slide. |
 | `--cols` | Columns in that grid. Default 4. |
 
+A hidden slide is rendered in its place, so page N is always slide N: LibreOffice leaves one
+out of its PDF unless asked, and `render` asks only when the deck holds one, converting every
+other deck exactly as before.
+
 Stale `slide-<n>.<image>` files a previous render wrote are removed first, so a shorter
 deck never leaves orphans from a longer one behind — anything else in the directory,
 including `contact_sheet.png` and `qa.md`, is left alone. Each run gets its own
@@ -310,6 +314,8 @@ transition and speaker notes. Slides keep their build order wherever the deck al
 - a slide edited where it sits (shapes moved, retyped, restyled or pasted onto it, its
   transition changed) is still that slide, and each change is reported on it. A pasted shape
   reads as `added`, naming the slide the build drew it on;
+- a slide hidden by hand since the build is `slide-hidden`, and one the build hid and the deck
+  now shows is `slide-shown`;
 - a slide that answers to no build slide is `slide-added`, and the line says why: no
   build-named shape on it, a copy of a slide the deck still has, shapes named for more than
   one slide with none of them left to answer to, or morph shapes matching no slide of the
@@ -349,7 +355,8 @@ nobody filled — no words, and no fill, outline or shape style of its own that 
 not a change either.
 
 `retyped` is a shape whose words differ from the words the build recorded for it; a shape
-emptied of every word is `retyped` to `''`. `retimed` is a slide whose build no longer
+emptied of every word is `retyped` to `''`. A slide's number is never `retyped`: it is a field whose words
+are whatever the application last computed, and LibreOffice saves it as `<number>`. `retimed` is a slide whose build no longer
 spends the clicks, reveals the shapes or listens on the triggers the manifest records, or
 whose transition changed kind. `restyled` compares a shape's runs as sets: a point size the
 build never set, or the recorded ink gone from every run. `relabelled` is the decorative
@@ -535,7 +542,9 @@ covers two placements; both are read as any other deck's shapes are.
 ### A deck from anywhere else
 
 Kickers, titles, subtitles, body text, tables and speaker notes convert, and a hyperlinked
-run comes back as `[words](address)`. So do three kinds of figure.
+run comes back as `[words](address)`. A slide the show skips comes back with `hide: true`,
+in any deck. A deck whose slides carry the build's number frame drafts with `numbers: true`,
+and the number itself is not drafted as text. So do three kinds of figure.
 
 - **A chart** comes back as a `chart:` block: its kind and its data, read from the values
   the chart caches. An XY or bubble chart, one with an empty value or two series of one
@@ -825,7 +834,7 @@ directory on startup. Defaults live beside the code that reads them, not here.
 | `DECKWRIGHT_FC_MATCH` | The fontconfig `fc-match` command `render` asks for the font to draw each CJK language with, when the deck carries Chinese, Japanese or Korean text. Absent, none is linked. |
 | `DECKWRIGHT_FC_LIST_TIMEOUT_S` | Timeout for `fc-list` and `fc-match`. |
 
-pw-foundation supplies the rest — `LOG_LEVEL` and `LOG_FILE`. See
+pw-foundation supplies the rest — `LOG_LEVEL`, `LOG_FILE` and `LOG_TRACEBACK_LOCALS`. See
 `docs/pw-foundation/config.md` (the symlink `bin/setup` creates).
 
 ## External tools

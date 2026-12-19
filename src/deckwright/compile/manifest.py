@@ -89,11 +89,17 @@ class ManifestRecorder:
         section: str | None = None,
         notes: str | None = None,
         chrome: str | None = None,
+        hidden: bool = False,
     ) -> None:
         """Start recording a new slide."""
         self.slides.append(
             SlideRecord(
-                index=index, background=background, section=section, notes=notes, chrome=chrome
+                index=index,
+                background=background,
+                section=section,
+                notes=notes,
+                chrome=chrome,
+                hidden=hidden,
             )
         )
         # Shape ids restart on every slide, so the name map does too.

@@ -104,6 +104,8 @@ def chrome_cmd(
         "--disable-breakpad",
         "--disable-sync",
         "--no-pings",
+        # Without it, macOS shows a keychain dialog per launch when HOME has no login keychain.
+        "--use-mock-keychain",
         "--hide-scrollbars",
         *(["--default-background-color=00000000"] if transparent else []),
         "--disable-extensions",

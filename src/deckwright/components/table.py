@@ -17,13 +17,14 @@ from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Inches, Pt
 
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import BodyResult, component
+from deckwright.layouts.components import BodyResult, RevealItem, component
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import Rect, TypeStyle
 from deckwright.theme.palette import Pair, lum
 from deckwright.utils.color import relative_luminance
 from deckwright.utils.shapes import ALIGN, ANCHOR, ANCHORS, para
 
+from deckwright.components._caption import caption_of, place_caption
 from deckwright.components._shape import flag, known_fields, stroke, weight_pt
 from deckwright.components._tablegeom import aligns, heights, widths
 from deckwright.components._tablespec import Cell, Placed, Row, read_rows
@@ -42,6 +43,7 @@ _FIELDS = (
     "banding",
     "rules",
     "density",
+    "caption",
 )
 _HEAD_PAIR_DEFAULT = "surface"
 _BAND_PAIR_DEFAULT = "surface"
@@ -115,6 +117,8 @@ def table(ctx: SlideCtx) -> BodyResult:
             f"it with 'density:'"
         )
 
+    caption = caption_of(ctx, width=rect.width)
+    under = caption.extent if caption is not None else 0.0
     rows_in = heights(
         rows,
         placed,
@@ -122,14 +126,16 @@ def table(ctx: SlideCtx) -> BodyResult:
         size_pt=style.size,
         pad_x=pad_x,
         pad_y=pad_y,
-        limit=rect.height,
+        limit=rect.height - under,
         face=ctx.theme.font_for(style),
     )
     extent = sum(rows_in)
-    if extent > rect.height:
+    needed = extent + under
+    if needed > rect.height:
+        counted = f"{len(rows)} rows" + (" and the caption" if caption is not None else "")
         raise LayoutError(
-            f"slide {ctx.spec.index} (component 'table'): {len(rows)} rows need "
-            f"{extent:.2f}in of height but the placement is only {rect.height:.2f}in — "
+            f"slide {ctx.spec.index} (component 'table'): {counted} need "
+            f"{needed:.2f}in of height but the placement is only {rect.height:.2f}in — "
             f"split the table or shorten the cells"
         )
 
@@ -158,7 +164,11 @@ def table(ctx: SlideCtx) -> BodyResult:
         rule_pt=weight_pt(ctx),
     )
     _draw(ctx, frame, rows, placed, rows_in, columns_in, columns_align, look, rect)
-    return BodyResult(groups=[[(frame.shape_id, "text")]], height=extent)
+    group: list[RevealItem] = [(frame.shape_id, "text")]
+    if caption is not None:
+        drawn = place_caption(ctx, caption, left=rect.left, top=rect.top + extent, width=rect.width)
+        group.append((drawn.shape_id, "text"))
+    return BodyResult(groups=[group], height=needed)
 
 
 def _draw(

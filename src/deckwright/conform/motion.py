@@ -50,6 +50,17 @@ def motion_slides() -> dict[str, dict[str, Any]]:
             }
         ],
     }
+    slides["hidden"] = {
+        "title": "A backup slide the show skips",
+        "subtitle": "Reached only by a jump, or by unhiding it",
+        "hide": True,
+        "place": [
+            {
+                "at": {"cols": {"from": 0, "to": 7}},
+                "bullets": {"items": ["Kept in the file", "Rendered, and checked, like any other"]},
+            }
+        ],
+    }
     slides["staged-beats"] = {
         "title": "Four beats, one claim each",
         "subtitle": "The beats view reads these back in order",

@@ -20,6 +20,7 @@ from pw_foundation.utils.env import resolve_int
 
 from deckwright.errors import RenderError
 from deckwright.compile.record import box_of
+from deckwright.layouts.chrome import is_number
 from deckwright.qa.model import Finding, Severity
 from deckwright.utils.env import env_str
 
@@ -199,7 +200,9 @@ def check_overflow(
             if shape.get("rendered", "native") != "native":
                 continue
             box = box_of(shape)
-            plate = boxes.text(page_no, box) if boxes and box and shape.get("plate") else None
+            # Any page holds a digit; the number must be in its own frame.
+            only = shape.get("plate") or is_number(str(shape.get("name") or ""))
+            plate = boxes.text(page_no, box) if boxes and box and only else None
             own: str | None = None
             lines = shape.get("lines") or ([shape["text"]] if shape.get("text") else [])
             for line in lines:
@@ -216,7 +219,13 @@ def check_overflow(
                         own = boxes.text(page_no, box) or ""
                     if needle in own:
                         continue
-                where = "inside its plate" if plate is not None else "in the rendered slide"
+                where = (
+                    "in the rendered slide"
+                    if plate is None
+                    else "inside its plate"
+                    if shape.get("plate")
+                    else "inside its own box"
+                )
                 findings.append(
                     Finding(
                         slide=slide["index"],

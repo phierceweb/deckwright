@@ -98,3 +98,8 @@ def test_a_template_with_no_extended_properties_gets_none(tmp_path):
     deck = _build(tmp_path, "title: T\n", theme=str(tmp_path / "bare.theme.yaml"))
     with zipfile.ZipFile(deck) as archive:
         assert "docProps/app.xml" not in archive.namelist()
+
+
+def test_the_file_counts_the_slides_the_show_skips(tmp_path):
+    slides = "title: A\n---\ntitle: B\nhide: true\n---\ntitle: C\nhide: true\n---\ntitle: D\n"
+    assert _app(_build(tmp_path, "", slides))["HiddenSlides"] == "2"

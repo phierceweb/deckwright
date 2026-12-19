@@ -7,9 +7,11 @@ from deckwright.charts.record import record_chart_text
 from deckwright.charts._kinds import _BUILDABLE_BY_CATEGORY
 from deckwright.charts.model import ChartSpec
 from deckwright.charts.native import add_native_chart
-from deckwright.layouts.components import BodyResult, component
+from deckwright.layouts.components import BodyResult, RevealItem, component
 from deckwright.layouts.registry import SlideCtx
+from deckwright.theme.model import Rect
 
+from deckwright.components._caption import Caption, caption_of, place_caption
 from deckwright.components._shape import figure_text
 from deckwright.components._shared import require_default_align
 from deckwright.utils.a11y import describe
@@ -33,12 +35,20 @@ def chart(ctx: SlideCtx) -> BodyResult:
     alt, decorative = figure_text(ctx)
     rect = ctx.body_rect
     animate = ctx.spec.animate
+    caption = caption_of(ctx, width=rect.width)
+    if caption is not None:
+        rect = _above(ctx, rect, caption)
 
     frame = add_native_chart(ctx, spec, rect)
     describe(frame, alt=alt, decorative=decorative)
     ctx.manifest.record(frame, rendered="native")
     record_chart_text(ctx, frame, spec)
     height = frame.height / _EMU_PER_INCH
+    group: list[RevealItem] = [(frame.shape_id, "datum")]
+    if caption is not None:
+        drawn = place_caption(ctx, caption, left=rect.left, top=rect.top + height, width=rect.width)
+        group.append((drawn.shape_id, "text"))
+        height += caption.extent
     if animate in _CHART_ANIMATIONS and not ctx.still:
         by = _CHART_ANIMATIONS[animate]
         if by == "category" and spec.type not in _BUILDABLE_BY_CATEGORY:
@@ -58,4 +68,20 @@ def chart(ctx: SlideCtx) -> BodyResult:
         parts = len(spec.series) if by == "series" else len(spec.categories)
         ctx.chart_build = (frame.shape_id, by, parts, ctx.theme.motion.roles["datum"])
         return BodyResult(groups=[], height=height)
-    return BodyResult(groups=[[(frame.shape_id, "datum")]], height=height)
+    return BodyResult(groups=[group], height=height)
+
+
+def _above(ctx: SlideCtx, rect: Rect, caption: Caption) -> Rect:
+    """What the chart keeps of ``rect`` once the caption under it has its height.
+
+    Raises:
+        LayoutError: the caption would take more than half the placement.
+    """
+    if caption.extent > rect.height / 2:
+        raise LayoutError(
+            f"slide {ctx.spec.index} (component 'chart'): the caption needs "
+            f"{caption.extent:.2f}in of the placement's {rect.height:.2f}in, more than half, "
+            f"so the chart would be the smaller part — shorten the caption or give the "
+            f"placement more height"
+        )
+    return Rect(rect.left, rect.top, rect.width, rect.height - caption.extent)

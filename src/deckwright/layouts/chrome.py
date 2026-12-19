@@ -7,6 +7,7 @@ one treatment renders proportionally at any slide size.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
@@ -22,11 +23,20 @@ from deckwright.utils.text import LINE_HEIGHT, estimate_caveat, wrapped_lines
 CHROME_ORDER = ("kicker", "title", "subtitle")
 """The chrome field vocabulary, and the order fields stack in when they name no ``at:``."""
 
+NUMBER = "number"
+"""The part a slide's number is recorded under: ``s<n>.chrome.number``."""
+_NUMBER_FRAME = re.compile(rf"^s\d+\.chrome\.{NUMBER}$")
+
 _CHROME_KEYS = ("at", "align", "anchor", "rung", "pair", "ink", "build")
 BUILDS = ("last",)
 PRESETS = ("side", "statement")
 # Rounding slack on a canvas fraction, so 0.9 + 0.1 still counts as inside.
 _FRAC_EPS = 1e-6
+
+
+def is_number(name: str) -> bool:
+    """Whether ``name`` is the frame a slide's number was set in."""
+    return bool(_NUMBER_FRAME.match(name))
 
 
 @dataclass(frozen=True)

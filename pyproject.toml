@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deckwright"
-version = "0.15.0"
+version = "0.16.0"
 description = "Compile declarative deck specs into branded PowerPoint files — themes, native charts, icons, imagery, animation and QA on python-pptx"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -21,7 +21,7 @@ authors = [{ name = "Mike Farr" }]
 dependencies = [
     # Logging, the exception hierarchy, env resolution, atomic writes and the structural
     # gate. Patch releases only: deckwright/__init__.py reads its private log._setup_done.
-    "pw-foundation~=1.0.0",
+    "pw-foundation~=1.1.0",
     # The CLI. Compatible-release pinned because cli/_run.py catches the click exceptions
     # typer carries in its private `_click` package.
     "typer~=0.27.0",

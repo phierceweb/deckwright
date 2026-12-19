@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from pptx import Presentation
+from pptx.oxml.ns import qn
 
 from deckwright.compile import build_deck
 from deckwright.compile.build import _drop_template_slides
@@ -812,3 +813,38 @@ def test_a_layout_with_a_title_of_its_own_leaves_one_title_and_it_is_the_builds(
     assert [ph.name for ph in slide.placeholders] == ["s1.chrome.title"]
     assert "Title 1" not in [s.name for s in slide.shapes]
     assert_states_every_property(slide.shapes.title)
+
+
+def _numbers_of(deck) -> list[tuple[str, str]]:
+    return [
+        (shape.name, field.findtext(qn("a:t")))
+        for slide in Presentation(str(deck)).slides
+        for shape in slide.shapes
+        for field in shape._element.iter(qn("a:fld"))
+    ]
+
+
+def test_a_numbered_deck_numbers_every_slide_the_hidden_one_too(project):
+    (project / "n.deck.yaml").write_text(
+        "theme: testtheme\nout: out/N.pptx\nnumbers: true\n---\ntitle: A\n---\n"
+        "title: B\nhide: true\n---\ntitle: C\nchrome: statement\n"
+    )
+    result = build_deck(project / "n.deck.yaml", theme_path=project / "testtheme.yaml")
+    assert _numbers_of(result.deck) == [(f"s{n}.chrome.number", str(n)) for n in (1, 2, 3)]
+
+
+def test_a_deck_that_does_not_ask_carries_no_number(project):
+    (project / "u.deck.yaml").write_text("theme: testtheme\nout: out/U.pptx\n---\ntitle: A\n")
+    result = build_deck(project / "u.deck.yaml", theme_path=project / "testtheme.yaml")
+    assert [s.name for s in Presentation(str(result.deck)).slides[0].shapes] == ["s1.chrome.title"]
+
+
+def test_a_hidden_slide_is_written_hidden_and_recorded_so(project):
+    (project / "h.deck.yaml").write_text(
+        "theme: testtheme\nout: out/H.pptx\n---\ntitle: A\n---\ntitle: B\nhide: true\n"
+    )
+    result = build_deck(project / "h.deck.yaml", theme_path=project / "testtheme.yaml")
+    prs = Presentation(str(result.deck))
+    assert [s._element.get("show") for s in prs.slides] == [None, "0"]
+    slides = json.loads(result.manifest.read_text())["slides"]
+    assert [s.get("hidden") for s in slides] == [None, True]

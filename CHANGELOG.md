@@ -3,6 +3,28 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.16.0 — 2026-12-19
+
+- Requires pw-foundation 1.1. Console tracebacks leave out each frame's local variables;
+  `LOG_TRACEBACK_LOCALS=1` shows them.
+- `hide: true` on a slide keeps it in the file and out of the show. The file counts its hidden
+  slides, `render` draws each in its place, the manifest records `hidden`, `content.md` and
+  `beats.md` mark it, `extract` drafts it back, and `diff` reports a slide hidden or shown by
+  hand as `slide-hidden` or `slide-shown`. Morph checks pair a slide with the one shown before
+  it, and `qa`'s `rhythm` leaves hidden slides out of its runs.
+- `caption:` on a `chart` or a `table` sets a line under it in the caption rung and the muted
+  ink, taking its height from the placement. A link in a chart's caption is kept. The caption
+  is recorded in the manifest, written to `content.md`, drafted back by `extract`, and `diff`
+  reports it retyped or gone.
+- `numbers: true` in the deck document sets each slide's number on it, hidden slides
+  included, as PowerPoint's slide-number field. The theme's `chrome: number:` places it
+  (`at`, `align`, `rung`, `ink`); without one it sits in the bottom margin at the left, in
+  the caption rung and the muted ink. `diff` never compares its words, `extract` drafts
+  `numbers: true` back, and `qa`'s `overflow` looks for it in its own frame.
+- Renders made by an earlier version are no longer reused by `qa`.
+- Headless Chrome no longer raises a macOS keychain dialog for each `document:` card it shoots
+  where `HOME` has no login keychain.
+
 ## v0.15.0 — 2026-12-17
 
 ### Titles

@@ -85,3 +85,25 @@ def test_every_rhythm_finding_is_info():
     slides = [_slide(i, _CARD, _BAND, clicks=3) for i in range(1, 9)]
     found = check_rhythm(_deck(*slides), _theme())
     assert found and {f.severity for f in found} == {Severity.INFO}
+
+
+def test_a_hidden_slide_neither_breaks_a_run_nor_joins_one():
+    hidden = {**_slide(3, _CHART), "hidden": True}
+    slides = [_slide(1, _CARD), _slide(2, _CARD), hidden, _slide(4, _CARD), _slide(5, _CARD)]
+    found = check_rhythm(_deck(*slides), _theme())
+    assert [f.detail for f in found if "in a row on" in f.detail] == [
+        "slides 1–5: 4 in a row on page, plates, the title at the top — the run test reads "
+        "them as one treatment"
+    ]
+
+
+def test_a_hidden_slide_is_no_band_and_no_break_in_a_run_of_builds():
+    hidden = {**_slide(3, _CARD, _BAND), "hidden": True}
+    footed = [_slide(1, _CARD, _BAND), _slide(2, _CARD, _BAND), hidden, _slide(4, _CHART)]
+    assert not [f for f in check_rhythm(_deck(*footed), _theme()) if "band under" in f.detail]
+
+    hidden = {**_slide(3, _CHART), "hidden": True}
+    builds = [_slide(i, _CARD, clicks=3) for i in (1, 2)] + [hidden]
+    builds += [_slide(i, _CARD, clicks=3) for i in (4, 5)]
+    (built,) = [f for f in check_rhythm(_deck(*builds), _theme()) if "per click" in f.detail]
+    assert built.detail.startswith("slides 1–5: 4 in a row reveal one group per click")
