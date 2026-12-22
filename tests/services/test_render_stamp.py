@@ -111,7 +111,7 @@ def test_a_coarser_request_reuses_a_finer_render(rendered):
     assert render_mod.reuse_render(deck, out, dpi=72) == images
 
 
-@pytest.mark.parametrize("recipe", [1, 3])
+@pytest.mark.parametrize("recipe", [1, render_stamp.RECIPE + 1])
 def test_a_render_stamped_with_another_recipe_is_not_reused(rendered, recipe):
     """v0.15.0's renders (recipe 1) may have dropped a hidden slide, so page N was not slide N."""
     deck, out, images = rendered

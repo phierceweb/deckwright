@@ -22,7 +22,7 @@ from deckwright.errors import SpecError
 from deckwright.layouts.chrome import is_number
 from deckwright.motion.transition import read_kind
 from deckwright.spec.matching import drawn, first_number, placed, recorded, unplaced
-from deckwright.spec.resaved import notes_of, restore_title_names
+from deckwright.spec.resaved import notes_of, restore_movie_names, restore_title_names
 from deckwright.utils.a11y import described
 from deckwright.utils.deck import is_hidden, open_presentation
 from deckwright.utils.provenance import find_manifest, read_manifest
@@ -69,6 +69,7 @@ def read_back(deck: str | Path, *, manifest: str | Path | None = None) -> Drift:
             f"the spec again and pass the manifest it writes with --manifest"
         )
     restore_title_names(prs, slides)
+    restore_movie_names(prs, slides)
     deck_slides = [drawn(slide, unfilled=False) for slide in prs.slides]
     built = {int(s["index"]): recorded(s.get("shapes")) for s in slides}
     matched = paired(

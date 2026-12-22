@@ -116,7 +116,7 @@ def _block(origin: str, shapes: list[dict[str, Any]]) -> Iterator[str]:
     for shape in shapes:
         rendered = shape.get("rendered", "native")
         if rendered == "picture":
-            written.append("*(picture)*")
+            written.append("*(video)*" if shape.get("clip") else "*(picture)*")
             continue
         lines = shape.get("lines") or ([shape["text"]] if shape.get("text") else [])
         note = " *(rendered as an image)*" if rendered == "image" else ""

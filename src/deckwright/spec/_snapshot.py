@@ -26,8 +26,13 @@ from deckwright.utils.provenance import BUILD_PREFIX
 
 FROM_SPEC = "fields the file does not show come from the spec it was built from"
 
-# A field naming a file beside the spec, which a draft written anywhere else cannot reach.
-_ON_DISK = {"card": "icon", "document": "source", "image": "src"}
+# The fields naming a file beside the spec, which a draft written anywhere else cannot reach.
+_ON_DISK = {
+    "card": ("icon",),
+    "document": ("source",),
+    "image": ("src",),
+    "video": ("src", "poster"),
+}
 # What the file states even where it was not read back as this component: the colour of a
 # plate or a glyph, which the draft resolves to a pair or role, and a figure's alt text.
 _STATED = {
@@ -35,6 +40,7 @@ _STATED = {
     "panel": ("pair",),
     "icon": ("ink", "alt", "decorative"),
     "image": ("alt", "decorative"),
+    "video": ("alt", "decorative"),
     "equation": ("alt", "decorative"),
 }
 # Fields holding words: once the file's words are the build's, the spec's way of writing them
@@ -202,8 +208,9 @@ def _merged(
     if "alt" in _STATED.get(kept.component, ()):
         ghosts = kept.component in ("card", "icon")
         fields.update(_description([s for s in shapes if not (ghosts and is_ghost(s))]))
-    on_disk = _ON_DISK.get(kept.component)
-    if on_disk in fields and on_disk not in stated and names_file(str(fields[on_disk])):
+    for on_disk in _ON_DISK.get(kept.component, ()):
+        if on_disk not in fields or on_disk in stated or not names_file(str(fields[on_disk])):
+            continue
         if kept.component != "card":
             return None
         # A card's alt text describes its icon, so it goes with it.

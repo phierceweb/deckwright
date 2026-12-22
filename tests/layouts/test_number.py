@@ -146,6 +146,16 @@ def test_a_right_aligned_number_is_inked_for_the_ground_at_the_right_of_its_box(
     assert _record(ctx, "s7.chrome.number").bg == "2D0937"
 
 
+def test_a_number_keeps_its_ink_beside_a_ground_only_a_wider_face_would_reach(ctx_factory, theme):
+    rung = dataclasses.replace(theme.ramp["caption"], face="Calibri")
+    live = dataclasses.replace(theme, face="Georgia", ramp={**theme.ramp, "caption": rung})
+    ctx = _ctx(ctx_factory, live)
+    # Calibri's 7 ends at 0.715in. Georgia's, or that of a face with no table, ends at 0.753in.
+    ctx.painted.append((Rect(0.73, 6.9, 0.5, 0.7), "2D0937"))
+    write_number(ctx)
+    assert _record(ctx, "s7.chrome.number").fg == "573C65"
+
+
 @pytest.mark.parametrize(
     ("align", "left"), [("left", 0.62), ("center", 2.085292), ("right", 3.550584)]
 )
@@ -158,3 +168,13 @@ def test_the_digits_reach_one_line_centred_down_the_box_at_its_alignment(align, 
         pytest.approx(0.095166, abs=1e-5),
         pytest.approx(0.216667, abs=1e-5),
     )
+
+
+def test_digits_wider_than_their_box_reach_no_wider_than_it():
+    reach = _reach(Rect(0.62, 7.0, 0.05, 0.5), "7", size_pt=13.0, face="Calibri", align="right")
+    assert (reach.left, reach.width) == (pytest.approx(0.62), pytest.approx(0.05))
+
+
+def test_digits_taller_than_their_box_reach_no_taller_than_it():
+    reach = _reach(Rect(0.62, 7.0, 3.0, 0.2), "7", size_pt=13.0, face="Calibri", align="left")
+    assert (reach.top, reach.height) == (pytest.approx(7.0), pytest.approx(0.2))

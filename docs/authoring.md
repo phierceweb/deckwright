@@ -513,6 +513,7 @@ list, so it stays on this page.
 | [`nav`](components.md#nav--the-decks-sections-with-the-one-you-are-in-marked) | The deck's sections in a band, with the one you are in marked. |
 | [`icon`](components.md#icon--a-vector-mark) | A vector mark, drawn as real geometry rather than a pasted picture. |
 | [`image`](components.md#image--a-photograph-and-any-text-reversed-out-of-it) | A photograph, and any text reversed out of it over a measured scrim. |
+| [`video`](components.md#video--a-movie-shown-as-its-poster) | A movie embedded in the deck, shown as its poster frame. |
 | [`document`](components.md#document--a-real-markdown-file-rendered) | A real markdown file, rendered into a window card. |
 | [`fanout`](components.md#fanout--one-call-and-the-work-it-sets-off) | One call, and one branch per consequence. |
 | [`versus`](components.md#versus--two-magnitudes-either-side-of-a-glyph) | Two values either side of a glyph — magnitudes sized in proportion, or words at an even split. |
@@ -779,7 +780,7 @@ What counts as a group for `one_at_a_time`:
 | `code` | The heading, then the plate. |
 | `document` | The whole card — it is a single group. |
 | `chart` | The whole chart — it is a single group. |
-| `prose`, `panel`, `ellipse`, `icon`, `equation`, `image` | The whole placement. |
+| `prose`, `panel`, `ellipse`, `icon`, `equation`, `image`, `video` | The whole placement. |
 
 `by_category` and `by_series` need a chart that builds: on a slide with none, or whose only chart is `animate: none`, they are an error. The chart builds first; every other placement on the slide follows it, one group per click as under `one_at_a_time` — the bars, then the conclusion they support. Any value outside these five is an error listing all five. With several placements on a slide, `one_at_a_time` clicks through all of their groups in placement order.
 
@@ -917,7 +918,8 @@ hold the answer back with `animate: one_at_a_time` and placement order instead.
 
 A slide carries one animation timeline, so `reveals:` and `animate:` cannot share one —
 asking for both is an error naming the collision. Naming an id no placement on the slide
-carries, or naming itself, is likewise an error listing the ids that do exist.
+carries, or naming itself, is likewise an error listing the ids that do exist. A `video` may be
+what a `reveals:` shows, never what it names: a movie has a click action of its own.
 
 > Like every build, this is invisible to `bin/run render` — the shape is drawn in its
 > final state. Only presentation mode shows it held back.
@@ -950,9 +952,10 @@ the one to reach for on navigation repeated across slides. Past either end of th
 does nothing.
 
 Every shape the placement drew jumps, as with `reveals:`, so the whole card is the target.
-The build refuses a `goto:` naming no slide, one naming the slide it is on, and one on a
-placement another placement's `reveals:` makes a trigger, since a click cannot both reveal
-and leave. `qa`'s [`link`](qa.md#the-checks) check reads the saved file and reports a jump
+The build refuses a `goto:` naming no slide, one naming the slide it is on, one on a `video`,
+which has a click action of its own, and one on a placement another placement's `reveals:`
+makes a trigger, since a click cannot both reveal and leave. `qa`'s
+[`link`](qa.md#the-checks) check reads the saved file and reports a jump
 to a slide the show no longer contains.
 
 > A click action does nothing in `bin/run render`. LibreOffice's PDF keeps a relative jump

@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import pytest
+from rich.console import Console
 
 import deckwright.cli._run as runner
 import deckwright.cli.build as build_cli
 from deckwright.cli import app
 from deckwright.errors import RenderError, SpecError
+
+
+@pytest.fixture(autouse=True)
+def _no_colour(monkeypatch):
+    """FORCE_COLOR would put codes among the words."""
+    monkeypatch.setattr(runner, "_stderr", Console(stderr=True, width=80, color_system=None))
 
 
 def _raising(exc):
@@ -29,6 +36,18 @@ def test_a_message_reaches_stderr_as_written_and_alone(monkeypatch, capsys):
 
     assert stop.value.code == 1
     assert " ".join(capsys.readouterr().err.split()) == message
+
+
+def test_a_message_wider_than_the_terminal_reaches_stderr_as_it_is_spaced(monkeypatch, capsys):
+    """A command copied from a message has to run, and a line break inside it ends it early."""
+    command = f"ffmpeg -i '/clips/{'long/' * 20}my demo.mp4' -frames:v 1 /clips/still.png"
+    message = f"slide 1:  two spaces\n  a line of its own, then `{command}`, [left, right] or not"
+    monkeypatch.setattr(build_cli, "build_deck", _raising(SpecError(message)))
+
+    with pytest.raises(SystemExit):
+        runner.run_cli(app, args=["build", "d.deck.yaml"])
+
+    assert capsys.readouterr().err == f"{message}\n"
 
 
 def test_a_usage_error_prints_the_usage_line_and_exits_2(capsys):

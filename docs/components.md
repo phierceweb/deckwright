@@ -13,7 +13,7 @@ Registering a component of your own is
 read, naming the ones it does — so a misspelled `colums:` fails the build rather than
 rendering one column and saying nothing.
 
-**A figure says what it shows.** `image`, `icon`, `document` and `chart` take `alt:`,
+**A figure says what it shows.** `image`, `video`, `icon`, `document` and `chart` take `alt:`,
 the words a screen reader reads in the figure's place, written into the file as the
 shape's alternative text. A figure that carries no meaning takes `decorative: true`
 instead, which writes Office's decorative flag so a screen reader skips it; giving both is
@@ -40,6 +40,7 @@ or body and no `alt:` of its own.
 - [`nav` — the deck's sections, with the one you are in marked](#nav--the-decks-sections-with-the-one-you-are-in-marked)
 - [`icon` — a vector mark](#icon--a-vector-mark)
 - [`image` — a photograph, and any text reversed out of it](#image--a-photograph-and-any-text-reversed-out-of-it)
+- [`video` — a movie, shown as its poster](#video--a-movie-shown-as-its-poster)
 - [`document` — a real markdown file, rendered](#document--a-real-markdown-file-rendered)
 - [`fanout` — one call and the work it sets off](#fanout--one-call-and-the-work-it-sets-off)
 - [`versus` — two magnitudes either side of a glyph](#versus--two-magnitudes-either-side-of-a-glyph)
@@ -140,7 +141,7 @@ place:
       columns: 4
       caption: The spec says what goes where; the library owns every position.
       items:
-        - {value: "21", label: components}
+        - {value: "24", label: components}
         - {value: "29", label: chart kinds}
         - {value: "10", label: type rungs}
         - {value: "0", label: colours in the spec}
@@ -830,6 +831,47 @@ caption across all of it. Under a gradient it is solved at the band's *weakest* 
 A light photograph with white `over:` text will be scrimmed nearly flat — that is the
 honest answer, and the fix is a `gradient:`, a darker crop, or a `pair:` whose ink is
 dark.
+
+### `video` — a movie, shown as its poster
+
+The clip is embedded in the deck, and the slide shows its poster frame: in a render, on a
+contact sheet and in a PDF, the poster is what there is to see. The movie is written with a
+click action of its own and nothing that starts it with the slide.
+
+| Field | Required | Default | What it does |
+|---|---|---|---|
+| `src` | **yes** | — | The clip, a `.mp4` or `.mov` file. Resolved as `image`'s `src` is: beside the deck spec, then beside the theme's template, then out of the template's own `ppt/media/`; an absolute path is taken as written. |
+| `poster` | **yes** | — | The picture the slide shows in the clip's place, a `.png`, `.jpg` or `.jpeg`. Resolved as `src` is. |
+| `alt` | no | — | What a screen reader says in place of the movie. Without it, or `decorative`, `qa` warns. |
+| `decorative` | no | `false` | `true` marks the movie for a screen reader to skip. Refused beside `alt`. |
+
+```yaml
+place:
+  - at: {cols: left-third}
+    bullets: {items: [Drop the file in, Fix what it flags, Import]}
+  - at: {cols: right-two-thirds}
+    video:
+      src: demo.mp4
+      poster: demo-poster.png
+      alt: The importer running on a 2,000-row file
+```
+
+**Take the poster from the clip.** The movie sits whole in its placement at the poster's
+shape, where the placement's `align` and `anchor` put it. Nothing reads the clip, so nothing
+checks that the two shapes agree: a square poster gives a wide clip a square box. A frame of
+the clip usually has its shape, and ffmpeg writes one:
+
+```bash
+ffmpeg -i demo.mp4 -frames:v 1 demo-poster.png
+```
+
+A clip's type is its name's last suffix, and the codec inside is not read. A clip larger than
+`DECKWRIGHT_MAX_VIDEO_MB` (default 50) is refused, since the whole file goes into the deck; one
+clip on several slides is stored once.
+
+**A movie takes part in a build as a picture does.** `animate:` builds it, and a `reveals:`
+may show it. It cannot be the placement a `reveals:` names, nor carry a `goto:`: both write a
+click on the shape, and a movie already has one. There is no `fit`, `crop`, `mask` or `over:`.
 
 ### `document` — a real markdown file, rendered
 

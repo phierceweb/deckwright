@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pptx import Presentation
 
 from deckwright.conform import demo as demo_mod
+from deckwright.conform.assemble import assets
 from deckwright.conform.demo import demo
 from deckwright.errors import ThemeError
 
@@ -75,3 +78,11 @@ def test_a_deck_field_an_exercise_needs_reaches_every_slide_beside_it(tmp_path):
     ]
     assert "### Beta" in deck.with_suffix(".content.md").read_text()
     assert "\n1\n" not in deck.with_suffix(".content.md").read_text()
+
+
+def test_every_file_the_run_writes_is_named_from_the_root(tmp_path, monkeypatch):
+    """A spec resolves a relative name against its own folder, and these are written elsewhere."""
+    monkeypatch.chdir(tmp_path)
+    files = assets(Path("."))
+    assert set(files) == {"notes", "photo", "portrait", "clip"}
+    assert [name for name, path in files.items() if not path.is_absolute()] == []

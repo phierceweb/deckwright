@@ -658,7 +658,7 @@ def test_a_chart_cannot_morph(tmp_path):
     with pytest.raises(
         SpecError,
         match=r"slide 1: placement 1: 'morph' on a chart — deckwright pairs no chart across "
-        r"slides; morph a card, panel, image or icon",
+        r"slides; morph a card, panel, image, video or icon",
     ):
         _parse(_deck("title: One\n" + _MORPH_CARD.format("hero", chart)), tmp_path)
 

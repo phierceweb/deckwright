@@ -16,6 +16,7 @@ from deckwright.motion import (
     add_click_reveals,
     add_click_sequence,
     add_transition,
+    add_video_nodes,
 )
 from deckwright.spec.model import Placement
 
@@ -36,7 +37,8 @@ def apply_click_reveals(
 
     Raises:
         LayoutError: the slide also asks for ``animate:``, a ``reveals:`` names an id
-            no placement carries or its own, or either end draws nothing revealable.
+            no placement carries or its own, the placement it names is a movie, or either
+            end draws nothing revealable.
     """
     if ctx.spec.animate not in (None, "none"):
         raise LayoutError(
@@ -69,6 +71,12 @@ def apply_click_reveals(
             raise LayoutError(
                 f"{where}: 'reveals:' needs both placements to draw something that can "
                 f"be revealed, and one of them reported no shapes"
+            )
+        if set(trigger) & set(ctx.movies):
+            raise LayoutError(
+                f"slide {ctx.spec.index} (component 'video'): 'reveals: {placement.reveals}' "
+                f"makes a movie the thing to click, and a movie is written with a click action "
+                f"of its own — name another placement"
             )
         # Every shape the trigger placement drew listens: a card's plate is drawn
         # first and its words last, so wiring only the first leaves the words dead.
@@ -231,6 +239,11 @@ def _along(shape, kind: str) -> str:
     width, height = shape.width or 0, shape.height or 0
     run, cross = (width, height) if kind == "wiperight" else (height, width)
     return _ACROSS[kind] if run * _STROKE_RATIO < cross else kind
+
+
+def apply_movies(ctx: SlideCtx) -> None:
+    """Write each movie's timing node into the tree the slide's builds left, if any."""
+    add_video_nodes(ctx.slide, ctx.movies)
 
 
 def apply_transition(ctx: SlideCtx) -> None:

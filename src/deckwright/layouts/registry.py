@@ -77,6 +77,8 @@ class SlideCtx:
     # A chart's own build, written once the slide knows what builds after it:
     # (frame id, "category" | "series", parts, entrance kind).
     chart_build: tuple[int, str, int, str] | None = None
+    # Each movie drawn; its timing node is written once the slide's builds are.
+    movies: list[int] = field(default_factory=list)
 
     @property
     def grid(self) -> Grid:

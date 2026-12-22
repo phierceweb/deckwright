@@ -154,7 +154,7 @@ from output that matters.
 
 ## pw-foundation
 
-Declared in `pyproject.toml` as `pw-foundation~=1.1.0`, patch releases only, because
-`deckwright/__init__.py` reads its private `log._setup_done`; import from `pw_foundation.*`. It
+Declared in `pyproject.toml` as `pw-foundation~=1.2`; deckwright reads nothing private of it.
+Import from `pw_foundation.*`. It
 has no CLI scaffold (that is pw-core's, which deckwright does not depend on), so `cli/_run.py`
 owns the exit codes. The rule and the module reference are in [`CONTRIBUTING.md`](CONTRIBUTING.md).

@@ -332,8 +332,11 @@ stricter rules.
 Before either matches, `spec/resaved.py` gives a title placeholder LibreOffice renamed
 (`PlaceHolder <n>`) the name its build wrote, in memory, in a deck carrying a build id. It is a
 heuristic: it looks for what says which build slide this is, such as the numbers in the other
-shapes' names and the title's words, and leaves a title in doubt as it is. `extract` then names
-what is left by how the frame is set, such as in several sizes for stacked lines.
+shapes' names and the title's words, and leaves a title in doubt as it is. Then a movie
+LibreOffice left with no name can take one from the build slide its slide is, by the hash of its
+clip, in drawing order; a slide with no numbered name left is the one build slide that holds its
+clips, or of several, the one with the same morph shapes. `extract` then names what is left by how
+the frame is set, such as in several sizes for stacked lines.
 
 Shapes are walked through groups (`matching.placed`, each with its box in slide space) and
 compared from the **deck** side, because one package shape can answer for several records —
@@ -391,7 +394,9 @@ A component records through `ctx.manifest.record(...)`. What to pass:
   `rendered="image"` when it is rasterized content that *was* text (a panel). The two are
   not interchangeable: `image` is what tells the overflow check to skip a row it could
   never verify, and `picture` is what tells the render checks the pixels behind a line are
-  a photograph. See [`docs/panels.md`](panels.md) and [`docs/imagery.md`](imagery.md).
+  a photograph. A movie is a `picture`, its poster, recorded with `clip=`: the clip's content
+  hash, which is how a reader tells the two apart. See [`docs/panels.md`](panels.md) and
+  [`docs/imagery.md`](imagery.md).
 - **Something that is not a shape** — build a small frozen dataclass exposing `shape_id`,
   `name` and EMU `left`/`top`/`width`/`height`, as `components/table.py` does for cells. It
   is recorded and checked but never renamed in the package, because there is no element to

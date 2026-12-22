@@ -1,7 +1,9 @@
-"""Give a title frame back the name its build wrote, in a deck LibreOffice has saved.
+"""Give a title frame and a movie back the names their build wrote, in a deck LibreOffice has
+saved.
 
-LibreOffice names every title placeholder ``PlaceHolder <n>`` on save and keeps the other
-shapes' names, so what is lost is ``s<n>.chrome`` or ``s<n>.chrome.title``.
+LibreOffice names every title placeholder ``PlaceHolder <n>`` on save, empties the name of every
+movie and keeps the other shapes' names, so what is lost is ``s<n>.chrome`` or
+``s<n>.chrome.title``, and each ``….video#1``.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from pptx.enum.shapes import PP_PLACEHOLDER
 from pptx.oxml.ns import qn
 
 from deckwright.spec._chrome import _paragraph_sizes
+from deckwright.spec._figures import clip_part
 from deckwright.spec.matching import (
     Drawn,
     drawn,
@@ -23,6 +26,7 @@ from deckwright.spec.matching import (
     recorded,
     same,
 )
+from deckwright.utils.clip import clip_hash
 from deckwright.utils.provenance import BUILD_PREFIX
 
 _RENAMED = re.compile(r"^PlaceHolder \d+$")
@@ -38,6 +42,7 @@ class _Built:
     morphs: Drawn
     notes: str
     numbered: bool  # whether a shape besides the title frame carries its number
+    clips: frozenset[str]  # the hash of each movie's clip
 
 
 def restore_title_names(prs, slides: list[dict[str, Any]]) -> None:
@@ -62,11 +67,42 @@ def restore_title_names(prs, slides: list[dict[str, Any]]) -> None:
         if len(own) > 1:
             own = {n for n in own & built.keys() if built[n].words == shapes[title.name][1]}
         elif not own:
-            own = _by_words(shapes, title.name, notes_of(slide), unseen, taken)
+            own = _by_words(slide, shapes, title.name, unseen, taken)
             taken |= own
         number = next(iter(own)) if len(own) == 1 else None
         if number in built and built[number].name not in shapes:
             title.name = built[number].name
+
+
+def restore_movie_names(prs, slides: list[dict[str, Any]]) -> None:
+    """Rename each movie LibreOffice left without a name, in memory, once the titles have theirs.
+
+    The build slide is the one the slide's named shapes are numbered for, its title's where they
+    are numbered for several; with none left, the one build slide holding every clip here, and of
+    several, the one with the same morph shapes. The movies of one clip take its names in drawing
+    order, where there are as many of each.
+    """
+    built = {slide["index"]: _clips(slide) for slide in slides}
+    kept = {slide["index"]: _kept(slide) for slide in slides}
+    for slide in prs.slides:
+        nameless = _nameless(slide)
+        if not nameless:
+            continue
+        shapes = drawn(slide)
+        own = numbers(shapes)
+        if len(own) > 1:
+            title = slide.shapes.title
+            own = numbers({title.name: shapes[title.name]}) if title is not None else set()
+        elif not own:
+            own = {n for n, clips in built.items() if nameless.keys() <= clips.keys()}
+            if len(own) > 1:
+                own = {n for n in own if same(morphs(shapes), morphs(kept[n]))}
+        given = built.get(next(iter(own)), {}) if len(own) == 1 else {}
+        for clip, movies in nameless.items():
+            names = given.get(clip, [])
+            if len(names) == len(movies):
+                for movie, name in zip(movies, names, strict=True):
+                    movie.set("name", name)
 
 
 def name_titles_by_size(prs) -> None:
@@ -97,16 +133,53 @@ def _renamed(prs, slide) -> Any | None:
 
 
 def _by_words(
-    shapes: Drawn, title: str, notes: str, built: dict[int, _Built], taken: set[int]
+    slide, shapes: Drawn, title: str, built: dict[int, _Built], taken: set[int]
 ) -> set[int]:
-    """The build slide whose title held this one's words; of several, the likest."""
-    ours = morphs(shapes)
+    """The build slide whose title held this one's words; of several, the likest, first by
+    holding the clips of this one's movies."""
+    named = {n: b for n, b in built.items() if b.words == shapes[title][1]}
+    if len(named) < 2:
+        return set(named)
+    clips, ours, notes = _nameless(slide).keys(), morphs(shapes), notes_of(slide)
     found = {
-        n: (not b.numbered, same(ours, b.morphs), b.notes == notes, n not in taken)
-        for n, b in built.items()
-        if b.words == shapes[title][1]
+        n: (
+            clips <= b.clips,
+            not b.numbered,
+            same(ours, b.morphs),
+            b.notes == notes,
+            n not in taken,
+        )
+        for n, b in named.items()
     }
-    return {max(found, key=lambda n: found[n])} if found else set()
+    return {max(found, key=lambda n: found[n])}
+
+
+def _nameless(slide) -> dict[str, list[Any]]:
+    """The properties of each movie on the slide that has no name, bottom of the stack up, by
+    its clip's hash."""
+    out: dict[str, list[Any]] = {}
+    for pic in slide.shapes._spTree.iter(qn("p:pic")):
+        properties = pic.nvPicPr.cNvPr
+        part = None if properties.get("name") else clip_part(pic, slide.part)
+        if part is not None:
+            out.setdefault(clip_hash(part.blob), []).append(properties)
+    return out
+
+
+def _clips(slide: dict[str, Any]) -> dict[str, list[str]]:
+    """The names a build slide's movies were given, in drawing order, by their clip's hash."""
+    out: dict[str, list[str]] = {}
+    for record in slide["shapes"] if recorded(slide.get("shapes")) else ():
+        if record.get("clip"):
+            out.setdefault(str(record["clip"]), []).append(str(record.get("name", "")))
+    return out
+
+
+def _kept(slide: dict[str, Any]) -> Drawn:
+    """A build slide's shapes by name but its movies, whose names LibreOffice empties."""
+    movies = {name for names in _clips(slide).values() for name in names}
+    shapes = recorded(slide.get("shapes")) or {}
+    return {name: shape for name, shape in shapes.items() if name not in movies}
 
 
 def notes_of(slide) -> str:
@@ -131,5 +204,6 @@ def _built(slides: list[dict[str, Any]]) -> dict[int, _Built]:
             morphs=morphs(shapes),
             notes=" ".join(str(slide.get("notes") or "").split()),
             numbered=bool(numbers({n: s for n, s in shapes.items() if n not in lines})),
+            clips=frozenset(_clips(slide)),
         )
     return out

@@ -1,22 +1,28 @@
-"""A deck LibreOffice saved: it renames every title placeholder, which is the build's chrome."""
+"""A deck LibreOffice saved: it renames every title placeholder, which is the build's chrome, and
+empties the name of every movie."""
 
 from __future__ import annotations
 
 import copy
+import json
 import shutil
 import subprocess
 
 import pytest
 import yaml
+from PIL import Image
 from pptx import Presentation
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Inches, Pt
 
 from deckwright.compile import build_deck
 from deckwright.compile.readback import read_back
+from deckwright.spec import resaved
 from deckwright.spec.draft import render_spec
 from deckwright.spec.extract import harvest
+from deckwright.utils.clip import clip_hash
 from deckwright.utils.deck import delete_slide
 
 _PANEL = {"at": {"box": {"x": "50%", "y": "50%", "w": "20%", "h": "20%"}}, "panel": {}}
@@ -38,8 +44,15 @@ def _resave(deck, edit=lambda prs: None):
         for mark in slide._element.iter(qn("p:ph")):
             if mark.get("type") == "title":
                 mark.getparent().getparent()[0].set("name", "PlaceHolder 1")
+        for movie in _movies(slide):
+            movie.nvPicPr.cNvPr.set("name", "")
     prs.save(str(deck))
     return deck
+
+
+def _movies(slide):
+    """The slide's movies, bottom of the stack up."""
+    return [pic for pic in slide._element.iter(qn("p:pic")) if [*pic.iter(qn("a:videoFile"))]]
 
 
 def _alone(tmp_path, deck):
@@ -555,3 +568,398 @@ def test_a_deck_of_the_small_fields_reads_back_as_built_once_libreoffice_saved_i
         "title": "Costs fell",
         "subtitle": "Two years on",
     }
+
+
+@pytest.fixture
+def clips(tmp_path):
+    """Three clips and a poster beside the spec."""
+    for name in "abc":
+        (tmp_path / f"{name}.mp4").write_bytes(f"clip {name}".encode())
+    Image.new("RGB", (320, 180), (10, 10, 20)).save(tmp_path / "still.png")
+
+
+def _movie(clip="a", x="5%", **extra):
+    box = {"x": x, "y": "50%", "w": "20%", "h": "20%"}
+    video = {"src": f"{clip}.mp4", "poster": "still.png", "alt": f"Clip {clip}"}
+    return {"at": {"box": box}, "video": video, **extra}
+
+
+def _read(deck):
+    """What `extract` makes of each slide's movies: the placements they were drawn by, and how
+    many it found by kind alone."""
+    return [
+        ([p.token for p in slide.placed if p.component == "video"], len(slide.pictures))
+        for slide in harvest(deck)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("slides", "placements"),
+    [
+        ([{"title": "A demo", "place": [_movie()]}], [["s1.p1.video"]]),
+        ([{"place": [_movie()]}, {"title": "After"}], [["s1.p1.video"], []]),
+        (
+            [
+                {"title": "One", "place": [_movie(morph="m")]},
+                {"title": "Two", "transition": "morph", "place": [_movie(x="60%", morph="m")]},
+            ],
+            [["m.m.video"], ["m.m.video"]],
+        ),
+        (
+            [{"title": "T", "place": [_movie("a", "70%"), _movie("b", "40%"), _movie("a")]}],
+            [["s1.p1.video", "s1.p2.video", "s1.p3.video"]],
+        ),
+    ],
+    ids=["titled", "alone", "morph", "three-two-sharing-a-clip"],
+)
+def test_a_resaved_movie_reads_as_the_build_wrote_it(
+    tmp_path, theme_file, clips, slides, placements
+):
+    deck = _resave(_build(tmp_path, theme_file, *slides))
+
+    assert _found(deck) == []
+    assert _read(deck) == [(tokens, 0) for tokens in placements]
+
+
+def test_one_clip_on_two_slides_with_nothing_else_named_is_added_and_gone(
+    tmp_path, theme_file, clips
+):
+    slides = [{"place": [_movie()]}, {"place": [_movie(x="60%")]}]
+    deck = _resave(_build(tmp_path, theme_file, *slides))
+
+    assert _found(deck) == [
+        *(("slide-added", n, f"slide {n}") for n in (1, 2)),
+        *(("slide-gone", n, f"slide {n}") for n in (1, 2)),
+    ]
+    assert _read(deck) == [([], 1), ([], 1)]
+
+
+def test_a_slide_of_two_clips_answers_to_the_build_slide_that_holds_both(
+    tmp_path, theme_file, clips
+):
+    slides = [{"place": [_movie("a"), _movie("b", "40%")]}, {"place": [_movie("b")]}]
+    deck = _resave(_build(tmp_path, theme_file, *slides))
+
+    assert _read(deck) == [(["s1.p1.video", "s1.p2.video"], 0), ([], 1)]
+
+
+def _held(x="60%", words="Held"):
+    box = {"x": x, "y": "10%", "w": "20%", "h": "20%"}
+    return {"at": {"box": box}, "card": {"heading": words}, "morph": "c"}
+
+
+@pytest.mark.parametrize(
+    "slides",
+    [
+        [{"title": "One", "place": [_movie()]}, {"place": [_movie(), _held()]}],
+        [{"place": [_movie()]}, {"place": [_movie(), _held()]}],
+        [{"place": [_movie(), _held("60%")]}, {"place": [_movie(), _held("35%")]}],
+        [{"place": [_movie(), _held()]}, {"place": [_movie(), _held(words="Let go")]}],
+        [{"place": [_movie()]}, {"place": [_movie("a", morph="m"), _held()]}],
+    ],
+    ids=["beside-a-titled", "one-has-the-card", "card-moved", "card-reworded", "morph-movie"],
+)
+def test_the_morph_shapes_beside_it_say_whose_a_movie_on_two_slides_is(
+    tmp_path, theme_file, clips, slides
+):
+    deck = _build(tmp_path, theme_file, *slides)
+    names = [[p.token for p in slide.placed if p.component == "video"] for slide in harvest(deck)]
+    assert all(names)
+    _resave(deck)
+
+    assert _found(deck) == []
+    assert _read(deck) == [(tokens, 0) for tokens in names]
+
+
+@pytest.mark.parametrize(
+    "places",
+    [
+        ([_movie("a")], [_movie("b")]),
+        ([_movie("a"), _held("60%")], [_movie("a"), _held("35%")]),
+    ],
+    ids=["by-its-clip", "by-the-morph-shape-beside-it"],
+)
+def test_a_movie_under_a_title_somebody_retyped_is_still_known(tmp_path, theme_file, clips, places):
+    slides = [{"title": t, "place": place} for t, place in zip(("One", "Two"), places, strict=True)]
+
+    def retype(prs):
+        prs.slides[0].shapes.title.text_frame.text = "Another"
+
+    deck = _resave(_build(tmp_path, theme_file, *slides), retype)
+    assert _found(deck) == [("added", 1, "PlaceHolder 1"), ("gone", 1, "s1.chrome.title")]
+    assert _read(deck) == [(["s1.p1.video"], 0), (["s2.p1.video"], 0)]
+
+
+def test_a_movie_on_one_slide_alone_is_known_whatever_became_of_the_morph_shape_beside_it(
+    tmp_path, theme_file, clips
+):
+    slides = [{"place": [_movie("a"), _held()]}, {"place": [_movie("b"), _held()]}]
+
+    def nudge(prs):
+        for shape in prs.slides[0].shapes:
+            if shape.name.startswith("m.c."):
+                shape.left += Inches(1)
+
+    deck = _resave(_build(tmp_path, theme_file, *slides), nudge)
+    assert _read(deck) == [(["s1.p1.video"], 0), (["s2.p1.video"], 0)]
+
+
+def test_two_slides_alike_in_clip_and_morph_shapes_leave_their_movies_unnamed(
+    tmp_path, theme_file, clips
+):
+    slides = [{"place": [_movie(), _held()]}, {"place": [_movie(x="35%"), _held()]}]
+    deck = _resave(_build(tmp_path, theme_file, *slides))
+
+    assert _read(deck) == [([], 1), ([], 1)]
+
+
+def _delete_one(prs):
+    movie = _movies(prs.slides[0])[0]
+    movie.getparent().remove(movie)
+
+
+def _paste_two(prs):
+    (movie,) = _movies(prs.slides[0])
+    movie.getparent().extend([copy.deepcopy(movie), copy.deepcopy(movie)])
+
+
+@pytest.mark.parametrize(
+    ("movies", "edit", "left"),
+    [([_movie(), _movie(x="60%")], _delete_one, 1), ([_movie()], _paste_two, 3)],
+    ids=["one-deleted", "one-pasted-twice"],
+)
+def test_more_or_fewer_movies_of_a_clip_than_were_built_take_none_of_its_names(
+    tmp_path, theme_file, clips, movies, edit, left
+):
+    deck = _resave(_build(tmp_path, theme_file, {"title": "T", "place": movies}), edit)
+
+    gone = [("gone", 1, f"s1.p{n}.video#1") for n in range(1, len(movies) + 1)]
+    assert _found(deck) == [("added", 1, "")] * left + gone
+    assert _read(deck) == [([], left)]
+
+
+@pytest.mark.parametrize(
+    ("titles", "unnamed"),
+    [
+        (({"title": "One"}, {"title": "Two"}), []),
+        (({}, {}), [("added", 1, ""), ("gone", 1, "s1.p1.video#1")]),
+    ],
+    ids=["titled", "untitled"],
+)
+def test_beside_a_shape_pasted_from_another_slide_the_title_says_whose_a_movie_is(
+    tmp_path, theme_file, clips, titles, unnamed
+):
+    one, two = titles
+    slides = [{**one, "place": [_movie(), _PANEL]}, {**two, "place": [_PANEL]}]
+
+    def paste(prs):
+        prs.slides[0].shapes._spTree.append(copy.deepcopy(prs.slides[1].shapes[-1]._element))
+
+    found = _found(_resave(_build(tmp_path, theme_file, *slides), paste))
+    assert sorted(found) == sorted([("added", 1, "s2.p1.panel#1"), *unnamed])
+
+
+def _link(prs):
+    slide = prs.slides[0]
+    outside = slide.part.relate_to("file:///demo.mp4", RT.VIDEO, is_external=True)
+    next(slide._element.iter(qn("a:videoFile"))).set(qn("r:link"), outside)
+
+
+def _leave_only_the_poster(prs):
+    slide = prs.slides[0]
+    video = next(slide._element.iter(qn("a:videoFile")))
+    video.getparent().remove(video)
+    slide.shapes[-1].name = ""
+
+
+@pytest.mark.parametrize("edit", [_link, _leave_only_the_poster], ids=["linked", "a-picture"])
+def test_a_shape_with_no_name_and_no_clip_stops_neither_reading(tmp_path, theme_file, clips, edit):
+    deck = _resave(_build(tmp_path, theme_file, {"title": "T", "place": [_movie()]}), edit)
+
+    assert _found(deck) == [("added", 1, ""), ("gone", 1, "s1.p1.video#1")]
+    assert harvest(deck)[0].title == "T"
+
+
+def test_a_movie_beside_a_shape_numbered_for_no_slide_of_the_build_stays_unnamed(
+    tmp_path, theme_file, clips
+):
+    def renumber(prs):
+        prs.slides[0].shapes[-1].name = "s9.p1.panel#1"
+
+    deck = _build(tmp_path, theme_file, {"place": [_movie(), _PANEL]})
+    assert _read(_resave(deck, renumber)) == [([], 1)]
+    assert _found(deck) == [("slide-added", 1, "slide 1"), ("slide-gone", 1, "slide 1")]
+
+
+def test_a_movie_somebody_renamed_keeps_the_name_they_gave_it(tmp_path, theme_file, clips):
+    deck = _build(tmp_path, theme_file, {"title": "T", "place": [_movie()]})
+    prs = Presentation(str(deck))
+    prs.slides[0].shapes[-1].name = "The demo"
+    prs.save(str(deck))
+
+    assert _found(deck) == [("added", 1, "The demo"), ("gone", 1, "s1.p1.video#1")]
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda slide: slide.update(shapes="oops"),
+        lambda slide: slide["shapes"][-1].update(clip=["a"]),
+        lambda slide: slide["shapes"][-1].pop("name"),
+    ],
+    ids=["no-records", "no-hash", "no-name"],
+)
+def test_a_damaged_record_of_a_movie_does_not_stop_the_draft(tmp_path, theme_file, clips, spoil):
+    deck = _resave(_build(tmp_path, theme_file, {"place": [_movie()]}))
+    manifest = deck.with_suffix(".manifest.json")
+    data = json.loads(manifest.read_text())
+    assert data["slides"][0]["shapes"][-1]["clip"]
+    spoil(data["slides"][0])
+    manifest.write_text(json.dumps(data))
+
+    assert _read(deck) == [([], 1)]
+
+
+_TITLE_ONLY = {"title": "Same words"}
+_TWO_ORDERS = pytest.mark.parametrize(
+    "slides",
+    [
+        [_TITLE_ONLY, {**_TITLE_ONLY, "place": [_movie()]}],
+        [{**_TITLE_ONLY, "place": [_movie()]}, _TITLE_ONLY],
+    ],
+    ids=["title-first", "movie-first"],
+)
+_FOUR_ALIKE = [
+    _TITLE_ONLY,
+    {**_TITLE_ONLY, "place": [_movie()]},
+    {**_TITLE_ONLY, "place": [_movie()]},
+    _TITLE_ONLY,
+]
+
+
+@_TWO_ORDERS
+def test_a_movie_slide_is_told_from_a_title_only_slide_of_the_same_words(
+    tmp_path, theme_file, clips, slides
+):
+    deck = _resave(_build(tmp_path, theme_file, *slides))
+
+    assert _found(deck) == []
+    assert _read(deck) == [
+        ([f"s{n}.p1.video"] if "place" in slide else [], 0) for n, slide in enumerate(slides, 1)
+    ]
+
+
+@_TWO_ORDERS
+@pytest.mark.parametrize("removed", [1, 2])
+def test_of_two_slides_titled_alike_the_one_deleted_is_the_one_gone(
+    tmp_path, theme_file, clips, slides, removed
+):
+    deck = _build(tmp_path, theme_file, *slides)
+    _resave(deck, lambda prs: delete_slide(prs, removed - 1))
+
+    assert _found(deck) == [("slide-gone", removed, f"slide {removed}")]
+
+
+@pytest.mark.parametrize(
+    ("one", "two"), [("a", "b"), ("ab", "bc")], ids=["no-clip-shared", "one-clip-shared"]
+)
+@pytest.mark.parametrize("removed", [1, 2])
+def test_of_two_movie_slides_titled_alike_the_one_deleted_is_the_one_gone(
+    tmp_path, theme_file, clips, one, two, removed
+):
+    slides = [
+        {
+            **_TITLE_ONLY,
+            "place": [_movie(clip, x) for clip, x in zip(held, ("5%", "40%"), strict=False)],
+        }
+        for held in (one, two)
+    ]
+    deck = _build(tmp_path, theme_file, *slides)
+    _resave(deck, lambda prs: delete_slide(prs, removed - 1))
+
+    assert _found(deck) == [("slide-gone", removed, f"slide {removed}")]
+
+
+def test_four_slides_titled_alike_read_as_built(tmp_path, theme_file, clips):
+    deck = _resave(_build(tmp_path, theme_file, *_FOUR_ALIKE))
+
+    assert _found(deck) == []
+    assert _read(deck) == [([], 0), (["s2.p1.video"], 0), (["s3.p1.video"], 0), ([], 0)]
+
+
+@pytest.mark.parametrize(("removed", "twins"), [(1, {1, 4}), (2, {2, 3}), (3, {2, 3}), (4, {1, 4})])
+def test_of_four_slides_titled_alike_the_one_gone_is_drawn_as_the_one_deleted(
+    tmp_path, theme_file, clips, removed, twins
+):
+    deck = _build(tmp_path, theme_file, *_FOUR_ALIKE)
+    _resave(deck, lambda prs: delete_slide(prs, removed - 1))
+
+    found = [change for change in _found(deck) if change[0] != "slide-moved"]
+    assert [kind for kind, _, _ in found] == ["slide-gone"]
+    assert found[0][1] in twins
+
+
+def test_a_movie_deleted_from_a_slide_titled_as_another_is_the_one_shape_gone(
+    tmp_path, theme_file, clips
+):
+    slides = [_TITLE_ONLY, {**_TITLE_ONLY, "place": [_movie("a"), _movie("b", "40%")]}]
+
+    def edit(prs):
+        movie = _movies(prs.slides[1])[0]
+        movie.getparent().remove(movie)
+
+    deck = _resave(_build(tmp_path, theme_file, *slides), edit)
+    assert _found(deck) == [("gone", 2, "s2.p1.video#1")]
+
+
+def test_a_clip_is_hashed_once_where_no_other_slide_has_the_title(
+    tmp_path, theme_file, clips, monkeypatch
+):
+    slides = [{"title": "One", "place": [_movie("a")]}, {"title": "Two", "place": [_movie("b")]}]
+    deck = _resave(_build(tmp_path, theme_file, *slides))
+    hashed = []
+    monkeypatch.setattr(resaved, "clip_hash", lambda blob: hashed.append(blob) or clip_hash(blob))
+
+    assert _found(deck) == []
+    assert hashed == [b"clip a", b"clip b"]
+
+
+def test_libreoffice_itself_leaves_slides_titled_alike_told_apart_by_their_movie(
+    tmp_path, theme_file, clips
+):
+    slides = [_TITLE_ONLY, {**_TITLE_ONLY, "place": [_movie()]}]
+    deck = _build(tmp_path, theme_file, *slides)
+    shutil.copy(_saved_by_libreoffice(tmp_path, deck), deck)
+
+    assert _found(deck) == []
+    assert _read(deck) == [([], 0), (["s2.p1.video"], 0)]
+
+
+def test_libreoffice_itself_leaves_every_movie_to_be_named_again(tmp_path, theme_file, clips):
+    words = {"at": _PANEL["at"], "bullets": {"items": ["One", "Two"]}}
+    deck = _build(
+        tmp_path,
+        theme_file,
+        {"title": "Built", "animate": "one_at_a_time", "place": [words, _movie()]},
+        {"place": [_movie("c")]},
+        {"title": "Three", "place": [_movie("a", "70%"), _movie("b", "40%"), _movie("a")]},
+        {"title": "Moving", "place": [_movie(morph="m")]},
+        {"place": [_movie("b"), _held("60%")]},
+        {"place": [_movie("b"), _held("35%")]},
+    )
+    saved = _saved_by_libreoffice(tmp_path, deck)
+    names = [
+        m.nvPicPr.cNvPr.get("name") for s in Presentation(str(saved)).slides for m in _movies(s)
+    ]
+    assert names == [""] * 8
+    shutil.copy(saved, deck)
+
+    assert _found(deck) == []
+    assert _read(deck) == [
+        (["s1.p2.video"], 0),
+        (["s2.p1.video"], 0),
+        (["s3.p1.video", "s3.p2.video", "s3.p3.video"], 0),
+        (["m.m.video"], 0),
+        (["s5.p1.video"], 0),
+        (["s6.p1.video"], 0),
+    ]

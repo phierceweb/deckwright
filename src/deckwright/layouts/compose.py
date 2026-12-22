@@ -28,7 +28,12 @@ from deckwright.layouts.registry import SlideCtx
 from deckwright.spec._origin import token_of
 from deckwright.spec.model import Placement
 from deckwright.theme.model import Rect
-from deckwright.layouts.motion import apply_click_reveals, apply_reveal, apply_transition
+from deckwright.layouts.motion import (
+    apply_click_reveals,
+    apply_movies,
+    apply_reveal,
+    apply_transition,
+)
 from deckwright.utils.shapes import send_behind
 
 
@@ -94,6 +99,7 @@ def render_slide(ctx: SlideCtx) -> None:
         apply_click_reveals(ctx, drawn)
     else:
         apply_reveal(ctx, groups, last)
+    apply_movies(ctx)
     apply_transition(ctx)
 
 

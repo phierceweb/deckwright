@@ -23,6 +23,7 @@ from deckwright.motion import (
     add_click_reveals,
     add_click_sequence,
     add_transition,
+    add_video_nodes,
 )
 from deckwright.motion.transition import EFFECTS, SPEEDS
 from tests import ooxml
@@ -304,6 +305,122 @@ def test_the_gate_catches_an_end_sync_out_of_order(schema):
 
     assert not schema.validate(root)
     assert "endSync" in schema.error_log[0].message
+
+
+def _root_list(prs) -> tuple[etree._Element, list[str]]:
+    """The timing root's list, and each child as its tag and the sequence type it holds."""
+    root = etree.fromstring(_slide_xml(prs)).find(
+        f"{{{_PML}}}timing/{{{_PML}}}tnLst/{{{_PML}}}par/{{{_PML}}}cTn/{{{_PML}}}childTnLst"
+    )
+    return root, [
+        " ".join(filter(None, (etree.QName(el).localname, el[0].get("nodeType")))) for el in root
+    ]
+
+
+def _ids(root) -> list[str]:
+    return [el.get("id") for el in root.iter(f"{{{_PML}}}cTn")]
+
+
+def test_a_movie_alone_validates(schema):
+    prs, slide, text, blank, chart = _deck()
+    add_video_nodes(slide, [blank])
+    assert _validate(schema, prs) == []
+    root, order = _root_list(prs)
+    assert order == ["video"]
+    assert dict(root.getparent().attrib) == {
+        "id": "1",
+        "dur": "indefinite",
+        "restart": "never",
+        "nodeType": "tmRoot",
+    }
+    assert _ids(root) == ["2"]
+
+
+def test_a_video_node_is_python_pptxs_own():
+    """The attributes as literals: the schema passes any volume, fill or display."""
+    prs, slide, text, blank, chart = _deck()
+    add_video_nodes(slide, [blank])
+    root, _ = _root_list(prs)
+    assert _skeleton(root[0], {str(blank): "M"}) == [
+        ("video", (), ""),
+        ("cMediaNode", (("vol", "80000"),), ""),
+        ("cTn", (("display", "0"), ("fill", "hold")), ""),
+        ("stCondLst", (), ""),
+        ("cond", (("delay", "indefinite"),), ""),
+        ("tgtEl", (), ""),
+        ("spTgt", (("spid", "M"),), ""),
+    ]
+
+
+def test_no_movie_writes_no_timing():
+    prs, slide, text, blank, chart = _deck()
+    add_video_nodes(slide, [])
+    assert slide._element.find(qn("p:timing")) is None
+
+
+def test_a_movie_beside_a_click_sequence_validates(schema):
+    prs, slide, text, blank, chart = _deck()
+    add_click_sequence(slide, [[text], [chart]])
+    add_video_nodes(slide, [blank])
+    assert _validate(schema, prs) == []
+    assert _root_list(prs)[1] == ["seq mainSeq", "video"]
+
+
+def test_a_movie_beside_an_interactive_reveal_validates(schema):
+    prs, slide, text, blank, chart = _deck()
+    add_click_reveals(slide, [(text, chart), (chart, text)])
+    add_video_nodes(slide, [blank])
+    assert _validate(schema, prs) == []
+    assert _root_list(prs)[1] == ["video", "seq interactiveSeq", "seq interactiveSeq"]
+
+
+def test_a_movie_sits_between_the_main_sequence_and_an_interactive_one(schema):
+    """No slide deckwright writes holds both sequences, so the second is moved in by hand."""
+    prs, slide, text, blank, chart = _deck()
+    add_click_reveals(slide, [(text, chart)])
+    timing = slide._element.find(qn("p:timing"))
+    slide._element.remove(timing)
+    interactive = timing.find(f".//{{{_PML}}}seq")
+    for node in interactive.iter(f"{{{_PML}}}cTn"):
+        node.set("id", str(int(node.get("id")) + 100))
+    add_click_sequence(slide, [[text], [chart]])
+    slide._element.find(f".//{{{_PML}}}seq").addnext(interactive)
+    add_video_nodes(slide, [blank])
+
+    assert _validate(schema, prs) == []
+    assert _root_list(prs)[1] == ["seq mainSeq", "video", "seq interactiveSeq"]
+
+
+def test_a_movie_beside_a_chart_build_validates(schema):
+    prs, slide, text, blank, chart = _deck()
+    add_chart_build(slide, chart, "category", parts=3, then=[[text]])
+    add_video_nodes(slide, [blank])
+    assert _validate(schema, prs) == []
+    assert _root_list(prs)[1] == ["seq mainSeq", "video"]
+
+
+@pytest.mark.parametrize("built", [False, True], ids=["alone", "beside a build"])
+def test_two_movies_validate_with_no_id_used_twice(schema, built):
+    prs, slide, text, blank, chart = _deck()
+    if built:
+        add_click_sequence(slide, [[text]])
+    add_video_nodes(slide, [blank, chart])
+    assert _validate(schema, prs) == []
+    timing = etree.fromstring(_slide_xml(prs)).find(f"{{{_PML}}}timing")
+    assert len(set(_ids(timing))) == len(_ids(timing))
+    root, _ = _root_list(prs)
+    targets = [v.find(f".//{{{_PML}}}spTgt").get("spid") for v in root.iter(f"{{{_PML}}}video")]
+    assert targets == [str(blank), str(chart)]
+
+
+def test_the_gate_catches_a_video_node_with_no_target(schema):
+    prs, slide, text, blank, chart = _deck()
+    add_video_nodes(slide, [blank])
+    root = etree.fromstring(_slide_xml(prs))
+    media = root.find(f".//{{{_PML}}}cMediaNode")
+    media.remove(media.find(f"{{{_PML}}}tgtEl"))
+    assert not schema.validate(root)
+    assert "cMediaNode" in schema.error_log[0].message
 
 
 @pytest.mark.parametrize("kind", sorted(EFFECTS))

@@ -137,6 +137,7 @@ class ShapeRecord:
     decorative: bool = False  # marked for a screen reader to skip
     goto: str | None = None  # the slide id or relative jump a click on it takes
     links: list[str] = field(default_factory=list)  # the addresses its text links to
+    clip: str | None = None  # a movie's content hash; its box and `rendered` are its poster's
 
 
 @dataclass

@@ -67,6 +67,12 @@ def test_a_title_on_a_panel_or_a_bleeding_placement_is_meant_to_be_there():
     assert check_chrome_overlap(_slide(_TITLE, bled, placements=placements), _theme()) == []
 
 
+def test_a_title_on_a_movie_is_meant_to_be_there_as_on_a_picture():
+    for component in ("image", "video"):
+        backdrop = (f"s1.p1.{component}", component, [0.0, 0.0, 13.3, 7.5])
+        assert check_chrome_overlap(_slide(_TITLE, placements=[backdrop]), _theme()) == []
+
+
 def test_a_title_clear_of_the_body_is_clean():
     card = ("s1.p1.card", "card", [0.8, 1.5, 4.0, 2.0])
     assert check_chrome_overlap(_slide(_TITLE, placements=[card]), _theme()) == []

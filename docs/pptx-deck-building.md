@@ -246,7 +246,7 @@ the library's history; a spec that exercises the compiler does. Keeping them apa
 what stops `git add -A` from sweeping your work into a commit — the alternative is
 remembering to exclude it every time, which is not a design.
 
-`extract` writes its draft beside the deck it read, and the pictures that draft places in a
+`extract` writes its draft beside the deck it read, and the pictures and movies that draft places in a
 `.media` folder beside that: put a client's deck in `authoring/<name>/` and both land with
 the spec.
 
@@ -288,9 +288,10 @@ indistinguishable from output that matters a week later.
 
 - **Never overwrite a deck you have sent someone** — export each iteration as
   `<Name> vN.pptx` under `out/` and bump `N` every time.
-- **A `.pptx` is self-contained.** Every image placed with `add_picture` / `card_to_slide`
-  is embedded inside the file (`ppt/media/`), so only the `.pptx` needs to travel (to
-  OneDrive, email, etc.) — the `assets/` and rendered-card PNGs stay behind.
+- **A `.pptx` is self-contained.** Every image placed with `add_picture` / `card_to_slide`,
+  and a `video`'s clip and poster, is embedded inside the file (`ppt/media/`), so only the
+  `.pptx` needs to travel (to OneDrive, email, etc.) — the `assets/` and rendered-card PNGs
+  stay behind.
 - **Fonts are *not* embedded.** The built-in faces travel because every viewer has a
   metric clone of them: Helvetica (Arial on Windows, Liberation Sans under LibreOffice)
   and Courier New for code chips (Liberation Mono under LibreOffice). A brand face is a

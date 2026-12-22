@@ -27,6 +27,7 @@ what a click does.
 | **Fill in a scaffold** | A worked example: the structure first, then what goes in it | The structure `animate: none`, each entry a placement after it, `animate: one_at_a_time` | one per entry |
 | **Hold the answer back** | Recall: the room answers before the slide does | Question and answer placements in that order under `one_at_a_time`; `reveals:` instead when presenting with a mouse or handing the deck out | one per answer |
 | **Bars, then the claim** | A chart's categories are the argument and the room should see them land | `animate: by_category` and the claim in a placement after the chart | one per category, one for the axes, one for the claim |
+| **Show it happening** | The motion is the lesson: a tool in use, a mechanism turning | A `video` beside the words that say what to look for. Say them first, then click the movie: it is written with a click action of its own and nothing that starts it with the slide | none in the slide's build; the click is on the movie |
 
 **A list whose order is not the lesson needs no build.** Five reasons that are all true at
 once arrive together, or with `together` after the title; a click per reason teaches the room
@@ -56,9 +57,11 @@ empty axes before the first bar.
 `bin/run render` draws every slide in its final state, so a build is invisible to it and to
 the contact sheet. `.beats.md` is how to read a build without PowerPoint. A morph sequence is
 the exception: each of its beats is a whole slide, so the contact sheet shows the lesson as
-the room will see it.
+the room will see it. A `video` renders as its poster, so nothing else of the clip is on the
+sheet.
 
 **Bars, then the claim** has not been played in PowerPoint, nor has a title line with
-`build: last`. Both validate against the schema; neither has been seen to run, and
-[`motion.md`](motion.md#verification) lists what has. Rehearse them in the room's software before the talk,
-or use the predict-then-see pair, whose motion is a slide change.
+`build: last`, nor a `video`. All three validate against the schema; none has been seen to
+run, and [`motion.md`](motion.md#verification) lists what has. Rehearse them in the room's
+software before the talk. The predict-then-see pair, whose motion is a slide change, can
+stand in for the first two.

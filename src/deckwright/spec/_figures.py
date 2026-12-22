@@ -1,25 +1,32 @@
-"""Cards and pictures in a deck deckwright did not build, recognised from their shapes."""
+"""Cards, pictures and movies in a deck deckwright did not build, recognised from their shapes."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
+from typing import Any, ClassVar
 
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
+from deckwright.spec._motionback import media_calls
 from deckwright.spec._tree import shape_type, slide_box
 from deckwright.utils.a11y import described, is_file_name
+from deckwright.utils.clip import clip_problem
 
 _FILLS = tuple(qn(f"a:{tag}") for tag in ("solidFill", "gradFill", "pattFill", "blipFill"))
 _MOST_LINES = 2  # a heading and a line of copy; more than that is a list
 # A plate this much of the slide or more is a panel the slide's own words sit on.
 _MOST_OF_SLIDE = 0.4
 
+_POSTERS = ("png", "jpg")
+
 
 @dataclass(frozen=True)
 class Picture:
     """A picture's own file, and the text a screen reader says for it."""
+
+    kind: ClassVar[str] = "picture"
 
     name: str  # the file name the draft gives it in its media folder
     blob: bytes
@@ -28,12 +35,56 @@ class Picture:
 
     def image(self) -> dict[str, Any]:
         """The ``image:`` mapping that places this picture."""
-        body: dict[str, Any] = {"src": self.name}
-        if self.alt:
-            body["alt"] = self.alt
-        elif self.decorative:
-            body["decorative"] = True
-        return body
+        return {"src": self.name, **_said(self)}
+
+    @property
+    def body(self) -> dict[str, Any]:
+        return {"image": self.image()}
+
+    @property
+    def files(self) -> tuple[tuple[str, bytes], ...]:
+        return ((self.name, self.blob),)
+
+    def within(self, folder: str) -> Picture:
+        """The same picture, its file named in ``folder``."""
+        return replace(self, name=f"{folder}/{self.name}")
+
+
+@dataclass(frozen=True)
+class Movie:
+    """A movie's own file and its poster's, and the text a screen reader says for it."""
+
+    kind: ClassVar[str] = "video"
+
+    name: str  # the file names the draft gives the clip and its poster in its media folder
+    blob: bytes
+    poster: str
+    still: bytes
+    alt: str | None = None
+    decorative: bool = False
+    unkept: str | None = None  # what the deck sets on it that a ``video:`` has no field for
+
+    def video(self) -> dict[str, Any]:
+        """The ``video:`` mapping that places this movie."""
+        return {"src": self.name, "poster": self.poster, **_said(self)}
+
+    @property
+    def body(self) -> dict[str, Any]:
+        return {"video": self.video()}
+
+    @property
+    def files(self) -> tuple[tuple[str, bytes], ...]:
+        return ((self.name, self.blob), (self.poster, self.still))
+
+    def within(self, folder: str) -> Movie:
+        """The same movie, its files named in ``folder``."""
+        return replace(self, name=f"{folder}/{self.name}", poster=f"{folder}/{self.poster}")
+
+
+def _said(found: Picture | Movie) -> dict[str, Any]:
+    if found.alt:
+        return {"alt": found.alt}
+    return {"decorative": True} if found.decorative else {}
 
 
 def filled(shape) -> bool:
@@ -159,8 +210,60 @@ def picture(shape, *, name: str) -> Picture | str:
         image = shape.image
     except (KeyError, ValueError, AttributeError):
         return "a linked picture, whose file is not in the deck"
+    alt, decorative = _words_for(shape)
+    return Picture(name=f"{name}.{image.ext}", blob=image.blob, alt=alt, decorative=decorative)
+
+
+def movie(shape, *, name: str) -> Movie | str:
+    """The movie's own file as ``name`` with its extension and its poster beside it, or why
+    the ``video`` component could not place it."""
+    part = clip_part(shape._element, shape.part)
+    if part is None:
+        return "a linked movie, whose file is not in the deck"
+    stored = PurePosixPath(str(part.partname))
+    problem = clip_problem(stored.name, len(part.blob))
+    if problem is not None:
+        return problem
+    try:
+        still = shape.part.get_image(shape._element.blip_rId)
+        ext = still.ext
+    except (KeyError, ValueError, AttributeError, OSError):
+        ext = None
+    if ext not in _POSTERS:
+        return "a movie whose poster is not a PNG or JPEG picture"
+    alt, decorative = _words_for(shape)
+    return Movie(
+        name=f"{name}{stored.suffix}",
+        blob=part.blob,
+        poster=f"{name}.poster.{ext}",
+        still=still.blob,
+        alt=alt,
+        decorative=decorative,
+        unkept=_unkept(shape),
+    )
+
+
+def _words_for(shape) -> tuple[str | None, bool]:
+    """A figure's alternative text on one line, unless it is only a file name, and whether it
+    is marked decorative."""
     text, decorative = described(shape)
     alt = " ".join((text or "").split()) or None
-    if alt is not None and is_file_name(alt):
-        alt = None
-    return Picture(name=f"{name}.{image.ext}", blob=image.blob, alt=alt, decorative=decorative)
+    return (None if alt is not None and is_file_name(alt) else alt), decorative
+
+
+def clip_part(pic, part) -> Any | None:
+    """The part holding the movie of a ``p:pic`` on the slide ``part``; None for a picture, and
+    where the deck names a file outside it."""
+    video = pic.find(f".//{qn('a:videoFile')}")
+    rel = part.rels.get(video.get(qn("r:link"))) if video is not None else None
+    return None if rel is None or rel.is_external else rel.target_part
+
+
+def _unkept(shape) -> str | None:
+    crop = shape._element.find(f"{qn('p:blipFill')}/{qn('a:srcRect')}")
+    notes = []
+    if crop is not None and any(value not in ("0", "0%") for value in crop.attrib.values()):
+        notes.append("its crop is not kept: a video shows the whole poster")
+    if shape.shape_id in media_calls(shape._element):
+        notes.append("its playback is not kept: a video has no field for it")
+    return "; ".join(notes) or None

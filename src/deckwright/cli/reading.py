@@ -17,6 +17,7 @@ from deckwright.qa import inspect_deck
 from deckwright.spec.draft import draft_spec
 from deckwright.spec.extract import harvest, render_markdown
 from deckwright.theme.load import load_theme
+from deckwright.utils.clip import clip_type
 
 
 @app.command()
@@ -123,7 +124,9 @@ def extract(
         for name, data in media.items():
             (dest.parent / name).parent.mkdir(parents=True, exist_ok=True)
             atomic_write_bytes(dest.parent / name, data)
-        typer.echo(f"{len(media)} picture(s) -> {folder}")
+        clips = sum(clip_type(name) is not None for name in media)
+        videos = f" and {clips} video(s)" if clips else ""
+        typer.echo(f"{len(media) - clips} picture(s){videos} -> {folder}")
     lost = sum(len(slide.dropped) for slide in slides)
     if lost:
         typer.echo(f"{lost} shape(s) could not be converted — each is named in {dest.name}")

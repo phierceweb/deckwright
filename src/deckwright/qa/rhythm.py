@@ -11,7 +11,7 @@ from deckwright.theme.model import Theme
 
 _PLATE = frozenset({"card", "flow", "code", "panel", "stats", "versus", "fanout", "diverge"})
 _TYPE = frozenset({"bullets", "callouts", "prose", "equation"})
-_FIGURE = frozenset({"chart", "image", "document"})
+_FIGURE = frozenset({"chart", "image", "video", "document"})
 _MARK = frozenset({"rule", "connector", "icon", "ellipse", "nav"})
 _BAND = frozenset({"callouts", "bullets", "stats"})
 # Five or more marks placed by hand are a drawn figure, not furniture.

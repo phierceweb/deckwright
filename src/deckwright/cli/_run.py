@@ -17,7 +17,7 @@ _stderr = Console(stderr=True)
 
 def _print_error(exc: BaseException) -> None:
     # Escaped because a message is data: rich drops a bare `[x, y]` and raises on `[/]`.
-    _stderr.print(f"[red]{escape(str(exc))}[/red]")
+    _stderr.print(f"[red]{escape(str(exc))}[/red]", soft_wrap=True)
 
 
 def run_cli(app: typer.Typer, *, args: list[str] | None = None) -> None:

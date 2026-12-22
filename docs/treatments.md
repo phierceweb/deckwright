@@ -74,6 +74,7 @@ anything here.
 | "Someone said this, and who matters" | `prose` with `cite:` | `callouts`, if it is three short quotes rather than one voice |
 | "Look at the actual file" | `document` | `bullets`, if you are writing the words rather than quoting them |
 | "The picture is the point" | `image`, bled to the placement | `background:`, if the type is the point and the picture is only a surface |
+| "Watch it happen" | `video`, wide enough to read | `image`, if one frame of it makes the point |
 | "Where are we in this deck" | `nav` | a divider slide, if the deck is short enough to afford one |
 | "These two regions are different" | `rule` between them | `panel`, if the region carries its own content rather than merely ending the one beside it |
 | "This block is a second surface" | `panel` + chrome reversed onto it | `card`, the moment the block wants its own heading |
@@ -127,7 +128,7 @@ single word is set. It is why a slide that "has room for one more point" often d
 | `bullets`, `callouts`, `card`, `prose`, `equation` | Half a band | Two fit on one slide, one over the other. `prose` caps its measure, so more copy costs depth, never width; an `equation` costs the rows it stacks and never wraps. |
 | `stats`, `table`, `versus`, `panel`, `chart`, `code` | Most of a band | Pair one with a lighter band rather than another of these. |
 | `diverge` | Most of a band, or half of one | The exception to the row above: two blocks stack on one slide, and `peak:` exists to make them share a scale. |
-| `flow`, `fanout`, `image`, `document` | The slide | A second component alongside one of these is a footer strip, not a peer. |
+| `flow`, `fanout`, `image`, `video`, `document` | The slide | A second component under one of these is a footer strip, not a peer. |
 
 ## When the treatment is more than the content earns
 

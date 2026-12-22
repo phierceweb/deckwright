@@ -17,7 +17,7 @@ from importlib import metadata
 from pw_foundation import log as _pw_log
 
 # pw-foundation's implicit setup targets the root logger; claim ours before it fires.
-if not _pw_log._setup_done:
+if not _pw_log.is_configured():
     _pw_log.setup_logging(app_logger_name="deckwright")
 
 from deckwright.compile.build import BuildResult, build_deck

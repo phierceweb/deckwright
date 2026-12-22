@@ -21,7 +21,7 @@ from deckwright.icons.load import configured
 from deckwright.layouts.chrome import CHROME_ORDER, NUMBER, is_number
 from deckwright.spec._chartback import chart_block
 from deckwright.spec._motionback import built_spids
-from deckwright.spec._figures import Picture, cards_of, picture, plate
+from deckwright.spec._figures import Movie, Picture, cards_of, movie, picture, plate
 from deckwright.spec._manifest import Built, from_manifest
 from deckwright.spec._recover import Recovered, recover
 from deckwright.spec._chrome import (
@@ -41,6 +41,7 @@ from deckwright.spec._tree import (
     SOFT_BREAK,
     Unreadable,
     flat,
+    is_movie,
     is_picture,
     leaves,
     linked_text,
@@ -79,7 +80,7 @@ class SlideContent:
     tables: tuple[_Table, ...] = ()
     charts: tuple[dict, ...] = ()  # a chart's `chart:` block, read off its cached data
     cards: tuple[dict, ...] = ()  # a filled shape holding a heading and a line
-    pictures: tuple[Picture, ...] = ()
+    pictures: tuple[Picture | Movie, ...] = ()
     notes: str | None = None
     dropped: _Lines = ()
     alt: _Lines = ()  # a dropped figure's alternative text, as "picture 'Logo': the logo"
@@ -150,10 +151,11 @@ def _slide_content(
     sizes: list[float] = []
     tables: list[_Table] = []
     charts: list[dict] = []
-    pictures: list[Picture] = []
+    pictures: list[Picture | Movie] = []
     plates: dict[Any, tuple[Any, str]] = {}  # by element: a plate a card may lie on, and its name
     dropped: list[str] = []
     alt: list[str] = []
+    unkept: list[str] = []
     numbered = False
     background, covered = _backdrop(slide, canvas)
     shapes = list(leaves(slide.shapes))
@@ -179,10 +181,13 @@ def _slide_content(
                 charts.append(block)
                 continue
             reason = f" — {why}"
-        if is_picture(shape) and not _covers(shape, canvas):
-            found = picture(shape, name=f"slide{index}-{len(pictures) + 1}")
-            if isinstance(found, Picture):
+        if is_movie(shape) or (is_picture(shape) and not _covers(shape, canvas)):
+            read = movie if is_movie(shape) else picture
+            found = read(shape, name=f"slide{index}-{len(pictures) + 1}")
+            if not isinstance(found, str):
                 pictures.append(found)
+                if isinstance(found, Movie) and found.unkept:
+                    unkept.append(f"{found.name}: {found.unkept}")
                 continue
             reason = f" — {found}"
         if not shape.has_text_frame:
@@ -224,7 +229,7 @@ def _slide_content(
         alt=tuple(alt),
         background_rgb=background,
         placed=recovery.placed,
-        remarks=recovery.notes,
+        remarks=(*recovery.notes, *unkept),
         animate=recovery.animate,
         transition=recovery.transition,
         section=built.sections.get(index),

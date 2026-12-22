@@ -207,14 +207,16 @@ def draft_spec(
 def _filed(slide: SlideContent, *, folder: str) -> tuple[SlideContent, dict[str, bytes]]:
     """``slide`` with each picture named by its file in ``folder``, and those files —
     a picture the slide has no room for is written too, for the author to place."""
-    pictures = tuple(replace(p, name=f"{folder}/{p.name}") for p in slide.pictures)
-    files = {p.name: p.blob for p in pictures}
+    pictures = tuple(p.within(folder) for p in slide.pictures)
+    files = {name: blob for p in pictures for name, blob in p.files}
     placed = []
     for item in slide.placed:
         if item.media:
-            image = item.body["image"]
-            item = replace(item, body={"image": {**image, "src": f"{folder}/{image['src']}"}})
-            files.update((f"{folder}/{name}", blob) for name, blob in item.media)
+            found = {name: f"{folder}/{name}" for name, _ in item.media}
+            ((component, fields),) = item.body.items()
+            named = {k: found[fields[k]] for k in ("src", "poster") if k in fields}
+            item = replace(item, body={component: {**fields, **named}})
+            files.update((found[name], blob) for name, blob in item.media)
         placed.append(item)
     return replace(slide, pictures=pictures, placed=tuple(placed)), files
 
@@ -253,8 +255,8 @@ def _chart_grid(block: dict) -> tuple[tuple[str, ...], ...]:
     return (head, *rows)
 
 
-def _picture(alt: str | None) -> str:
-    return f"*picture: {alt}*" if alt else "*picture, with no alt text*"
+def _picture(kind: str, alt: str | None) -> str:
+    return f"*{kind}: {alt}*" if alt else f"*{kind}, with no alt text*"
 
 
 def render_markdown(slides: list[SlideContent], *, title: str) -> str:
@@ -270,8 +272,9 @@ def render_markdown(slides: list[SlideContent], *, title: str) -> str:
             lines += [slide.subtitle, ""]
         grids = list(slide.tables) + [_chart_grid(c) for c in slide.charts]
         for placed in slide.placed:
-            if "image" in placed.body:
-                lines += [_picture(placed.body["image"].get("alt")), ""]
+            for component, kind in (("image", "picture"), ("video", "video")):
+                if component in placed.body:
+                    lines += [_picture(kind, placed.body[component].get("alt")), ""]
             if placed.body.get("icon", {}).get("alt"):
                 icon = placed.body["icon"]
                 lines += [f"*alt text on icon {icon['name']}: {icon['alt']}*", ""]
@@ -290,7 +293,7 @@ def render_markdown(slides: list[SlideContent], *, title: str) -> str:
         if slide.notes:
             lines += [f"> {line}" for line in slide.notes.splitlines()] + [""]
         for found in slide.pictures:
-            lines += [_picture(found.alt), ""]
+            lines += [_picture(found.kind, found.alt), ""]
         for item in _losses(slide.dropped):
             lines += [f"*not converted: {item}*", ""]
         for item in slide.alt:

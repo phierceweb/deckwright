@@ -30,8 +30,10 @@ def _cache_dir() -> Path:
     return Path(root) / "media"
 
 
-def resolve_media(name: str, *, template: Path | None = None, roots: Sequence[Path] = ()) -> Path:
-    """Return a filesystem path to the image ``name``.
+def resolve_media(
+    name: str, *, template: Path | None = None, roots: Sequence[Path] = (), what: str = "image"
+) -> Path:
+    """Return a filesystem path to the image ``name``, or to whatever ``what`` calls it.
 
     An absolute ``name`` is taken as written. Otherwise each directory in ``roots`` is
     tried in order, then the directory holding ``template``, and finally the
@@ -39,17 +41,17 @@ def resolve_media(name: str, *, template: Path | None = None, roots: Sequence[Pa
     content hash — a name-keyed cache would serve stale art after an in-place edit.
 
     Raises:
-        ThemeError: the image is in none of those places, or a relative ``name``
+        ThemeError: the file is in none of those places, or a relative ``name``
             climbs out of them with ``..``.
     """
     path = Path(name)
     if path.is_absolute():
         if path.is_file():
             return path
-        raise ThemeError(f"image {name!r} does not exist")
+        raise ThemeError(f"{what} {name!r} does not exist")
     if ".." in path.parts:
         raise ThemeError(
-            f"image {name!r} climbs out of every directory it would be looked for "
+            f"{what} {name!r} climbs out of every directory it would be looked for "
             f"in — name it relative to the deck spec or the theme's template, or "
             f"give the full path"
         )
@@ -60,14 +62,14 @@ def resolve_media(name: str, *, template: Path | None = None, roots: Sequence[Pa
             return candidate
     if template is None:
         raise ThemeError(
-            f"image {name!r} was not found in {_places(searched)}, and the theme names "
+            f"{what} {name!r} was not found in {_places(searched)}, and the theme names "
             f"no template to fall back on — put the file beside the deck spec, or give "
             f"the theme a 'template:' that carries it"
         )
-    return _from_template(template, name, searched)
+    return _from_template(template, name, searched, what=what)
 
 
-def _from_template(template: Path, name: str, searched: Sequence[Path]) -> Path:
+def _from_template(template: Path, name: str, searched: Sequence[Path], *, what: str) -> Path:
     digest = hashlib.sha256(template.read_bytes()).hexdigest()[:16]
     cached = _cache_dir() / digest / name
     if cached.is_file():
@@ -77,7 +79,7 @@ def _from_template(template: Path, name: str, searched: Sequence[Path]) -> Path:
             data = archive.read(f"ppt/media/{name}")
     except (KeyError, OSError, zipfile.BadZipFile) as e:
         raise ThemeError(
-            f"image {name!r} was not found in {_places(searched)}, nor inside "
+            f"{what} {name!r} was not found in {_places(searched)}, nor inside "
             f"{template} at ppt/media/{name}"
         ) from e
     cached.parent.mkdir(parents=True, exist_ok=True)

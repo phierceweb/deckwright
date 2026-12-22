@@ -70,7 +70,7 @@ place:
       label: semantic colour roles
     - value: '10'
       label: rungs on the type ramp
-    - value: '23'
+    - value: '24'
       label: components in the vocabulary
     caption: The spec says what goes where. The theme owns every colour, size and inch.
 ---
@@ -726,7 +726,7 @@ place:
       label: what a full-height body keeps
     - value: 1.33"
       label: reclaimed by a shallow body
-    - value: '23'
+    - value: '24'
       label: components reporting their height
     caption: The component reports how tall it came out; the layout bounds it from that. The inches
       are from a conformed template with a logo wedge; the base theme reserves none.

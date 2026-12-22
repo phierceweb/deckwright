@@ -16,7 +16,7 @@ from pptx.enum.dml import MSO_COLOR_TYPE, MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from deckwright.spec._bodyback import component_body, text_lines
-from deckwright.spec._figures import Picture, picture
+from deckwright.spec._figures import Movie, Picture, movie, picture
 from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
 from deckwright.spec._motionback import built_spids, read_animate, read_reveals, read_transition
 from deckwright.spec._origin import Origin, origin_of
@@ -24,6 +24,7 @@ from deckwright.spec._snapshot import FROM_SPEC, Kept, supply
 from deckwright.spec._tree import (
     MAX_GROUP_DEPTH,
     flat,
+    is_movie,
     is_picture,
     linked_text,
     members,
@@ -53,7 +54,7 @@ class Recovered:
     reveals: str | None = None
     note: str | None = None
     words: tuple[str, ...] = ()
-    media: tuple[tuple[str, bytes], ...] = ()  # a picture's file, by the name ``body`` gives it
+    media: tuple[tuple[str, bytes], ...] = ()  # its files, by the names ``body`` gives them
     painted: tuple[str, str | None] | None = None  # a plate's fill and its words' ink, as hex
     inked: str | None = None  # an icon's fill, as hex
     sizes: tuple[float | None, ...] = ()  # each line over an image, its point size
@@ -119,6 +120,8 @@ def recover(
         if origin.component == "image":
             sizes = _over_sizes(shapes)
             body, note, words, media = _image(shapes, name=name)
+        elif origin.component == "video":
+            (body, note, media), words = _video(shapes, name=name), ()
         elif origin.component == "icon":
             (body, inked), note, words, media = _icon(shapes, box, canvas, icons), None, (), ()
         else:
@@ -231,7 +234,19 @@ def _image(
         body["over"] = list(over)
     scrim = any(s is not found and s not in texts for s in shapes)
     note = "its scrim is solved afresh" if scrim else None
-    return {"image": body}, note, over, ((got.name, got.blob),)
+    return {"image": body}, note, over, got.files
+
+
+def _video(
+    shapes: list[Any], *, name: str
+) -> tuple[dict[str, Any] | None, str | None, tuple[tuple[str, bytes], ...]]:
+    """A video placement's movie, as the files the draft will write beside it; nothing for one
+    the component could not place, which the words walk names with the reason."""
+    found = next((s for s in shapes if is_movie(s)), None)
+    got = movie(found, name=name) if found is not None else None
+    if not isinstance(got, Movie):
+        return None, None, ()
+    return got.body, got.unkept, got.files
 
 
 def _over_sizes(shapes: list[Any]) -> tuple[float | None, ...]:

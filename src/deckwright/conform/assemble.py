@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from deckwright.conform.clip import write_clip
 from deckwright.conform.media import photographs
 
 
@@ -18,7 +19,7 @@ def assets(work: Path) -> dict[str, Path]:
     """
     notes = (work / "NOTES.md").resolve()
     notes.write_text("# A heading\n\nA paragraph of body copy.\n", encoding="utf-8")
-    return {"notes": notes, **photographs(work)}
+    return {"notes": notes, "clip": write_clip(work / "clip.mp4"), **photographs(work)}
 
 
 def fill(text: str, assets: dict[str, Path]) -> str:

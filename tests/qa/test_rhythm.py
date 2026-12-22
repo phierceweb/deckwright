@@ -52,6 +52,13 @@ def test_four_slides_of_one_look_are_one_run_and_three_are_not():
     assert not [f for f in three if "in a row on" in f.detail]
 
 
+def test_a_movie_reads_as_a_figure_beside_a_picture_and_a_chart():
+    kinds = ("chart", "video", "image", "video")
+    slides = (_slide(i, (kind, _CHART[1])) for i, kind in enumerate(kinds, start=1))
+    found = check_rhythm(_deck(*slides), _theme())
+    assert any("4 in a row on page, a figure" in f.detail for f in found)
+
+
 def test_a_change_of_ground_mass_or_title_breaks_the_run():
     slides = [
         _slide(1, _CARD),

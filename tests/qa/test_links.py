@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import io
+
 from pptx import Presentation
+from pptx.oxml.ns import qn
 from pptx.util import Inches
 
 from deckwright.qa.links import check_links
@@ -152,3 +155,13 @@ def test_an_external_link_is_the_link_checks_to_judge_not_a_missing_part(tmp_pat
     path = _saved(tmp_path, prs)
     assert [f for f in check_package(path) if f.check == "relationship"] == []
     assert [f.severity for f in check_links(path)] == [Severity.WARN]
+
+
+def test_a_movies_own_click_action_is_not_a_link(tmp_path):
+    prs, _ = _deck(tmp_path)
+    clip = io.BytesIO(b"a clip")
+    movie = prs.slides[0].shapes.add_movie(clip, 0, 0, Inches(4), Inches(2), None, "video/mp4")
+    assert movie._element.nvPicPr.cNvPr.find(qn("a:hlinkClick")).get("action") == "ppaction://media"
+    path = _saved(tmp_path, prs)
+    assert check_links(path) == []
+    assert [f for f in check_package(path) if f.check == "relationship"] == []

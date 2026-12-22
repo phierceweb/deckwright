@@ -1,11 +1,12 @@
-"""The exercises that need a photograph — the corpus's largest archetype.
+"""The exercises that need a photograph — the corpus's largest archetype — or a movie.
 
-Separated because these are the only slides that name run-time assets: ``{photo}``
-and ``{portrait}`` are filled in by the runner, not by the spec author.
+Separated because these slides name run-time assets: ``{photo}``, ``{portrait}`` and
+``{clip}`` are filled in by the runner, not by the spec author.
 """
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 SLIDES: dict[str, dict[str, Any]] = {}
@@ -98,8 +99,27 @@ SLIDES["photo-bleed"] = {
         }
     ],
 }
+_BESIDE_A_MOVIE: list[dict[str, Any]] = [
+    {
+        "at": {"cols": {"from": 0, "to": 5}},
+        "bullets": {"items": ["Who records it", "What it leaves out"]},
+    },
+    {
+        "at": {"cols": {"from": 5, "to": 12}},
+        "video": {"src": "{clip}", "poster": "{photo}", "alt": "The exercise movie"},
+    },
+]
+SLIDES["video"] = {
+    "title": "A movie beside what to watch for",
+    "place": _BESIDE_A_MOVIE,
+}
+SLIDES["video-build"] = {
+    "title": "A movie that arrives on its own click",
+    "animate": "one_at_a_time",
+    "place": copy.deepcopy(_BESIDE_A_MOVIE),
+}
 
 
 def photo_slides() -> dict[str, dict[str, Any]]:
-    """Every picture exercise, keyed by name."""
+    """Every picture and movie exercise, keyed by name."""
     return dict(SLIDES)

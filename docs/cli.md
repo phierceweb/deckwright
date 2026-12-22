@@ -293,11 +293,19 @@ keeps a shape name through an edit — see
 deck's side, since one shape can answer for several records: chrome's stacked lines
 are paragraphs in a single frame.
 
-LibreOffice renames a slide's title frame when it saves a deck, and keeps the other names.
-`diff`, `extract` and `qa` know the frame again in a deck that was saved there and not
-edited. In one that was edited as well they go by what the slide still holds, such as the
-numbers in its other shapes' names or the title's own words, so a title can be reported as
-added, or its slide as gone.
+LibreOffice renames a slide's title frame when it saves a deck, empties a movie's name, and
+keeps the other names. `diff`, `extract` and `qa` know the frame again in a deck that was saved
+there and not edited, except that a slide of a title and movies, with nothing else on it but
+morph shapes, may be read as another slide of the same title that holds those movies too. In one
+that was edited as well they go by what the slide still holds, such as the numbers in its other
+shapes' names or the title's own words, so a title can be reported as added, or its slide as gone.
+
+`diff` and `extract` know a movie again too, by its clip. A slide with no title, and nothing
+but movies and morph shapes, is known by its clips and, where several slides of the build hold
+them, by its morph shapes. Where those do not settle it either, the movie, or the slide, is
+reported added and the build's own gone; a morph table LibreOffice saved taller is one such case.
+Where a movie was copied on its own slide after the save, or one of several of the same clip
+deleted, each one left is reported added and the build's gone, since nothing says which is which.
 
 A built deck carries its build id, so a copy saved under another name in the same
 directory is read against the right manifest with no flag.
@@ -362,10 +370,11 @@ whose transition changed kind. `restyled` compares a shape's runs as sets: a poi
 build never set, or the recorded ink gone from every run. `relabelled` is the decorative
 mark set or cleared, or alternative text changed.
 
-**What it cannot see:** a typeface, a fill, one run recoloured while the rest keep the
-recorded ink, a table cell's words — cells were never shapes, so they carry no name and their
-frame holds no words of its own — or words typed into a shape the build left without any. A
-deck whose bytes changed with no shape difference says so rather than reporting nothing.
+**What it cannot see:** a typeface, a fill, the file behind a picture or a movie, one run
+recoloured while the rest keep the recorded ink, a table cell's words — cells were never shapes,
+so they carry no name and their frame holds no words of its own — or words typed into a shape the
+build left without any. A deck whose bytes changed with no shape difference says so rather than
+reporting nothing.
 
 ## `inspect` — inventory a deck's shapes
 
@@ -438,7 +447,9 @@ or a link at that path.
 `slide4-2.png` for slide 4's second picture, `slide4-hero.png` for a deckwright placement
 with the id `hero`. The draft's `src:` points into it, so the draft builds where it was
 written. A picture the slide has no room for is written there too, and named in the
-draft. A transcript writes no files; each picture is a line, `*picture: <its alt text>*`.
+draft. A movie is two files, its clip and its poster: `slide4-hero.mp4` and
+`slide4-hero.poster.png`. A transcript writes no files; each picture is a line,
+`*picture: <its alt text>*`, and each movie `*video: <its alt text>*`.
 
 ### A deck deckwright built
 
@@ -453,6 +464,7 @@ deck deckwright built comes back as its placements, not only its words.
 | `table` | its header, its rows, its `widths:` when the columns are not an even split, and its `align:`, `valign:` and `rules:` as its cells draw them, each left out at its default |
 | `chart` | its kind and data, read from the values the chart caches |
 | `image` | its picture, in the media folder; its `alt:` or `decorative:`; its `over:` lines, each on the rung its size matches |
+| `video` | its clip and its poster, in the media folder; its `alt:` or `decorative:` |
 | `icon` | the glyph it draws, by name, with its `ink:`, `size:`, `opacity:` and alt text |
 | `rule`, `panel` | themselves, a rule's orientation and a panel's `pair:` included |
 | any other | with the spec it was built from beside it, itself (below); otherwise bullets of its words — or, holding only a picture like a `document:` does, an `image:` of it — with a comment saying so |
@@ -499,8 +511,8 @@ table above reads back, a card's or panel's `pair:`, an icon's `ink:`, and a fig
 `alt:` or `decorative:`. The box comes from the manifest or the shapes, as above. A
 placement with a word or a table cell changed, or a shape deleted, is read from the file
 alone. A field naming a file beside the spec is not taken: a `document:` stays the picture
-of it, and a card's picture icon is left out. A comment on each slide names the placements
-drafted this way.
+of it, and a card's picture icon is left out. A `video:` takes its clip and its
+poster from the deck. A comment on each slide names the placements drafted this way.
 
 A field the file shows but `extract` cannot read comes back as the spec wrote it, even when
 it was changed by hand: a picture's crop or mask; the colour of a plate other than a card's
@@ -533,7 +545,7 @@ drafted, and one comment at the top says so.
 What the file does not hold is said in a comment on the slide: a component whose fields
 are not in it (`# s8.p1.stats: drafted as bullets: …`), a line over an image set at a size
 no rung of the drafting theme has, and a scrim's settings, which the build solves afresh. Anything added to such a slide by hand
-(words, a table, a card, a chart, a picture) is named under the "did not fit" comment
+(words, a table, a card, a chart, a picture, a movie) is named under the "did not fit" comment
 rather than banded, since a band could overlap the placements. A placement grouped by hand
 is still read back, and with no manifest beside the copy its box is where the group draws
 it. One pasted in PowerPoint keeps its original's name, so that name now
@@ -544,7 +556,7 @@ covers two placements; both are read as any other deck's shapes are.
 Kickers, titles, subtitles, body text, tables and speaker notes convert, and a hyperlinked
 run comes back as `[words](address)`. A slide the show skips comes back with `hide: true`,
 in any deck. A deck whose slides carry the build's number frame drafts with `numbers: true`,
-and the number itself is not drafted as text. So do three kinds of figure.
+and the number itself is not drafted as text. So do four kinds of figure.
 
 - **A chart** comes back as a `chart:` block: its kind and its data, read from the values
   the chart caches. An XY or bubble chart, one with an empty value or two series of one
@@ -563,6 +575,15 @@ and the number itself is not drafted as text. So do three kinds of figure.
   words in the left half with the pictures down the right — and the one losing fewest words
   wins, then the one placing most pictures. A picture that does not fit is named in the
   draft, its file still written.
+- **A movie** comes back as a `video:`, its clip and its poster frame in the media folder,
+  and is laid out as a picture is; one covering the whole slide comes back too. One the
+  `video` component would refuse is named with the reason instead: a movie the deck links
+  rather than embeds, a clip that is not `.mp4` or `.mov`, is empty or is over
+  `DECKWRIGHT_MAX_VIDEO_MB`, or a poster that is not a PNG or JPEG.
+
+A movie's crop, and an effect that plays, pauses or stops it, are not read back, and a comment
+on the slide says so. Its other playback settings, such as looping, trimming, volume and full
+screen, are not read back either, and get no comment.
 
 A table of a single row — a label band, a one-row layout table — comes back as bullets,
 since it has no body rows to put under a header. A slide painted in one of the theme's
@@ -630,7 +651,7 @@ the same thing at the top of the file.
 The draft names `--theme` and is drafted against it: a placement's `rows:` spans that
 theme's own grid, so a theme declaring `scale: {rows: 6}` gets six-row spans. Each
 table and card placement is given the height it will ask for at build, so its band is
-sized by its contents; a chart or a picture takes half the grid, and every other placement
+sized by its contents; a chart, a picture or a movie takes half the grid, and every other placement
 a fixed two rows. A name that resolves to no theme file and no packaged theme fails here,
 before anything is written, rather than later at `build`.
 
@@ -639,10 +660,10 @@ and cards run together into one list, a long list takes a second or third column
 (`columns:` in the draft) — whichever holds the most lines, each measured wrapped to its
 column the way `build` measures it — and anything still left over is written in as comment
 lines under `# more than one slide holds — these did not fit, and are yours to place:`: a
-table's rows, a chart with its numbers, a picture with its file and alt text.
+table's rows, a chart with its numbers, a picture or a movie with its file and alt text.
 
 The transcript carries what the draft does: each placement's and card's words as a list,
-each picture as its alt text, and a table or a chart's data as a table.
+each picture or movie as its alt text, and a table or a chart's data as a table.
 
 It invents no `sections:` — a `.pptx` cannot say where its sections were, and a guessed
 one would make every slide's `section:` a lie. `out:` defaults to
@@ -817,6 +838,7 @@ directory on startup. Defaults live beside the code that reads them, not here.
 | `DECKWRIGHT_THEME_DIR` | Where a spec's `theme:` name is resolved — `<name>.theme.yaml`, beside the `.pptx` it binds to. Relative to the CWD, so set it when running from outside the repo. A name not found there falls back to the packaged built-ins, so `theme: base` resolves anywhere. |
 | `DECKWRIGHT_CACHE_DIR` | Cache root — rendered panel PNGs and media extracted from templates. |
 | `DECKWRIGHT_ICON_DIR` | A glyph directory searched *before* the theme's own and the shipped set. |
+| `DECKWRIGHT_MAX_VIDEO_MB` | The largest clip a `video` may embed, in MB (a million bytes). Default 50; a value under 1 or not a whole number gives the default. |
 | `DECKWRIGHT_SOFFICE` | The LibreOffice command `render` invokes. |
 | `DECKWRIGHT_PDFTOPPM` | The Poppler `pdftoppm` command that rasterizes the converted PDF. |
 | `DECKWRIGHT_RENDER_DPI` | Rasterization DPI for `render`. |

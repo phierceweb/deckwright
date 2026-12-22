@@ -18,7 +18,7 @@ from deckwright.utils.deck import open_presentation
 from deckwright.utils.text import LINE_HEIGHT, wrapped_lines
 
 # Placements a chrome line is meant to sit on: a colour field, a photograph it reverses out of.
-_BACKDROPS = frozenset({"panel", "image"})
+_BACKDROPS = frozenset({"panel", "image", "video"})
 _ANCHORS = {"t": "top", "ctr": "middle", "b": "bottom"}
 _ALIGNS = {"l": "left", "ctr": "center", "r": "right"}
 

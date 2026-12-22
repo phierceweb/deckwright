@@ -192,7 +192,7 @@ for catching. Details:
 
 ## What ships
 
-- Twenty-three slide components
+- Twenty-four slide components
 - 29 native chart kinds
 - ~4,000 Material Symbols glyphs
 - Display equations from a LaTeX subset, written as Office Math with a one-line text fallback
@@ -200,7 +200,7 @@ for catching. Details:
 - HTML panels rendered through headless Chrome
 - Animation: builds, click-to-reveal, and slide transitions including morph
 
-110 capability exercises cover them, and the test suite drives all of them against every brand
+122 capability exercises cover them, and the test suite drives all of them against every brand
 template present, so "it works under your brand" is something the suite checks. `conform`
 reuses the same set to report on a template it has just met.
 

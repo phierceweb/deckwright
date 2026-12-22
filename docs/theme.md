@@ -599,7 +599,7 @@ motion:
 | `surface` | a filled shape that carries no words: a card's plate, a `panel`, an `ellipse`, a callout's dot, a bar, a swatch chip, a scrim | `fade` |
 | `line` | a stroke: `rule`, `connector`, the join between `flow` steps, a `fanout`'s trunk, spine and branches | `wiperight` |
 | `datum` | a chart, and each part of a chart's own build | `wipeup` |
-| `figure` | a picture, a glyph (`icon`, or a mark on a card, callout, stat or fanout), a document card | `fade` |
+| `figure` | a picture or movie, a glyph, a document card | `fade` |
 
 Three entrance kinds exist: `fade`, `wipeup`, `wiperight`. A role bound to anything else
 is refused when the theme loads, and so is a role name outside the five above.

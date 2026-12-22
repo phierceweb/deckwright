@@ -47,6 +47,7 @@ Hence [Verification](#verification), which is the most important section here.
 | `builds` | `<p:timing>` | Shape reveals on the main sequence: all at once, or one group per click. |
 | `chartbuild` | `<p:timing>` | A native chart's own build, by category or series. |
 | `interactive` | `<p:timing>` | Click-a-shape-to-reveal-another, off the main sequence. |
+| `video` | `<p:video>` | The timing node of each movie on the slide, in the tree the builds wrote. |
 | `transition` | `<p:transition>` | How the show arrives at a slide. |
 | `read` | — | Reads a timing tree back: what each sequence reveals, which shape triggers it, and how many clicks the main sequence spends. `qa` and `diff` share it. |
 
@@ -113,6 +114,13 @@ first two rows: across the whole slide under `together`, inside a single group u
 **A slide carries one `<p:timing>`.** `attach()` refuses a second and names the
 collision. That is why `reveals:` and `animate:` cannot share a slide, and why two
 charts both building on one slide is an error rather than a silently invalid file.
+
+**A movie's node goes into that one tree.** Each `video` on a slide needs a `<p:video>` node
+naming its shape, and a slide with a movie may carry a build too. `add_video_nodes` runs once
+the builds are written: the nodes are children of the root's list, after the main sequence and
+before any interactive one, where PowerPoint writes them. On a slide with no build the tree
+holds only the nodes. A node is no part of the main sequence, so a movie adds no click to the
+slide's build. No node has been played; see [Verification](#verification).
 
 ## The build list, and who may be in it
 
@@ -211,8 +219,9 @@ and to the structure tests only: that a `transition: morph` slide the build wrot
 `morph:` placements as the hand-made probe did, and fades in a shape entering the sequence;
 that a click away from a trigger advances the slide instead of stepping every trigger forward;
 a chart build followed by the slide's other placements on one timeline (`add_chart_build`'s
-`then=`, the chart's `bldGraphic` entries and their `bldP` entries in one build list); and a
-chrome line with `build: last`, whose frame is the last click of the slide's sequence. The interactive sequence is written in
+`then=`, the chart's `bldGraphic` entries and their `bldP` entries in one build list); a
+chrome line with `build: last`, whose frame is the last click of the slide's sequence; and a
+movie's `<p:video>` node, alone in the tree or beside a build. The interactive sequence is written in
 PowerPoint's own shape, learned back from its save of a deckwright deck — `cancelBubble`,
 an `endSync`, a next-condition on the trigger's own click and no previous-condition.
 

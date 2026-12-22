@@ -59,7 +59,8 @@ def _check_gotos(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
 
     Raises:
         SpecError: a duplicate slide id; a goto naming no slide, or the slide it is on; a
-            goto on a placement another placement's ``reveals:`` makes a trigger.
+            goto on a video, or on a placement another placement's ``reveals:`` makes a
+            trigger.
     """
     ids: dict[str, int] = {}
     for slide in slides:
@@ -78,6 +79,11 @@ def _check_gotos(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
             if target is None:
                 continue
             where = placement.where or f"{source.name}: slide {slide.index}: placement {n}"
+            if placement.component == "video":
+                raise SpecError(
+                    f"{where}: 'goto: {target}' is on a video, and a movie is written with a "
+                    f"click action of its own. Put the goto on another placement"
+                )
             if placement.id is not None and placement.id in triggers:
                 raise SpecError(
                     f"{where}: 'goto: {target}' is on {placement.id!r}, which another "
@@ -122,7 +128,7 @@ def _check_morphs(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
             if placement.component == "chart":
                 raise SpecError(
                     f"{where}: 'morph' on a chart — deckwright pairs no chart across slides; "
-                    f"morph a card, panel, image or icon"
+                    f"morph a card, panel, image, video or icon"
                 )
             if name in here:
                 raise SpecError(

@@ -104,7 +104,7 @@ def fit(slide: SlideContent, *, theme: Theme, band: Rect) -> tuple[list[Item], _
     figures = (
         [(Item(_as_table(grid), need), _table_lines(grid)) for grid, need in sized]
         + [(Item({"chart": c}, chart_rows), (_chart_line(c),)) for c in slide.charts]
-        + [(Item({"image": p.image()}, chart_rows), (_picture_line(p),)) for p in slide.pictures]
+        + [(Item(p.body, chart_rows), (_picture_line(p),)) for p in slide.pictures]
     )
     items = [Item(_bullets(block), ROWS_PER_PLACEMENT) for block in blocks]
     items += [
@@ -160,7 +160,7 @@ def _beside(
 
 
 def _pictures_in(lines: _Lines) -> int:
-    return sum(1 for line in lines if line.startswith("a picture — "))
+    return sum(1 for line in lines if line.startswith(("a picture — ", "a video — ")))
 
 
 def _banded(
@@ -197,7 +197,7 @@ def _card_lines(slide: SlideContent) -> _Lines:
 
 
 def _picture_line(found) -> str:
-    return f"a picture — {found.name}" + (f": {found.alt}" if found.alt else "")
+    return f"a {found.kind} — {found.name}" + (f": {found.alt}" if found.alt else "")
 
 
 def _chart_line(block: dict) -> str:

@@ -157,7 +157,7 @@ both pass on a slide whose chrome is illegibly doubled up.
 A placed line is exact geometry like a `box:` placement: it may sit beside the
 body or over it, which is what a column title and a title on a colour panel need.
 The build refuses neither; `qa`'s `chrome-overlap` reports a line
-drawn over anything but a `panel`, an `image` or a bleeding placement.
+drawn over anything but a `panel`, an `image`, a `video` or a bleeding placement.
 
 The ink a line is tried against, and any plate it is given, covers only where its words can
 land: as wide as the line when it does not wrap; for a line with a box of its own, at the
@@ -176,8 +176,8 @@ what draws over what, and the order a screen reader reads the slide in.
   just over the slide's backdrop, so the title is read before the body.
 - **Any line's reach, or any plate, overlaps a placement's box, or a shape it drew**, by
   more than `SLACK_IN` (0.02in). All the chrome stays last, so a title told to sit on a
-  painted panel lands on top of it. Every placement counts here, a `panel`, an `image` and a
-  bleeding one included.
+  painted panel lands on top of it. Every placement counts here, a `panel`, an `image`, a
+  `video` and a bleeding one included.
 
 Placements stay in spec order either way, and the manifest records shapes in the order they
 were drawn. Builds and reveals name shapes by id, so neither follows the move.

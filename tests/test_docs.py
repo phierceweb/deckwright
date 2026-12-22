@@ -444,7 +444,7 @@ _STATED_COUNTS = (
     (r"\b([\w,-]+) (?:native )?chart kinds?\b", _chart_kind_count),
     (r"\b([\w,-]+) (?:slide )?components?\b", _component_count),
     (r"\b([\w,-]+) (?:vendored )?(?:Material Symbols|glyphs)\b", _glyph_count),
-    (r"\b([\w,-]+) exercises?\b", _exercise_count),
+    (r"\b([\w,-]+) (?:capability )?exercises?\b", _exercise_count),
 )
 
 

@@ -155,3 +155,10 @@ def test_a_caption_is_written_under_the_figure_it_belongs_to():
     out = render_content(_manifest(shapes))
     assert "`s1.p1.chart`\n\n*(chart)*\n\n*Source: ONS*\n" in out
     assert "| Region |\n|---|\n\n*Source: a survey*\n" in out
+
+
+def test_a_movie_is_named_a_video():
+    """Its record is a picture's, the poster's, with the clip's hash beside it."""
+    out = render_content(_manifest([_shape("s1.p1.video#1", rendered="picture", clip="abc")]))
+    assert "*(video)*" in out
+    assert "picture" not in out

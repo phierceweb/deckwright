@@ -3,6 +3,24 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.17.0 — 2026-12-22
+
+- `video` places a movie, shown as its poster frame. `src:` is a `.mp4` or `.mov` file and
+  `poster:` a PNG or JPEG, both embedded in the deck; `alt:` and `decorative:` work as on an
+  `image`. The movie is written with a click action of its own and nothing that starts it with
+  the slide. `animate:` builds it and a `reveals:` may show it; it cannot be what a `reveals:`
+  names, nor carry a `goto:`.
+- `DECKWRIGHT_MAX_VIDEO_MB` sets the largest clip a `video` may embed, 50 MB by default.
+- `extract` drafts a movie as a `video`, one inserted by hand included, with its clip and its
+  poster in the media folder. One it cannot draft is named with the reason; a crop, or an effect
+  that plays, pauses or stops it, is noted and not read back.
+- `content.md` and `qa`'s `alt-text` call a movie a video, and the manifest records its `clip`,
+  the clip's content hash.
+- `diff` and `extract` know a movie in a deck LibreOffice has saved, which empties its name.
+- The CLI adds no line breaks of its own to an error it prints, so a command in one can be copied
+  whole.
+- Requires pw-foundation 1.2.
+
 ## v0.16.0 — 2026-12-19
 
 - Requires pw-foundation 1.1. Console tracebacks leave out each frame's local variables;

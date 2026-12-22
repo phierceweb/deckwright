@@ -61,6 +61,11 @@ def is_picture(shape) -> bool:
     return bool(shape._element.tag == qn("p:pic"))
 
 
+def is_movie(shape) -> bool:
+    """A ``p:pic`` that is a movie's poster."""
+    return is_picture(shape) and shape._element.find(f".//{qn('a:videoFile')}") is not None
+
+
 def leaves(shapes, depth: int = 0):
     """Every leaf shape, in reading order, and every element that is not one.
 

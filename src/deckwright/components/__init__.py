@@ -24,6 +24,7 @@ from deckwright.components import (  # noqa: F401
     swatches,
     table,
     versus,
+    video,
 )
 
 __all__: list[str] = []

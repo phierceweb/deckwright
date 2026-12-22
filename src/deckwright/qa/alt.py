@@ -1,4 +1,4 @@
-"""Does every picture and chart say what it shows, or say that it shows nothing?
+"""Does every picture, movie and chart say what it shows, or say that it shows nothing?
 
 Reads the saved package, so alternative text written by hand after the build counts. A
 table is text a screen reader already reaches, so its frame is not asked for any.
@@ -91,7 +91,7 @@ def _unlabelled(root, index: int) -> list[Finding]:
 def _kind(element) -> str | None:
     """What to call a figure in a finding; None for a frame that holds text."""
     if element.tag == f"{{{_P}}}pic":
-        return "picture"
+        return "picture" if element.find(f".//{{{_A}}}videoFile") is None else "video"
     data = element.find(f"{{{_A}}}graphic/{{{_A}}}graphicData")
     uri = data.get("uri", "") if data is not None else ""
     if uri == _TABLE:

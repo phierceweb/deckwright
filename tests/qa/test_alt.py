@@ -167,3 +167,16 @@ def test_the_preview_picture_inside_an_embedded_object_is_not_a_figure_of_its_ow
         describe(frame, alt="Quarterly figures workbook")
 
     assert check_alt_text(_saved(tmp_path, build)) == []
+
+
+def _movie(slide, png):
+    clip = io.BytesIO(b"a clip")
+    return slide.shapes.add_movie(clip, 0, 0, Inches(4), Inches(2), str(png), "video/mp4")
+
+
+def test_a_movie_with_no_alt_text_is_named_a_video(tmp_path, png):
+    def build(slide):
+        _movie(slide, png).name = "s1.p1.video#1"
+
+    findings = check_alt_text(_saved(tmp_path, build))
+    assert [f.detail.split(" has ")[0] for f in findings] == ["video 's1.p1.video#1'"]
