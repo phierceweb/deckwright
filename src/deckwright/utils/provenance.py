@@ -141,6 +141,7 @@ RECORD_FIELDS: dict[str, tuple[str, str | None, dict[str, str]]] = {
             "goto": "text",
             "links": "texts",
             "clip": "text",
+            "play": "text",
         },
     ),
     "placements": (

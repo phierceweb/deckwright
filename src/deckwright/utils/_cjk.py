@@ -1,10 +1,9 @@
 """Chinese, Japanese and Korean text: which characters they are, and where a line may break.
 
 Ideographs, kana, hangul and fullwidth forms are drawn on the em square, so one advance
-covers every face: across the CJK fonts on a stock macOS install none is wider than 1.0 em,
-bar combining marks, which sit on the character before them. Halfwidth katakana is charged
-the same: some faces draw it full width. Line-break classes follow W3C
-JLREQ and UAX #14, pinned against LibreOffice's renders in ``tests/utils/test_cjk.py``.
+covers every face. Halfwidth katakana is charged the same: some faces draw it full width.
+Line-break classes follow W3C JLREQ and UAX #14, pinned against LibreOffice's renders in
+``tests/utils/test_cjk.py``.
 """
 
 from __future__ import annotations
@@ -42,6 +41,28 @@ _HAN = (
     (0x4E00, 0x9FFF),
     (0xF900, 0xFAFF),
     (0x20000, 0x3FFFF),
+)
+
+_TRADITIONAL = ("tw", "hk", "mo")
+# ISO 639-3 codes for Chinese languages written in Han characters.
+_CHINESE = frozenset(
+    {
+        "zh",
+        "cmn",
+        "yue",
+        "wuu",
+        "hak",
+        "nan",
+        "gan",
+        "hsn",
+        "cjy",
+        "cdo",
+        "cpx",
+        "czh",
+        "czo",
+        "mnp",
+        "lzh",
+    }
 )
 
 # JLREQ cl-02, 05-11: closing brackets, full stops and commas, dividing punctuation,
@@ -87,6 +108,25 @@ def is_han(ch: str) -> bool:
 
 def carries_cjk(text: str) -> bool:
     return any(is_cjk(ch) for ch in text)
+
+
+def names_script(text: str) -> bool:
+    """Whether ``text`` holds Han, kana or hangul, which fullwidth forms and punctuation do not."""
+    return any(is_han(ch) or is_kana(ch) or is_hangul(ch) for ch in text)
+
+
+def script_of(lang: str | None) -> str | None:
+    """The ``type.ea`` script a BCP 47 tag is written in, or None for a non-CJK one.
+
+    Read by subtag: ``yue-Hant-HK`` is Traditional by its script, ``zh-TW`` by its region.
+    """
+    subtags = (lang or "").replace("_", "-").lower().split("-")
+    primary, rest = subtags[0], subtags[1:]
+    if primary in ("ja", "ko"):
+        return primary
+    if primary not in _CHINESE:
+        return None
+    return "zh-Hant" if "hant" in rest or any(r in _TRADITIONAL for r in rest) else "zh-Hans"
 
 
 def atoms(text: str) -> list[str]:

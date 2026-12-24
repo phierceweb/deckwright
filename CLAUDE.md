@@ -34,10 +34,14 @@ don't carry them all. A new deck goes in four steps:
 2. **`bin/run demo --theme <theme>`, then `render --contact-sheet`** — see what the theme's
    plates, pairs and type look like before choosing shapes for it. A face this machine lacks
    renders in a substitute, which `qa` names as `font-substituted`; read its widths loosely.
-3. **Plan before writing YAML.** One row per slide: its claim as a sentence, its shape, its
-   composition ([`docs/treatments.md`](docs/treatments.md#compositions)), and what a click does
+3. **Plan before writing YAML.** First settle who it is for, what they should leave with, how
+   long it runs and whether it is presented or read
+   ([`docs/lessons.md`](docs/lessons.md#before-the-plan)). Then one row per slide: its claim
+   as a sentence, its shape, its composition
+   ([`docs/treatments.md`](docs/treatments.md#compositions)), and what a click does
    ([`docs/lessons.md`](docs/lessons.md)). Run the run test on the plan, where changing a row
-   costs nothing.
+   costs nothing. For a deck shown in a room, put each row's claim in a line the back row can
+   read ([`docs/treatments.md`](docs/treatments.md#what-the-room-can-read)).
 4. **Per slide, route by what it has**, and read the wire format for only the sections the plan uses:
 
 | They arrive with | Read first |
@@ -45,6 +49,7 @@ don't carry them all. A new deck goes in four steps:
 | A story and **some data**, no treatment in mind | [`docs/choosing.md`](docs/choosing.md) — data shape and claim → chart, table, or no chart at all |
 | A story and **no data** — a rule, a consequence, an artefact, an opposition | [`docs/treatments.md`](docs/treatments.md) — which shape it earns, what it costs, and whether the deck already looks like it |
 | A deck that is turning into one rectangle repeated | [`docs/treatments.md`](docs/treatments.md) — the run test and the levers, cheapest first |
+| A built slide whose lower half is blank | [`docs/treatments.md`](docs/treatments.md#when-the-content-ends-above-the-middle) — settle it, set it larger, or give the band its evidence |
 | A process, steps, branches, anything with arrows | [`docs/flows.md`](docs/flows.md) — and when a flow is a bulleted list wearing a costume |
 | A deck to teach, or to present live | [`docs/lessons.md`](docs/lessons.md) — what each click is for, and which moves the room can see |
 | A shape in mind, needing the wire format | [`docs/authoring.md`](docs/authoring.md) |
@@ -154,7 +159,7 @@ from output that matters.
 
 ## pw-foundation
 
-Declared in `pyproject.toml` as `pw-foundation~=1.2`; deckwright reads nothing private of it.
+Declared in `pyproject.toml` as `pw-foundation~=1.3`; deckwright reads nothing private of it.
 Import from `pw_foundation.*`. It
 has no CLI scaffold (that is pw-core's, which deckwright does not depend on), so `cli/_run.py`
 owns the exit codes. The rule and the module reference are in [`CONTRIBUTING.md`](CONTRIBUTING.md).

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from deckwright.charts._native_types import _CHART_TYPES
+from deckwright.spec._figures import said, words_for
 
 _KIND_OF = {chart_type: kind for kind, chart_type in _CHART_TYPES.items()}
 _POINTS = ("xy-", "bubble")
@@ -13,8 +14,8 @@ _POINTS = ("xy-", "bubble")
 def chart_block(shape) -> tuple[dict[str, Any] | None, str | None]:
     """The ``chart:`` mapping ``shape``'s chart is drawn from, or why it cannot be read back.
 
-    Only the kind and the data: labels, axis bounds and a highlight are the build's choices,
-    and they are left to the author.
+    Its kind, its data and its alternative text or decorative mark: labels, axis bounds and a
+    highlight are the build's choices, and they are left to the author.
     """
     chart = shape.chart
     kind = _KIND_OF.get(chart.chart_type)
@@ -46,7 +47,7 @@ def chart_block(shape) -> tuple[dict[str, Any] | None, str | None]:
             }
             for i, c in enumerate(categories)
         ]
-    return {"kind": kind, "data": data}, None
+    return {"kind": kind, "data": data, **said(*words_for(shape))}, None
 
 
 def _number(value: float) -> float | int:

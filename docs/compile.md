@@ -107,11 +107,13 @@ place by the one after it:
    [its own title frame](placement.md#the-title-is-the-slides-title-placeholder) becomes.
    The recorder must be told the slide has started before any component records against it;
    `record()` raises `PreconditionError` otherwise, rather than appending to the previous
-   slide's list.
+   slide's list. Once the slide is drawn, `compile/eastasian.py` gives its CJK runs their
+   language and face, and `compile/language.py` gives every other run, then the notes, the
+   slide's or the deck's [`lang:`](authoring.md#language).
 4. **Say what the file is, then save it.** `compile/docprops.py`'s `describe` sets the
    file's title to the deck's, clears the text a template's properties carried — author,
    last editor, comments, subject, keywords, category, status, version — and rewrites
-   `docProps/app.xml` to the application, the slide and notes counts and no hidden slides.
+   `docProps/app.xml` to the application and the slide, notes and hidden-slide counts.
    Dates, revision and language stay the template's, and a template with no `app.xml` gets
    none. The save goes into a `BytesIO`, and `atomic_write_bytes` writes the payload, so
    `deck_hash` is a digest of exactly the bytes that land on disk. Writing then re-reading
@@ -395,7 +397,8 @@ A component records through `ctx.manifest.record(...)`. What to pass:
   not interchangeable: `image` is what tells the overflow check to skip a row it could
   never verify, and `picture` is what tells the render checks the pixels behind a line are
   a photograph. A movie is a `picture`, its poster, recorded with `clip=`: the clip's content
-  hash, which is how a reader tells the two apart. See [`docs/panels.md`](panels.md) and
+  hash, which is how a reader tells the two apart, and with `starts=True` where it starts with
+  its slide. See [`docs/panels.md`](panels.md) and
   [`docs/imagery.md`](imagery.md).
 - **Something that is not a shape** — build a small frozen dataclass exposing `shape_id`,
   `name` and EMU `left`/`top`/`width`/`height`, as `components/table.py` does for cells. It

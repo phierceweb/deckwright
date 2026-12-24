@@ -268,8 +268,8 @@ def _wrap_in_alternate_content(slide, name, *, fallback=True):
 
 
 def test_a_shape_inside_markup_compatibility_is_read_from_its_fallback(built):
-    """python-pptx skips `mc:AlternateContent`, which reported every equation or 3D model
-    `gone`. The Fallback is what a reader of no extension namespace takes."""
+    """python-pptx skips `mc:AlternateContent`; the Fallback is what a reader of no extension
+    namespace takes."""
     _edit(built.deck, lambda s: _wrap_in_alternate_content(s, "s1.p1.bullets#1"))
     drift = read_back(built.deck)
     assert drift.edited is True
@@ -403,8 +403,7 @@ def card(project):
 
 
 def test_a_resized_recoloured_and_relabelled_shape_reads_back(card):
-    """Select the box, set a size and a colour, tick nothing else: the three edits a presenter
-    makes most, each of which used to be "a change this cannot see"."""
+    """Size, colour and alternative text, each changed by hand."""
     from pptx.dml.color import RGBColor
     from pptx.util import Pt
 
@@ -427,8 +426,7 @@ def test_a_resized_recoloured_and_relabelled_shape_reads_back(card):
 
 
 def test_swatches_read_back_clean_from_their_own_build(project):
-    """A chip's label frame holds the role and its hex; recorded as the role alone, every
-    chip on an untouched deck read back retyped."""
+    """A chip's label frame holds the role and its hex."""
     from deckwright.compile import build_deck
 
     (project / "s.deck.yaml").write_text(
@@ -455,8 +453,7 @@ def revealing(project):
 
 
 def test_an_animation_removed_by_hand_reads_back_as_retimed(revealing):
-    """The timing tree is read with the readers `qa` uses. A trigger PowerPoint added to the
-    confirmation kit's deck 04 read back as "no shape differs" before this."""
+    """The timing tree is read with the readers `qa` uses."""
 
     def strip(prs):
         slide = prs.slides[0]._element
@@ -476,8 +473,7 @@ def test_an_animation_removed_by_hand_reads_back_as_retimed(revealing):
 
 
 def test_a_picture_ticked_decorative_by_hand_says_so(card):
-    """The decorative mark outranks the alt text it clears: PowerPoint's own tick on the kit's
-    deck 06 read back as an alt change before the order was fixed."""
+    """The decorative mark outranks the alt text it clears."""
     from deckwright.utils.a11y import describe
 
     def tick(prs):
@@ -568,6 +564,106 @@ def test_a_click_removed_from_a_staged_build_reads_back_as_retimed(staged):
             "retimed",
             "3 click(s), 1 shape(s) revealed, 0 trigger(s) → 2 click(s), 1 shape(s) revealed, 0 trigger(s)",
         )
+    ]
+
+
+def test_a_click_added_by_hand_that_hides_a_shape_reads_back_as_retimed(built):
+    from deckwright.motion import add_click_reveals
+
+    def hide(prs):
+        slide = prs.slides[0]
+        clicked, hidden = [s.shape_id for s in slide.shapes if s.has_text_frame][:2]
+        add_click_reveals(slide, [(clicked, hidden)])
+        for effect in slide._element.iter(qn("p:cTn")):
+            if effect.get("presetClass") == "entr":
+                effect.set("presetClass", "exit")
+
+    drift = _saved_as(built, "D hides.pptx", hide)
+    before = "0 click(s), 0 shape(s) revealed, 0 trigger(s)"
+    after = "0 click(s), 0 shape(s) revealed, 1 trigger(s)"
+    assert [(c.kind, c.detail) for c in drift.changes] == [("retimed", f"{before} → {after}")]
+
+
+_BESIDE_A_MOVIE = {
+    "alone": "place:\n",
+    "a build": (
+        "animate: one_at_a_time\nplace:\n"
+        "  - at: {cols: left-half}\n    bullets: {items: [alpha, beta]}\n"
+    ),
+    "a reveal": (
+        "place:\n"
+        "  - at: {cols: left-half, rows: top-half}\n    id: q\n    card: {heading: Ask}\n"
+        "  - at: {cols: left-half, rows: bottom-half}\n    reveals: q\n    card: {heading: Told}\n"
+    ),
+}
+
+
+def _with_a_movie(project, name: str, beside: str, fields: str = ""):
+    from PIL import Image
+
+    from deckwright.compile import build_deck
+    from deckwright.conform.clip import write_clip
+
+    write_clip(project / "clip.mp4")
+    Image.new("RGB", (64, 36), (34, 68, 102)).save(project / "still.png")
+    spec = project / f"{name}.deck.yaml"
+    spec.write_text(
+        f"theme: testtheme\nout: out/{name}.pptx\n---\ntitle: Watch\n{_BESIDE_A_MOVIE[beside]}"
+        f"  - at: {{cols: right-half}}\n{'    animate: none\n' if beside == 'a build' else ''}"
+        f"    video: {{src: clip.mp4, poster: still.png, alt: Clip{fields}}}\n"
+    )
+    return build_deck(spec, theme_path=project / "testtheme.yaml")
+
+
+@pytest.mark.parametrize("beside", _BESIDE_A_MOVIE)
+def test_a_movie_built_to_start_with_its_slide_reads_back_unchanged(project, beside):
+    built = _with_a_movie(project, "M", beside, ", play: auto, loop: true")
+    assert read_back(built.deck).changes == ()
+
+
+@pytest.mark.parametrize(
+    "beside, built_as",
+    [
+        ("alone", "0 click(s), 0 shape(s) revealed, 0 trigger(s)"),
+        ("a build", "2 click(s), 1 shape(s) revealed, 0 trigger(s)"),
+        ("a reveal", "0 click(s), 2 shape(s) revealed, 1 trigger(s)"),
+    ],
+)
+def test_a_movies_start_added_or_removed_by_hand_reads_back_as_retimed(project, beside, built_as):
+    from pptx import Presentation
+
+    waits = _with_a_movie(project, "Waits", beside)
+    starts = _with_a_movie(project, "Starts", beside, ", play: auto")
+    ids = [
+        [s.shape_id for s in Presentation(str(b.deck)).slides[0].shapes] for b in (waits, starts)
+    ]
+    assert ids[0] == ids[1]
+
+    def timed_as(other):
+        def swap(prs):
+            slide = prs.slides[0]._element
+            taken = Presentation(str(other.deck)).slides[0]._element.find(qn("p:timing"))
+            slide.replace(slide.find(qn("p:timing")), taken)
+
+        return swap
+
+    started = f"{built_as}, 1 movie(s) starting with the slide"
+    added = _saved_as(waits, "Waits by hand.pptx", timed_as(starts))
+    assert [(c.kind, c.detail) for c in added.changes] == [("retimed", f"{built_as} → {started}")]
+    removed = _saved_as(starts, "Starts by hand.pptx", timed_as(waits))
+    assert [(c.kind, c.detail) for c in removed.changes] == [("retimed", f"{started} → {built_as}")]
+
+
+def test_a_movies_whole_timing_removed_by_hand_reads_back_as_retimed(project):
+    built = _with_a_movie(project, "M", "alone", ", play: auto")
+    drift = _saved_as(
+        built,
+        "M still.pptx",
+        lambda prs: prs.slides[0]._element.remove(prs.slides[0]._element.find(qn("p:timing"))),
+    )
+    none = "0 click(s), 0 shape(s) revealed, 0 trigger(s)"
+    assert [(c.kind, c.detail) for c in drift.changes] == [
+        ("retimed", f"{none}, 1 movie(s) starting with the slide → {none}")
     ]
 
 
@@ -839,8 +935,8 @@ def test_an_empty_layout_placeholder_is_not_a_hand_edit(built):
 
 _PLATED = (
     "theme: base\ntitle: T\nout: out/P.pptx\n---\nbackground: inverse\n"
-    "kicker: PART 2\ntitle: At noon, sunlight takes a short path through the air\n"
-    "subtitle: Straight down through the layer.\nplace:\n"
+    "kicker: PART 2\ntitle: The harbour ferry takes a short route across the bay\n"
+    "subtitle: Straight over from the far quay.\nplace:\n"
     "  - {at: {box: {x: 0%, y: 13%, w: 40%, h: 4%}}, bleed: true, panel: {pair: page}}\n"
 )
 
@@ -920,8 +1016,7 @@ def _duplicate_to_the_end(prs, index):
 
 
 def test_a_slide_deleted_ahead_of_two_held_morph_slides_is_the_only_change(project):
-    """Slides 3 and 4 are drawn alike: matched by place, the survivor at 3 took slide 3's
-    records and slide 4's twin read as moved."""
+    """Slides 3 and 4 are drawn alike, so place alone cannot tell them apart."""
     from deckwright.utils.deck import delete_slide
 
     held = _build(project, "h", _HELD)

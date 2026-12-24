@@ -295,7 +295,7 @@ def _grouped_deck(tmp_path, depth: int):
 
 
 def test_words_two_groups_deep_are_read_and_the_group_is_not_a_loss(tmp_path):
-    """A group is a container, not a leaf: the SWOT template's text sits inside two."""
+    """A group is a container, not a leaf."""
     slide = harvest(_grouped_deck(tmp_path, depth=2))[0]
     assert slide.blocks == (("internal",),)
     assert slide.dropped == ()
@@ -357,7 +357,7 @@ def _named_deck(tmp_path, names: dict[str, str], *, sizes: dict[str, int] | None
 
 
 def test_deckwright_own_chrome_is_read_off_the_shape_names(tmp_path):
-    """No placeholder at all, as in a deck built before the title was one."""
+    """No placeholder at all: the names alone say which field each box is."""
     path = _named_deck(
         tmp_path,
         {
@@ -495,8 +495,7 @@ def _round_trip(tmp_path, generations: int) -> list[tuple[str, ...]]:
 
 
 def test_three_generations_of_round_trip_are_a_fixed_point(tmp_path):
-    """The bullets component writes its dot as run text, so each pass used to read one
-    back and write it again: 'a body line', '•  a body line', '•  •  a body line'."""
+    """The bullets component writes its dot as run text, which a draft must not carry as a word."""
     first, second, third = _round_trip(tmp_path, generations=3)
     assert first == ("a body line", "another line")
     assert second == first
@@ -529,7 +528,7 @@ def _stacked_deck(tmp_path, lines: dict[str, int]):
 
 def test_an_element_the_shape_tree_cannot_build_is_named_rather_than_aborting(tmp_path):
     """``p:contentPart`` is what PowerPoint writes for an ink annotation. python-pptx
-    lists it as a shape tag but cannot build one, so iterating the tree used to raise."""
+    lists it as a shape tag but cannot build one."""
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     slide.shapes._spTree.append(parse_xml(f'<p:contentPart {nsdecls("p", "r")} r:id="rId9"/>'))
@@ -573,7 +572,7 @@ def _into_alternate_content(shape) -> None:
 
 def test_markup_compatibility_is_read_from_its_fallback(tmp_path):
     """python-pptx does not enumerate ``mc:AlternateContent``, where PowerPoint stores an
-    equation or a 3D model, so the slide read as empty."""
+    equation or a 3D model."""
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1))
@@ -612,21 +611,20 @@ def test_a_group_that_yields_nothing_is_named_rather_than_vanishing(tmp_path):
 
 
 def test_shapes_sharing_a_visual_row_read_left_to_right(tmp_path):
-    """The SWOT template sets its four letters 1241 EMU — 0.0014in — apart, which an
-    exact sort on ``top`` reads as four rows, one per letter, in the wrong order."""
+    """Tops a thousandth of an inch apart are one row, where an exact sort on ``top`` reads four."""
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     letters = Inches(2)
     captions = Inches(4)
     for text, left, top in (
         ("W", 4, letters),
-        ("S", 1, letters + 1241),
-        ("T", 7, letters + 480),
+        ("S", 1, letters + 1200),
+        ("T", 7, letters + 500),
         ("O", 5.5, letters + 900),
         ("Weaknesses", 4, captions),
         ("Strengths", 1, captions + 1100),
         ("Threats", 7, captions + 300),
-        ("Opportunities", 5.5, captions + 760),
+        ("Opportunities", 5.5, captions + 800),
     ):
         box = slide.shapes.add_textbox(Inches(left), top, Inches(1.4), Inches(1))
         box.text_frame.text = text
@@ -678,7 +676,7 @@ def test_a_stacked_kicker_over_a_title_is_still_split(tmp_path):
 
 def test_a_foreign_shape_whose_name_merely_ends_in_chrome_is_not_chrome(tmp_path):
     """Every name deckwright writes is ``s<n>.chrome`` or ``s<n>.chrome.<field>``; a
-    stranger's 'Diagram v1.chrome' used to take the slide's title with it."""
+    stranger's 'Diagram v1.chrome' is neither."""
     path = _named_deck(
         tmp_path,
         {"Diagram v1.chrome": "Pipeline", "body": "and the words"},
@@ -808,25 +806,24 @@ def _boxes(tmp_path, boxes: tuple[tuple[str, int, int, int], ...], name: str):
 
 
 def test_a_band_of_shapes_set_at_different_heights_reads_left_to_right(tmp_path):
-    """One row of the industry 4.0 template's slide 8, at its own geometry: four boxes
-    0.29in to 0.57in tall whose tops span 0.03in. Banding on the gap between tops reads
-    the rightmost first, because it is the tallest and starts highest."""
+    """Four boxes whose tops nearly agree. Banding on the gap between tops reads the
+    rightmost first, because it is the tallest and starts highest."""
     path = _boxes(
         tmp_path,
         (
-            ("$ 64,090", 8921354, 4191327, 523220),
-            ("Your Text Here", 4408344, 4211493, 276998),
-            ("Easy to change colors", 6454778, 4211493, 482889),
-            ("LOREM IPSUM DOLOR SIT AMET", 1121430, 4222105, 461665),
+            ("$ 48,200", 8900000, 4190000, 520000),
+            ("Second box one", 4400000, 4210000, 280000),
+            ("Third box, a bit more", 6450000, 4210000, 480000),
+            ("FIRST BOX, IN CAPITALS ALL", 1100000, 4220000, 460000),
         ),
-        "industry.pptx",
+        "one-row.pptx",
     )
 
     assert harvest(path)[0].blocks == (
-        ("LOREM IPSUM DOLOR SIT AMET",),
-        ("Your Text Here",),
-        ("Easy to change colors",),
-        ("$ 64,090",),
+        ("FIRST BOX, IN CAPITALS ALL",),
+        ("Second box one",),
+        ("Third box, a bit more",),
+        ("$ 48,200",),
     )
 
 
@@ -1063,14 +1060,14 @@ def test_a_group_child_filling_its_own_child_space_is_not_the_slides_background(
 
 
 def test_a_slides_own_background_fill_is_read(tmp_path):
-    """Real decks paint a slide through ``p:bg``, not a shape."""
+    """A slide painted through ``p:bg``, not a shape."""
 
     def paint(prs, slide):
         slide.background.fill.solid()
-        slide.background.fill.fore_color.rgb = RGBColor.from_string("FFB55A")
+        slide.background.fill.fore_color.rgb = RGBColor.from_string("C8D2DC")
 
     slide = harvest(_deck_painted(tmp_path, paint))[0]
-    assert slide.background_rgb == "FFB55A"
+    assert slide.background_rgb == "C8D2DC"
     assert slide.dropped == ()
 
 
@@ -1085,7 +1082,7 @@ def test_a_slide_background_in_a_scheme_colour_is_not_read(tmp_path):
 def test_a_full_bleed_shape_paints_over_the_slides_own_background(tmp_path):
     def paint(prs, slide):
         slide.background.fill.solid()
-        slide.background.fill.fore_color.rgb = RGBColor.from_string("FFB55A")
+        slide.background.fill.fore_color.rgb = RGBColor.from_string("C8D2DC")
         _canvas(prs, slide, rgb="12161B")
 
     assert harvest(_deck_painted(tmp_path, paint))[0].background_rgb == "12161B"
@@ -1234,16 +1231,15 @@ def test_a_later_line_as_large_as_the_head_keeps_the_head_a_body_line(tmp_path):
 
 
 def test_a_wordless_shape_in_the_band_does_not_decide_which_row_a_label_reads_in(tmp_path):
-    """One card of the social-media template's slide 26: a tall picture placeholder
-    beside a short label and a percentage. Banded on the placeholder, the label falls
-    to the next row and the far-right percentage reads before it."""
+    """A tall wordless shape beside a short label and a figure. Banded on the shape, the
+    label falls to the next row and the far-right figure reads before it."""
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.8), Inches(1.96), Inches(1), Inches(1.1))
+    slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.8), Inches(2), Inches(1), Inches(1.1))
     for text, left, top, height in (
-        ("75%", 11.61, 1.98, 0.57),
-        ("Add Text Here", 3.23, 2.1, 0.34),
+        ("40%", 11.5, 2.02, 0.57),
+        ("Monthly reach", 3.2, 2.14, 0.34),
     ):
         box = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(1.5), Inches(height))
         box.text_frame.text = text
@@ -1251,31 +1247,30 @@ def test_a_wordless_shape_in_the_band_does_not_decide_which_row_a_label_reads_in
     prs.save(path)
 
     slide = harvest(path)[0]
-    assert slide.blocks == (("Add Text Here",), ("75%",))
+    assert slide.blocks == (("Monthly reach",), ("40%",))
     assert len(slide.dropped) == 1
 
 
 def test_a_connector_across_a_row_of_groups_does_not_split_the_row(tmp_path):
-    """A real template's geometry, in pixels: three text groups on one band, and a low
-    arrow that starts level with the middle one."""
+    """Three text groups on one band, and a low arrow that starts level with the middle one."""
     px = 9525
     prs = Presentation()
     prs.slide_width, prs.slide_height = 1280 * px, 720 * px
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     for text, left, top, width, height in (
-        ("Add Text", 544, 442, 190, 122),
-        ("Content Here", 58, 477, 184, 117),
-        ("Easy to change colors", 1040, 480, 184, 117),
+        ("Midpoint", 540, 440, 190, 120),
+        ("On the left", 60, 475, 180, 115),
+        ("Over on the far right", 1040, 480, 180, 115),
     ):
         group = slide.shapes.add_group_shape()
         box = group.shapes.add_textbox(left * px, top * px, width * px, height * px)
         box.text_frame.text = text
-    slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, 640 * px, 442 * px, 1033 * px, 509 * px)
+    slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, 640 * px, 440 * px, 1030 * px, 510 * px)
     path = tmp_path / "connector-row.pptx"
     prs.save(path)
 
     slide = harvest(path)[0]
-    assert slide.blocks == (("Content Here",), ("Add Text",), ("Easy to change colors",))
+    assert slide.blocks == (("On the left",), ("Midpoint",), ("Over on the far right",))
 
 
 def test_a_caption_starting_beside_a_tall_panel_does_not_join_its_row(tmp_path):
@@ -1296,9 +1291,9 @@ def _deck_with_soft_breaks(tmp_path):
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text_frame
-    box.text = "altered version."
+    box.text = "a changed copy."
     box.paragraphs[0].add_line_break()
-    box.paragraphs[0].add_run().text = "Promulgate it."
+    box.paragraphs[0].add_run().text = "Send it along."
     cell = slide.shapes.add_table(1, 1, Inches(1), Inches(3), Inches(4), Inches(1)).table.cell(0, 0)
     cell.text = "first half"
     cell.text_frame.paragraphs[0].add_line_break()
@@ -1317,7 +1312,7 @@ def test_a_soft_line_break_is_a_space_never_a_control_character(tmp_path):
     ``_x000B_`` on the slide, so the draft may carry it nowhere."""
     path = _deck_with_soft_breaks(tmp_path)
     slides = harvest(path)
-    assert slides[0].blocks == (("altered version. Promulgate it.",),)
+    assert slides[0].blocks == (("a changed copy. Send it along.",),)
     assert slides[0].tables == ((("first half second half",),),)
     assert slides[0].notes == "line one\nline two"
 
@@ -1641,7 +1636,7 @@ def test_a_chrome_plate_is_not_reported_as_a_shape_left_behind(tmp_path):
     spec = tmp_path / "p.deck.yaml"
     spec.write_text(
         "theme: base\ntitle: P\nout: p.pptx\n---\nbackground: inverse\n"
-        "title: At noon, sunlight takes a short path through the air\nplace:\n"
+        "title: The harbour ferry takes a short route across the bay\nplace:\n"
         "  - {at: {box: {x: 0%, y: 13%, w: 40%, h: 4%}}, bleed: true, panel: {pair: page}}\n"
     )
     deck = build_deck(spec).deck
@@ -1810,6 +1805,133 @@ def test_a_slides_language_drafts_back_so_its_han_text_still_builds(tmp_path, mo
     )
     assert doc["lang"] == "ja"
     assert build_deck(draft).deck.is_file()
+
+
+def _languages_drafted(deck: pathlib.Path, draft: pathlib.Path) -> list[str | None]:
+    """The `lang:` the draft of ``deck`` gives the deck, then each slide."""
+    import yaml
+
+    result = runner.invoke(app, ["extract", str(deck), "-o", str(draft), "--force"])
+    assert result.exit_code == 0, result.output
+    return [doc.get("lang") for doc in yaml.safe_load_all(draft.read_text()) if doc]
+
+
+def _runs_say(deck: pathlib.Path) -> list[list[tuple[str, str | None]]]:
+    """Each slide's runs, with the language each states."""
+    return [
+        [
+            (run.findtext(qn("a:t")), run.find(qn("a:rPr")).get("lang"))
+            for run in slide.shapes._spTree.iter(qn("a:r"), qn("a:fld"))
+        ]
+        for slide in Presentation(str(deck)).slides
+    ]
+
+
+def test_the_languages_a_deck_states_are_drafted_on_the_deck_and_on_the_slides_that_differ(
+    tmp_path,
+):
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text(
+        "theme: base\nlang: en-GB\nout: s.pptx\n---\ntitle: One\n---\nkicker: Second\n"
+        "title: Two\n---\nlang: fr-FR\ntitle: Trois\n---\nlang: zh-Hans\nkicker: Four\n"
+        "title: 季度收入\n"
+    )
+    deck = build_deck(spec).deck
+    draft = tmp_path / "draft" / "d.deck.yaml"
+    assert _languages_drafted(deck, draft) == ["en-GB", None, None, "fr-FR", "zh-Hans"]
+    assert _runs_say(build_deck(draft).deck) == _runs_say(deck)
+
+    prs = Presentation(str(deck))
+    run = next(prs.slides[1].shapes._spTree.iter(qn("a:r")))
+    run.find(qn("a:rPr")).set("lang", "en-US")
+    prs.save(str(deck))
+    assert _languages_drafted(deck, draft) == ["en-GB", None, None, "fr-FR", "zh-Hans"]
+
+    prs.core_properties.identifier = ""
+    prs.save(str(deck))
+    assert _languages_drafted(deck, draft) == [None, None, None, None, "zh-Hans"]
+
+
+@pytest.mark.parametrize(("french", "bare"), [(1, 1), (3, 2), (3, 1)])
+def test_a_language_not_every_slide_states_is_drafted_on_those_that_do(tmp_path, french, bare):
+    """On the deck it would mark the others, and no slide can say it has none."""
+    spec = tmp_path / "s.deck.yaml"
+    slides = [*["lang: fr\ntitle: Un"] * french, *["title: Hello"] * bare]
+    spec.write_text("\n---\n".join(["theme: base\nout: s.pptx", *slides]) + "\n")
+    deck, draft = build_deck(spec).deck, tmp_path / "draft" / "d.deck.yaml"
+    assert _languages_drafted(deck, draft) == [None, *["fr"] * french, *[None] * bare]
+    assert _runs_say(build_deck(draft).deck) == _runs_say(deck)
+
+
+def test_a_language_half_the_slides_carry_beside_one_in_two_is_left_off_the_deck(tmp_path):
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text(
+        "theme: base\nlang: en-GB\nout: s.pptx\n---\ntitle: One\n---\nkicker: Second\ntitle: Two\n"
+    )
+    deck = build_deck(spec).deck
+    prs = Presentation(str(deck))
+    next(prs.slides[1].shapes._spTree.iter(qn("a:rPr"))).set("lang", "en-US")
+    prs.save(str(deck))
+    draft = tmp_path / "draft" / "d.deck.yaml"
+    assert _languages_drafted(deck, draft) == [None, "en-GB", None]
+
+
+@pytest.mark.parametrize(
+    ("slides", "drafted"),
+    [
+        (
+            ["title: One", *["lang: zh-Hans\ntitle: 季度收入"] * 2],
+            ["en-GB", None, "zh-Hans", "zh-Hans"],
+        ),
+        (["title: ＡＢＣ"], ["en-GB", None]),
+        (
+            ["title: One", "title: Two", "lang: zh-Hans\nkicker: Three\ntitle: 季度收入"],
+            ["en-GB", None, None, "zh-Hans"],
+        ),
+    ],
+    ids=["slides-with-no-other-words-have-no-vote", "fullwidth-alone", "both-kinds"],
+)
+def test_a_decks_language_is_its_slides_other_words(tmp_path, slides, drafted):
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text("\n---\n".join(["theme: base\nlang: en-GB\nout: s.pptx", *slides]) + "\n")
+    deck, draft = build_deck(spec).deck, tmp_path / "draft" / "d.deck.yaml"
+    assert _languages_drafted(deck, draft) == drafted
+    assert _runs_say(build_deck(draft).deck) == _runs_say(deck)
+
+
+def test_a_slide_in_two_languages_neither_the_decks_drafts_the_cjk_one(tmp_path):
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text(
+        "theme: base\nlang: zh-Hans\nout: s.pptx\n---\ntitle: One\n---\ntitle: Two\n---\n"
+        "lang: fr\nkicker: Ventes\ntitle: 季度收入\n"
+    )
+    draft = tmp_path / "draft" / "d.deck.yaml"
+    assert _languages_drafted(build_deck(spec).deck, draft) == [None, None, None, "zh-Hans"]
+
+
+@pytest.mark.parametrize(("words", "tag"), [("", "fr"), ("ＡＢＣ", None)])
+def test_an_empty_run_or_an_untagged_fullwidth_one_leaves_a_slides_language(tmp_path, words, tag):
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text("theme: base\nlang: en-GB\nout: s.pptx\n---\nkicker: One\ntitle: Two\n")
+    deck = build_deck(spec).deck
+    prs = Presentation(str(deck))
+    run = next(prs.slides[0].shapes._spTree.iter(qn("a:r")))
+    run.find(qn("a:t")).text = words
+    del run.find(qn("a:rPr")).attrib["lang"]
+    if tag:
+        run.find(qn("a:rPr")).set("lang", tag)
+    prs.save(str(deck))
+    assert harvest(deck)[0].language == "en-GB"
+
+
+def test_han_text_tagged_with_a_language_not_written_in_it_drafts_no_lang(tmp_path):
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    run = slide.shapes.add_textbox(0, 0, 914400, 914400).text_frame.paragraphs[0].add_run()
+    run.text = "季度收入"
+    run._r.get_or_add_rPr().set("lang", "en-US")
+    prs.save(str(tmp_path / "h.pptx"))
+    assert harvest(tmp_path / "h.pptx")[0].lang is None
 
 
 @pytest.mark.parametrize(

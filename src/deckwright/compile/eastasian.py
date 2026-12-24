@@ -14,46 +14,11 @@ from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
 
 from deckwright.errors import SpecError
-from deckwright.utils._cjk import carries_cjk, is_han, is_hangul, is_kana
+from deckwright.utils._cjk import carries_cjk, is_han, is_hangul, is_kana, script_of
 
 _TAG = {"ja": "ja-JP", "ko": "ko-KR", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW"}
 _HAN_SCRIPTS = ("ja", "zh-Hans", "zh-Hant")
-_TRADITIONAL = ("tw", "hk", "mo")
-# ISO 639-3 codes for Chinese languages written in Han characters.
-_CHINESE = frozenset(
-    {
-        "zh",
-        "cmn",
-        "yue",
-        "wuu",
-        "hak",
-        "nan",
-        "gan",
-        "hsn",
-        "cjy",
-        "cdo",
-        "cpx",
-        "czh",
-        "czo",
-        "mnp",
-        "lzh",
-    }
-)
 _AFTER_EA = ("a:cs", "a:sym", "a:hlinkClick", "a:hlinkMouseOver", "a:rtl", "a:extLst")
-
-
-def script_of(lang: str | None) -> str | None:
-    """The ``type.ea`` script a BCP 47 tag is written in, or None for a non-CJK one.
-
-    Read by subtag: ``yue-Hant-HK`` is Traditional by its script, ``zh-TW`` by its region.
-    """
-    subtags = (lang or "").replace("_", "-").lower().split("-")
-    primary, rest = subtags[0], subtags[1:]
-    if primary in ("ja", "ko"):
-        return primary
-    if primary not in _CHINESE:
-        return None
-    return "zh-Hant" if "hant" in rest or any(r in _TRADITIONAL for r in rest) else "zh-Hans"
 
 
 def mark_east_asian(slide: Any, *, ea: dict[str, str], lang: str | None, where: str) -> None:

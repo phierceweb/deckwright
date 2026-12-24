@@ -365,13 +365,13 @@ not a change either.
 `retyped` is a shape whose words differ from the words the build recorded for it; a shape
 emptied of every word is `retyped` to `''`. A slide's number is never `retyped`: it is a field whose words
 are whatever the application last computed, and LibreOffice saves it as `<number>`. `retimed` is a slide whose build no longer
-spends the clicks, reveals the shapes or listens on the triggers the manifest records, or
-whose transition changed kind. `restyled` compares a shape's runs as sets: a point size the
+spends the clicks, reveals the shapes, listens on the triggers or starts the movies the manifest
+records, or whose transition changed kind. `restyled` compares a shape's runs as sets: a point size the
 build never set, or the recorded ink gone from every run. `relabelled` is the decorative
 mark set or cleared, or alternative text changed.
 
-**What it cannot see:** a typeface, a fill, the file behind a picture or a movie, one run
-recoloured while the rest keep the recorded ink, a table cell's words — cells were never shapes,
+**What it cannot see:** a typeface, a fill, the file behind a picture or a movie, whether a movie
+repeats, one run recoloured while the rest keep the recorded ink, a table cell's words — cells were never shapes,
 so they carry no name and their frame holds no words of its own — or words typed into a shape the
 build left without any. A deck whose bytes changed with no shape difference says so rather than
 reporting nothing.
@@ -449,7 +449,8 @@ with the id `hero`. The draft's `src:` points into it, so the draft builds where
 written. A picture the slide has no room for is written there too, and named in the
 draft. A movie is two files, its clip and its poster: `slide4-hero.mp4` and
 `slide4-hero.poster.png`. A transcript writes no files; each picture is a line,
-`*picture: <its alt text>*`, and each movie `*video: <its alt text>*`.
+`*picture: <its alt text>*`, and each movie `*video: <its alt text>*` — or, for one that
+carries none, `*video, with no alt text*`.
 
 ### A deck deckwright built
 
@@ -458,13 +459,13 @@ deck deckwright built comes back as its placements, not only its words.
 
 | Placement | Comes back as |
 |---|---|
-| `card` | its heading, its body, its icon, its `ghost:` and its `pair:` |
+| `card` | its heading, its body, its icon with that icon's `alt:` or `decorative:`, its `ghost:` and its `pair:` |
 | `bullets` | its heading, its items and `columns:` |
 | `prose` | its paragraphs and `cite:` |
-| `table` | its header, its rows, its `widths:` when the columns are not an even split, and its `align:`, `valign:` and `rules:` as its cells draw them, each left out at its default |
-| `chart` | its kind and data, read from the values the chart caches |
+| `table` | its rows, the first as its `header:` where every word in it is bold and there is a row under it; its `widths:` when the columns are not an even split; its `align:`, `valign:` and `rules:` as its cells draw them, each left out at its default; its `head_pair:`, `body_pair:`, `color:` and `weight:` (below) |
+| `chart` | its kind and data, read from the values the chart caches; its `alt:` or `decorative:` |
 | `image` | its picture, in the media folder; its `alt:` or `decorative:`; its `over:` lines, each on the rung its size matches |
-| `video` | its clip and its poster, in the media folder; its `alt:` or `decorative:` |
+| `video` | its clip and its poster, in the media folder; its `alt:` or `decorative:`; `play: auto` where it starts with its slide, `loop: true` where it repeats without end |
 | `icon` | the glyph it draws, by name, with its `ink:`, `size:`, `opacity:` and alt text |
 | `rule`, `panel` | themselves, a rule's orientation and a panel's `pair:` included |
 | any other | with the spec it was built from beside it, itself (below); otherwise bullets of its words — or, holding only a picture like a `document:` does, an `image:` of it — with a comment saying so |
@@ -477,12 +478,17 @@ manifest that cannot be read, is not a JSON object, numbers a slide with anythin
 whole number from 1, numbers two slides alike, or records no usable canvas size is not used, and the deck is read from
 the file alone. An
 author's `id:` and a `morph:` name come back, as do a slide's `animate:`, its
-`transition: morph` and its `lang:`, read off the language its CJK runs carry. A placement
+`transition: morph` and its `lang:`, read off the runs on the slide and not its notes. The deck's
+`lang:` is the one most slides' runs carry, CJK runs aside. Where one slide's words state no language the
+deck states none either. A slide states its own where it differs from the deck's: its CJK runs'
+language first, since it has one `lang:` to state. Its other runs then take the deck's, and
+state no language where the deck states none. A slide whose other runs carry
+several languages states none of them and takes the deck's. A placement
 comes back with `bleed: true` when the manifest records it, or when its box runs off the slide. With the manifest found, so do the deck's `sections:`, each slide's
 `section:` and its `chrome:` preset; the file holds none of them, so without it the draft
 invents no sections and writes a preset slide's lines as the boxes they sit in. A placement drawn as `p2` keeps that name after `p1` is deleted by
 hand, so a rebuild names its shapes as before. A `pair:` comes back when the plate's fill
-and ink are a pair the drafted theme declares; `surface`, the default, stays unwritten.
+is one the drafted theme declares (below); `surface`, the default, stays unwritten.
 
 What the manifest and the kept spec (below) say about a slide reaches it by the number in
 its shapes' names, inside groups included, not by where it sits, so a slide moved by hand,
@@ -507,8 +513,8 @@ does not record, and a morph placement's `id:`, which its shapes are not named b
 come back as the spec wrote them, a header cell spanning two columns and a table's `total:`
 included, since the file holds the same ones. Everything else the file states comes from
 the file and wins: `id:`, `morph:`, `reveals:` and `animate: none`, every other field the
-table above reads back, a card's or panel's `pair:`, an icon's `ink:`, and a figure's
-`alt:` or `decorative:`. The box comes from the manifest or the shapes, as above. A
+table above reads back, a card's or panel's `pair:`, a table's colours, an icon's `ink:`, and a
+figure's `alt:` or `decorative:`. The box comes from the manifest or the shapes, as above. A
 placement with a word or a table cell changed, or a shape deleted, is read from the file
 alone. A field naming a file beside the spec is not taken: a `document:` stays the picture
 of it, and a card's picture icon is left out. A `video:` takes its clip and its
@@ -516,9 +522,8 @@ poster from the deck. A comment on each slide names the placements drafted this 
 
 A field the file shows but `extract` cannot read comes back as the spec wrote it, even when
 it was changed by hand: a picture's crop or mask; the colour of a plate other than a card's
-or a panel's; a table's `head_pair:`, `body_pair:`, `color:`, `weight:`, `density:` and
-`banding:`, and the alignment of a column holding no words (without the spec, the
-placement's); and a placement's `align:` and `anchor:`.
+or a panel's; a table's `density:` and `banding:`, and the alignment of a column holding no
+words (without the spec, the placement's); and a placement's `align:` and `anchor:`.
 
 A `reveals:` comes back where a spec can state it: the whole placement revealed, by one
 trigger that is itself drafted, in no ring. A trigger added in PowerPoint can say more —
@@ -535,6 +540,33 @@ outline that matches nothing is named with its alt text, as before.
 
 A glyph is read as a ghost when it is both see-through and marked decorative, as the build
 draws one. An icon only made see-through by hand is read as a solid icon.
+
+**A card's or panel's `pair:` is named by its plate's fill**, and an icon's `ink:` by its own, in a
+fixed colour or one of the theme's. The words' colour only chooses between pairs that share a fill,
+so a plate filled by hand comes back in its new pair whatever its words were left in. The colour is
+read under its opacity: a ghost keeps its `ink:`, and a plate made see-through by hand comes back
+opaque. A fill the theme has no name for is left out and named in a comment on the slide,
+`# s4.p1.card: its plate was filled D9E2F3; name a pair` or
+`# s4.p2.icon: it was filled D9E2F3; name an ink`. The comment is written when the draft names the
+theme that built the deck, or when no manifest says which theme did. A gradient or picture fill is
+not read, and nothing says so.
+
+**A table's colours come back by name.** `head_pair:` is the pair the header's cells are most
+often filled in. `body_pair:` is the same for the body, read off its first, third, fifth… rows,
+which a build leaves out of its `banding:`. The fill names the pair, and the words' colour only chooses between pairs
+that share a fill. A cell the kept spec gives a `pair:` of its own is not counted. `color:` is the
+role the rules are drawn in, and `weight:` their width as a multiple of the theme's line weight, to
+two places; where the table draws no rule, neither is read. A field
+is left out where the build draws the same with nothing written, where the theme has no name for
+the colour, and where a build would refuse it. All four are read only against the theme that
+built the deck, or where no manifest says which did; a draft against another theme has them as
+the kept spec wrote them, and none without one.
+
+A table filled by hand comes back the same way, in a fixed colour or one of the theme's own, its
+words in the pair's colour whatever they were left in. A fill the theme has no pair for is left out
+and named in a comment on the slide:
+`# s4.p1.table: its body was filled D9E2F3; name a body_pair`. A see-through or gradient fill is not
+read, and nothing says so.
 
 **Moved chrome comes back.** A chrome line drawn in a frame of its own, away from where the
 drafting theme would stack it or on another rung, alignment or anchor, drafts as that slide's
@@ -559,7 +591,7 @@ in any deck. A deck whose slides carry the build's number frame drafts with `num
 and the number itself is not drafted as text. So do four kinds of figure.
 
 - **A chart** comes back as a `chart:` block: its kind and its data, read from the values
-  the chart caches. An XY or bubble chart, one with an empty value or two series of one
+  the chart caches, and its `alt:` or `decorative:`. An XY or bubble chart, one with an empty value or two series of one
   name, and one whose cache does not cover its categories are named with the reason
   instead.
 - **A card** is a filled shape holding one or two paragraphs, or text boxes holding them
@@ -574,20 +606,26 @@ and the number itself is not drafted as text. So do four kinds of figure.
   layouts are tried — everything down one column, the words without the pictures, and the
   words in the left half with the pictures down the right — and the one losing fewest words
   wins, then the one placing most pictures. A picture that does not fit is named in the
-  draft, its file still written.
+  draft, its file still written; so is a movie, with its `play:` and `loop:`.
 - **A movie** comes back as a `video:`, its clip and its poster frame in the media folder,
   and is laid out as a picture is; one covering the whole slide comes back too. One the
   `video` component would refuse is named with the reason instead: a movie the deck links
   rather than embeds, a clip that is not `.mp4` or `.mov`, is empty or is over
-  `DECKWRIGHT_MAX_VIDEO_MB`, or a poster that is not a PNG or JPEG.
+  `DECKWRIGHT_MAX_VIDEO_MB`, or a poster that is not a PNG or JPEG. A movie whose
+  description is only its own name (`Harbour - 2041`) is read, from the file alone, as having no
+  alt text. One the file starts as its slide arrives has `play: auto`, and one it repeats without end
+  `loop: true`.
 
-A movie's crop, and an effect that plays, pauses or stops it, are not read back, and a comment
-on the slide says so. Its other playback settings, such as looping, trimming, volume and full
-screen, are not read back either, and get no comment.
+A movie's crop is not read back, nor is any other way the file plays, pauses or stops it, but
+for a click on the movie that only pauses it; a comment on the slide says so. A start is said
+to be left out the same way where a build would refuse it: on a clip that states no length, or
+a movie that a click brings in. Its other settings, such as trimming, volume and full screen,
+are not read back either, and get no comment.
 
-A table of a single row — a label band, a one-row layout table — comes back as bullets,
-since it has no body rows to put under a header. A slide painted in one of the theme's
-own pair colours comes back with that `background:`. Size, position and every treatment
+A table deckwright did not build comes back with its first row as its header, bold or not, and
+with none of its colours. One of a single row — a label band, a one-row layout table — comes
+back as bullets, since it has no body rows to put under a header. A slide painted in one of the
+theme's own pair colours comes back with that `background:`. Size, position and every treatment
 do not convert: each slide comes back as chrome plus placements banded in the content
 band. Every shape that held something and did not convert — a connector, a line, SmartArt,
 an unlabelled band or arrow — is named in a `# not converted:` comment on the slide it came
@@ -663,7 +701,11 @@ lines under `# more than one slide holds — these did not fit, and are yours to
 table's rows, a chart with its numbers, a picture or a movie with its file and alt text.
 
 The transcript carries what the draft does: each placement's and card's words as a list,
-each picture or movie as its alt text, and a table or a chart's data as a table.
+each picture or movie as its alt text, a chart's or an icon's alt text on a line of its own
+(`*alt text on chart: <its alt text>*`, `*alt text on icon <its glyph>: <its alt text>*`; the icon
+on a card has none), and a table or a chart's data as a table. A table is
+printed as the file holds it, its first row where markdown wants a header, whether or not the
+table has one; a spanned cell's words are printed once, in the first cell it covers.
 
 It invents no `sections:` — a `.pptx` cannot say where its sections were, and a guessed
 one would make every slide's `section:` a lie. `out:` defaults to
@@ -808,7 +850,8 @@ as the vendored names — so `glyphs find globe` returns `globe`, the alias, rat
 than only the `language` it resolves to. [`glyphs.md`](glyphs.md) groups the set by
 what a slide is about; `find` is for when you already have the word.
 
-**Updating to newer icons is `sync --ref` and reading a text diff.** The fetch is a
+**Updating to newer icons is `sync --ref` and reading a text diff.** `sync` runs `git`,
+the one tool here that [External tools](#external-tools) does not list. The fetch is a
 blobless sparse checkout of just the icon selection (~119MB, ~35s, into a temp
 directory that is deleted straight after), then three rules are applied — the
 `_fill1_24px` suffix comes off the name, a missing `viewBox` is inserted, and any
@@ -861,8 +904,8 @@ pw-foundation supplies the rest — `LOG_LEVEL`, `LOG_FILE` and `LOG_TRACEBACK_L
 
 ## External tools
 
-Seven commands shell out. A tool that is not installed fails with a message naming the
-binary it looked for, the command that installs it here, and the `DECKWRIGHT_*` knob that
+deckwright runs seven tools it does not install. One that is missing fails with a message
+naming the binary it looked for, the command that installs it here, and the `DECKWRIGHT_*` knob that
 points at one installed elsewhere:
 
 | Tool | Needed by |

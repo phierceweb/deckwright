@@ -7,14 +7,18 @@ Each resolver answers only where the theme has exactly that value, and says so w
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from deckwright.components._shape import WEIGHT_RANGE, default_line, line_shows
 from deckwright.components.image import OVER_RUNG_DEFAULT
 from deckwright.layouts.chrome import CHROME_ORDER, ChromeField, chrome_bands
 from deckwright.theme.model import Theme
+from deckwright.theme.palette import Pair
 
 if TYPE_CHECKING:
+    from deckwright.spec._bodyback import Painted, TableLook
     from deckwright.spec._recover import Recovered
     from deckwright.spec.extract import SlideContent
 
@@ -114,26 +118,98 @@ def _rung(size_pt: float | None, theme: Theme, *, default: str) -> tuple[str | N
     return matches[0], f"which {' and '.join(matches)} share, so it is drafted as {matches[0]}"
 
 
-def _inked(item: Recovered, theme: Theme) -> dict:
-    """An icon's mapping with the role its fill is, when the theme has one that colour."""
+def _inked(item: Recovered, theme: Theme) -> tuple[dict, str | None]:
+    """An icon's mapping with the role its fill is, or a remark where the theme has no role
+    that colour."""
     if item.inked is None:
-        return item.body
+        return item.body, None
     role = next((n for n, rgb in theme.palette.roles.items() if _hex(rgb) == item.inked), None)
     if role is None:
-        return item.body
+        return item.body, f"it was filled {item.inked}; name an ink"
     fields = dict(item.body["icon"])
-    return {"icon": {"name": fields.pop("name"), "ink": role, **fields}}
+    return {"icon": {"name": fields.pop("name"), "ink": role, **fields}}, None
 
 
-def _pair(painted: tuple[str, str | None] | None, theme: Theme) -> str | None:
-    """The pair a plate was painted in, when the theme declares one; ``surface`` is the
-    default and stays unwritten. Its words' ink tells apart pairs sharing a ground."""
+def _pair(painted: Painted | None, theme: Theme) -> tuple[str | None, str | None]:
+    """The pair a plate was filled in, or a remark where the theme has none of that fill;
+    ``surface`` is the default and stays unwritten."""
     if painted is None:
-        return None
+        return None, None
+    found = _filled(painted, theme)
+    if not found:
+        return None, f"its plate was filled {painted[0]}; name a pair"
+    return (None if "surface" in found else found[0]), None
+
+
+def _pairs(painted: Painted, theme: Theme) -> list[str]:
+    """The pairs of this fill and ink, whatever the ink where none was read."""
     fill, ink = painted
-    grounds = [n for n, p in theme.palette.pairs.items() if _hex(p.bg) == fill]
-    found = [n for n in grounds if ink is None or _hex(theme.palette.pairs[n].fg) == ink]
-    return None if not found or "surface" in found else found[0]
+    grounds = {n: p for n, p in theme.palette.pairs.items() if _hex(p.bg) == fill}
+    return [n for n, p in grounds.items() if ink is None or _hex(p.fg) == ink]
+
+
+def coloured(
+    table: dict[str, Any], look: TableLook, *, theme: Theme, on: Pair
+) -> tuple[dict[str, Any], list[str]]:
+    """``table`` with the four fields its colours in the file decide, on a slide painted in
+    ``on``, and a remark for each fill ``theme`` has no pair for. A field is left out where the
+    build picks that colour by itself, where ``theme`` has no name for it, and where a build
+    would refuse it."""
+    out, unnamed = dict(table), []
+    if (head := _mostly(look.head, [table.get("header") or []])) is not None:
+        pairs = _filled(head, theme)
+        _name(out, "head_pair", pairs, unwritten="surface" in pairs)
+        if head[0] and not pairs:
+            unnamed.append(f"its header was filled {head[0]}; name a head_pair")
+    body = _mostly(look.body, [*table["rows"], table.get("total") or []][::2])
+    if body is not None:
+        pairs = _filled(body, theme)
+        _name(out, "body_pair", pairs)
+        if body[0] and not pairs:
+            unnamed.append(f"its body was filled {body[0]}; name a body_pair")
+    if look.rule is not None:
+        rgb, points = look.rule
+        roles = [n for n, c in theme.palette.roles.items() if _hex(c) == rgb]
+        roles = [n for n in roles if line_shows(theme.palette.role(n), [on.bg])]
+        _name(
+            out, "color", roles, unwritten=rgb == _hex(default_line(theme, "line", on.bg) or on.fg)
+        )
+        weight, (least, most) = round(points / theme.line_weight, 2), WEIGHT_RANGE
+        written = out.get("weight")
+        if written is None or round(float(written), 2) != weight:
+            names = [weight] if least <= weight <= most else []
+            _name(out, "weight", names, unwritten=weight == 1)
+    return out, unnamed
+
+
+def _filled(painted: Painted, theme: Theme) -> list[str]:
+    """The pairs of this fill and ink, or every pair of the fill where none has the ink: a cell
+    filled by hand keeps the words it had."""
+    return _pairs(painted, theme) or _pairs((painted[0], None), theme)
+
+
+def _name(table: dict[str, Any], key: str, names: list, *, unwritten: bool = False) -> None:
+    """Set ``key`` to the first of ``names``, unless it is one of them already."""
+    if table.get(key) in names:
+        return
+    if names and not unwritten:
+        table[key] = names[0]
+    else:
+        table.pop(key, None)
+
+
+def _mostly(cells: tuple[Painted, ...], rows: list[list]) -> Painted | None:
+    """What most of ``cells`` are painted, but for those the spec's ``rows`` give a pair of
+    their own; None where that is all of them."""
+    written = enumerate(cell for row in rows for cell in row)
+    own = {n for n, cell in written if isinstance(cell, dict) and cell.get("pair")}
+    left = [painted for n, painted in enumerate(cells) if n not in own]
+    fills = Counter(fill for fill, _ in left)
+    if not fills:
+        return None
+    ((fill, _),) = fills.most_common(1)
+    inks = Counter(ink for painted, ink in left if painted == fill and ink is not None)
+    return fill, next((ink for ink, _ in inks.most_common(1)), None)
 
 
 def _box(x: float, y: float, w: float, h: float) -> dict[str, str]:

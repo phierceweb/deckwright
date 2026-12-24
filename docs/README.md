@@ -30,8 +30,8 @@ then the message if it failed.
 | [`errors.md`](errors.md) | Every build error the compiler emits, beside its fix. A lookup doc — arrive with the message in hand. |
 | [`glyphs.md`](glyphs.md) | Which `icon:` name to reach for, grouped by what the slide is about. A shortlist into the 4,001 glyphs that ship. |
 | [`choosing.md`](choosing.md) | From a claim and some numbers to a treatment: which chart kind, or a `table`, or `stats`, or no graphic at all. Decides *what* to draw. |
-| [`treatments.md`](treatments.md) | Which shape a slide earns when it is neither a dataset nor a sequence, what each treatment costs in depth, and how to keep a deck from becoming one rectangle repeated. |
-| [`lessons.md`](lessons.md) | What each click is for in a deck presented live: the moves a teaching deck makes — predict then see, step through, build or change the picture, fill in a scaffold, hold the answer back — and the spec for each. |
+| [`treatments.md`](treatments.md) | Which shape a slide earns when it is neither a dataset nor a sequence, what each treatment costs in depth, which of its lines a room can read, what to do when the content ends above the middle, and how to keep a deck from becoming one rectangle repeated. |
+| [`lessons.md`](lessons.md) | The four facts to settle before a deck's plan, what changes when a deck is read and not presented, and what each click is for in a deck presented live: the moves a teaching deck makes — predict then see, step through, build or change the picture, fill in a scaffold, hold the answer back — and the spec for each. |
 | [`flows.md`](flows.md) | Which process or relationship shape a piece of information earns, which deckwright draws, and which you assemble from primitives. |
 | [`pptx-deck-building.md`](pptx-deck-building.md) | The build → render → QA loop, animation injection, versioned output, and the rule against rebuilding after a hand-edit. |
 | [`cli.md`](cli.md) | Every command, its flags, the `DECKWRIGHT_*` environment variables, and the external tools each needs. |

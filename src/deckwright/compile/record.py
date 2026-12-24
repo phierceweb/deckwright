@@ -79,8 +79,7 @@ def _slim(record: Any) -> dict[str, Any]:
 def canvas_of(manifest: dict[str, Any]) -> tuple[float, float]:
     """The slide size in inches, or ``(0.0, 0.0)`` where the manifest records none.
 
-    Zero rather than a raise: ``qa.imagery`` turns an unmappable canvas into a finding
-    of its own, which says more than a traceback.
+    ``qa.imagery`` reports a zero canvas as a finding.
     """
     canvas = manifest.get("canvas") or {}
     return float(canvas.get("w") or 0.0), float(canvas.get("h") or 0.0)
@@ -138,6 +137,7 @@ class ShapeRecord:
     goto: str | None = None  # the slide id or relative jump a click on it takes
     links: list[str] = field(default_factory=list)  # the addresses its text links to
     clip: str | None = None  # a movie's content hash; its box and `rendered` are its poster's
+    play: str | None = None  # `auto` on a movie that starts with its slide
 
 
 @dataclass

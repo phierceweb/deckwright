@@ -16,6 +16,7 @@ from pptx.dml.color import RGBColor
 from pw_foundation.log import get_logger
 
 from deckwright.errors import LayoutError, ThemeError
+from deckwright.motion import Playback
 from deckwright.spec.model import SlideSpec
 from deckwright.theme.model import Rect, Theme, TypeStyle
 from deckwright.theme.palette import Pair
@@ -77,8 +78,8 @@ class SlideCtx:
     # A chart's own build, written once the slide knows what builds after it:
     # (frame id, "category" | "series", parts, entrance kind).
     chart_build: tuple[int, str, int, str] | None = None
-    # Each movie drawn; its timing node is written once the slide's builds are.
-    movies: list[int] = field(default_factory=list)
+    # Each movie drawn, by shape id; its timing is written once the slide's builds are.
+    movies: dict[int, Playback] = field(default_factory=dict)
 
     @property
     def grid(self) -> Grid:

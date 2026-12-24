@@ -68,7 +68,7 @@ class SlideSpec:
 
     index: int  # 1-based, for error messages and the manifest
     id: str | None = None  # what a placement's goto: names
-    lang: str | None = None  # the language this slide's CJK text is in, over the deck's
+    lang: str | None = None  # a BCP 47 tag, over the deck's
     background: Background = Background()
     title: str | None = None
     kicker: str | None = None
@@ -94,5 +94,5 @@ class DeckSpec:
     sections: tuple[str, ...] = ()
     out: Path | None = None
     extends: Path | None = None
-    lang: str | None = None  # a BCP 47 tag: which language Han-only text is written in
+    lang: str | None = None  # a BCP 47 tag; compile.language says which runs take it
     numbers: bool = False  # every slide carries its number

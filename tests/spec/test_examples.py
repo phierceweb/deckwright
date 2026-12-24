@@ -175,3 +175,29 @@ def test_the_title_on_a_panel_is_drawn_over_the_panel(treatments):
     order = [sh.text_frame.text if sh.has_text_frame else "" for sh in slide.shapes]
     # The panel carries no text of its own, so it is the empty entry.
     assert order.index("") < order.index(title_text)
+
+
+@pytest.mark.kept_spec
+@pytest.mark.parametrize("deck", DECKS, ids=lambda p: p.name)
+def test_a_shipped_example_reads_back_as_a_transcript(deck, tmp_path, monkeypatch):
+    """The kept spec stands beside each build, and how it writes a cell reaches no row."""
+    from deckwright.compile import build_deck
+    from deckwright.errors import MissingToolError
+    from deckwright.spec.extract import harvest, render_markdown
+
+    monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path / "themes"))
+    monkeypatch.setenv("DECKWRIGHT_CACHE_DIR", str(tmp_path / "cache"))
+    try:
+        built = build_deck(deck, out=tmp_path / "out.pptx").deck
+    except MissingToolError as e:
+        pytest.skip(str(e))
+
+    def rows() -> list[str]:
+        lines = render_markdown(harvest(built), title="t").splitlines()
+        return [line for line in lines if line.startswith("|")]
+
+    in_place = rows()
+    assert not [line for line in in_place if "{'" in line]
+    if deck.name == "tables.deck.yaml":
+        monkeypatch.setattr("deckwright.spec._manifest.kept_placements", lambda *a, **k: {})
+        assert in_place == rows() != []

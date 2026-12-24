@@ -11,6 +11,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches
 
 from deckwright.spec._chartback import chart_block
+from deckwright.utils.a11y import describe
 
 
 def _deck(tmp_path, chart_type, series, *, categories=("Q1", "Q2", "Q3", "Q4"), name="c.pptx"):
@@ -145,3 +146,34 @@ def test_a_chart_whose_numbers_are_only_formulas_is_named_not_drafted_empty(tmp_
     for cache in list(shape.chart._chartSpace.iter(qn("c:numCache"))):
         cache.getparent().remove(cache)
     assert chart_block(shape) == (None, "a chart whose cached values do not cover its categories")
+
+
+@pytest.mark.parametrize(
+    ("alt", "decorative", "said"),
+    [
+        ("Sales rose", False, {"alt": "Sales rose"}),
+        (None, True, {"decorative": True}),
+        (None, False, {}),
+        ("chart.png", False, {}),
+    ],
+    ids=["described", "decorative", "neither", "a-file-name"],
+)
+def test_a_chart_says_what_its_frame_says_of_it(tmp_path, alt, decorative, said):
+    from deckwright.spec.draft import draft_spec, render_markdown
+    from deckwright.spec.extract import harvest
+
+    source = _deck(tmp_path, T.COLUMN_CLUSTERED, [("Sales", (1, 2, 3, 4))])
+    prs = Presentation(str(source))
+    describe(next(s for s in prs.slides[0].shapes if s.has_chart), alt=alt, decorative=decorative)
+    prs.save(str(source))
+
+    block, _ = chart_block(_chart(source))
+    assert {k: v for k, v in block.items() if k not in ("kind", "data")} == said
+    content = harvest(source)
+    text = draft_spec(content, title="Charts", theme="base").text
+    (slide,) = [d for d in yaml.safe_load_all(text) if isinstance(d, dict)][1:]
+    assert slide["place"][0]["chart"] == block
+    lines = render_markdown(content, title="t").splitlines()
+    assert [line for line in lines if line.startswith("*alt text on chart")] == [
+        f"*alt text on chart: {words}*" for words in [said.get("alt")] if words
+    ]

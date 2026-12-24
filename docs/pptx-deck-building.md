@@ -57,7 +57,8 @@ capability in one deck, generated from the exercise registry against any theme, 
    face before trusting a render for overflow.
 3. **View the images — that is the real QA.** Overflow, overlap, low contrast, and
    corner collisions only show up by eye; the contact sheet gives the whole deck
-   at a glance.
+   at a glance. It also shows a slide whose content stops above the middle, which has its
+   levers in [`treatments.md`](treatments.md#when-the-content-ends-above-the-middle).
 
 > **QA caveat:** LibreOffice renders the *final* state, so every animated shape
 > appears visible. It cannot show reveal / interactive / hidden states — those are

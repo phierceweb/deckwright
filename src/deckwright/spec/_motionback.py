@@ -107,13 +107,6 @@ def _plays(target) -> bool:
     return any(c.get("presetClass") == "mediacall" for c in target.iterancestors(qn("p:cTn")))
 
 
-def media_calls(element) -> set[int]:
-    """The shape ids the slide holding ``element`` starts, pauses or stops from its timing."""
-    return {
-        int(t.get("spid")) for t in element.getroottree().getroot().iter(qn("p:spTgt")) if _plays(t)
-    }
-
-
 def read_transition(slide) -> str | None:
     """``morph`` when the slide arrives on one; the one transition a spec states per slide."""
     return "morph" if read_kind(slide._element) == "morph" else None

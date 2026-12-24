@@ -3,6 +3,37 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.18.0 — 2026-12-23
+
+- `lang:` marks every run of a slide's words, table cells, slide number and speaker notes with
+  its language. A Chinese, Japanese or Korean tag marks the runs in that script and any other tag
+  marks the rest; a slide takes each kind from its own `lang:`, else from the deck's. `extract`
+  drafts `lang:` back from a deck deckwright built.
+- `play: auto` starts a `video` with its slide, spending none of the slide's clicks, and a click
+  on the movie then pauses it. It is refused on a movie a click brings in and on a clip that
+  states no length. `loop: true` repeats a movie without end, whichever way it starts. The
+  manifest records `play: auto`, `extract` drafts both fields from any deck, and `diff` reports a
+  movie set by hand to start with its slide.
+- `extract` reads from the file whether a table has a header, so one without comes back as it was
+  built, a table of a single row included. Drafted against the theme that built the deck, a
+  table's `head_pair:`, `body_pair:`, `color:` and `weight:` are read from the file too, in a table
+  recoloured by hand as well. A fill the theme has no pair for is named in a comment.
+- `extract` no longer stops on a card, panel or icon filled in one of the theme's own colours.
+  Recoloured by hand, each comes back in the `pair:` or `ink:` of its new fill, and a fill the
+  theme has no name for is named in a comment.
+- `extract` reads a chart's `alt:` or `decorative:` from the file, and a card icon's. A transcript
+  prints a chart's as `*alt text on chart: …*`.
+- A movie described only by its own name has no alt text: `extract`, reading the file alone, drafts
+  it without `alt:`, and `qa`'s `alt-text` reports it.
+- `extract --as md` prints a table as the file holds it, one with no header included, and, with
+  the spec a deck was built from beside it, the points of an XY or bubble chart.
+- `docs/components.md` says what `image` does with an animated GIF: it goes into the deck
+  unchanged, every frame, and `render` draws the first.
+- `docs/treatments.md` says which of a slide's lines a room can read, by how far away the farthest
+  seat is, and what to do with a slide whose content ends above the middle. `docs/lessons.md` says
+  what to settle before a deck's plan, and what changes when a deck is read and not presented.
+- Requires pw-foundation 1.3.
+
 ## v0.17.0 — 2026-12-22
 
 - `video` places a movie, shown as its poster frame. `src:` is a `.mp4` or `.mov` file and

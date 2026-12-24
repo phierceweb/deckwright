@@ -1,12 +1,12 @@
 """Write harvested words back out as a draft ``.deck.yaml``, or as a transcript.
 
-Undesigned by construction: every placement is a full-width band, and whatever the grid
-cannot hold is named in a comment rather than dropped.
+Whatever the grid cannot hold is named in a comment rather than dropped.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -14,9 +14,18 @@ import yaml
 
 from deckwright.spec._bodyback import table_unset
 from deckwright.spec._fit import column_up, content_band, lay_out, loose
-from deckwright.spec._themeback import _background, _box, _chrome, _inked, _pair, _rungs_over
+from deckwright.spec._themeback import (
+    _background,
+    _box,
+    _chrome,
+    _inked,
+    _pair,
+    _rungs_over,
+    coloured,
+)
 from deckwright.theme.load import load_theme
 from deckwright.theme.model import Rect, Theme
+from deckwright.theme.palette import Pair
 from deckwright.utils.naming import NO_FOLD, deck_filename, slug_and_title
 
 if TYPE_CHECKING:
@@ -90,7 +99,20 @@ def _losses(dropped: _Lines) -> list[str]:
     ]
 
 
-def _slide_doc(slide: SlideContent, *, theme: Theme, rect: Rect, frames: bool) -> _SlideDoc:
+def _deck_language(slides: list[SlideContent]) -> str | None:
+    """The language most slides are marked with, a tie going to none. None too where one slide's
+    words state no language, which a slide cannot say over the deck's."""
+    if any(s.untagged for s in slides):
+        return None
+    counts = Counter(s.language for s in slides if s.worded)
+    return max(counts, key=lambda tag: (counts[tag], tag is None), default=None)
+
+
+def _slide_doc(
+    slide: SlideContent, *, theme: Theme, rect: Rect, own: bool, language: str | None
+) -> _SlideDoc:
+    """``own`` where no manifest names another theme than ``theme``: a slide's moved chrome and
+    its tables' colours are then read against the one that built it."""
     doc: dict = {}
     if slide.section:
         doc["section"] = slide.section
@@ -101,21 +123,27 @@ def _slide_doc(slide: SlideContent, *, theme: Theme, rect: Rect, frames: bool) -
         value = getattr(slide, key)
         if value:
             doc[key] = value
+    if slide.language not in (None, language):
+        doc.setdefault("lang", slide.language)
     if slide.hidden:
         doc["hide"] = True
-    chrome = _chrome(slide, theme) if frames else {}
+    chrome = _chrome(slide, theme) if own else {}
     if slide.chrome_preset:
         doc["chrome"] = slide.chrome_preset
     elif chrome:
         doc["chrome"] = chrome
     remarks: list[str] = []
     if slide.placed:
-        place = [_entry(item, theme=theme, remarks=remarks) for item in slide.placed]
+        on = theme.palette.pair(pair or "page") if own else None
+        place = [_entry(item, theme=theme, remarks=remarks, on=on) for item in slide.placed]
         # What no placement drew was added by hand: named, since there is no band to set
         # it in that the placements read back do not already use.
         spilled = loose(slide) + column_up(place, theme=theme, band=rect)
     else:
         place, spilled = lay_out(slide, theme=theme, area=rect)
+        for entry in place:
+            if slide.animate and entry.get("video", {}).get("play") == "auto":
+                entry["animate"] = "none"  # the build refuses it a click to arrive on
     if place:
         doc["place"] = place
     if doc.get("animate") in _CHART_BUILDS and not any(
@@ -130,8 +158,9 @@ def _slide_doc(slide: SlideContent, *, theme: Theme, rect: Rect, frames: bool) -
     return _SlideDoc(doc or {"title": "(empty slide)"}, spilled, painted, tuple(remarks))
 
 
-def _entry(item: Recovered, *, theme: Theme, remarks: list[str]) -> dict:
-    """A placement read back, at the box it sat in, named as it was."""
+def _entry(item: Recovered, *, theme: Theme, remarks: list[str], on: Pair | None) -> dict:
+    """A placement read back, at the box it sat in, named as it was. ``on`` is what its slide is
+    painted in, where ``theme`` can name a table's colours, and say which fill has no name."""
     entry: dict = {"at": {"box": _box(*item.box)}}
     if item.bleed:
         entry["bleed"] = True
@@ -144,13 +173,20 @@ def _entry(item: Recovered, *, theme: Theme, remarks: list[str]) -> dict:
     if item.still:
         entry["animate"] = "none"
     if "table" in item.body:
-        item = replace(item, body={"table": table_unset(item.body["table"], item.align)})
+        table = table_unset(item.body["table"], item.align)
+        if on is not None and item.look is not None:
+            table, unnamed = coloured(table, item.look, theme=theme, on=on)
+            remarks += [f"{item.token}: {why}" for why in unnamed]
+        item = replace(item, body={"table": table})
     if item.sizes:
         item = _rungs_over(item, theme=theme, remarks=remarks)
-    pair = _pair(item.painted, theme)
+    pair, no_pair = _pair(item.painted, theme)
+    body, no_ink = _inked(item, theme)
+    if on is not None:
+        remarks += [f"{item.token}: {why}" for why in (no_pair, no_ink) if why]
     if pair is None:
-        return {**entry, **_inked(item, theme)}
-    ((component, fields),) = item.body.items()
+        return {**entry, **body}
+    ((component, fields),) = body.items()
     return {**entry, component: {"pair": pair, **fields}}
 
 
@@ -179,6 +215,9 @@ def draft_spec(
         config["sections"] = sections
     if any(s.numbered for s in slides):
         config["numbers"] = True
+    language = _deck_language(slides)
+    if language:
+        config["lang"] = language
     other = next((s.built_with for s in slides if s.built_with not in (None, loaded.name)), None)
     header = _HEADER.format(source=source)
     if other:
@@ -191,7 +230,7 @@ def draft_spec(
         slide, found = _filed(harvested, folder=folder)
         files.update(found)
         rect = content_band(slide, loaded)
-        drafted = _slide_doc(slide, theme=loaded, rect=rect, frames=other is None)
+        drafted = _slide_doc(slide, theme=loaded, rect=rect, own=other is None, language=language)
         unplaced += len(drafted.spilled)
         comments = "".join(f"# not converted: {_comment(it)}\n" for it in _losses(slide.dropped))
         comments += "".join(f"# alt text on {_comment(it)}\n" for it in slide.alt)
@@ -235,9 +274,8 @@ def render_spec(
 
 def _grids(item: Recovered) -> list[tuple[tuple[str, ...], ...]]:
     """A table read back, or a chart's data, as rows for the transcript."""
-    if "table" in item.body:
-        table = item.body["table"]
-        return [tuple(tuple(str(c) for c in row) for row in [table["header"], *table["rows"]])]
+    if item.grid:
+        return [item.grid]
     if "chart" in item.body:
         return [_chart_grid(item.body["chart"])]
     return []
@@ -250,8 +288,8 @@ def _chart_grid(block: dict) -> tuple[tuple[str, ...], ...]:
         head = ("category", *names)
         rows = [(str(r["category"]), *(str(r["values"][n]) for n in names)) for r in data]
     else:
-        head = ("category", "value")
-        rows = [(str(r["category"]), str(r["value"])) for r in data]
+        head = tuple(k for k in ("category", "value", "x", "y", "size") if k in data[0])
+        rows = [tuple(str(r[k]) for k in head) for r in data]
     return (head, *rows)
 
 
@@ -271,6 +309,9 @@ def render_markdown(slides: list[SlideContent], *, title: str) -> str:
         if slide.subtitle:
             lines += [slide.subtitle, ""]
         grids = list(slide.tables) + [_chart_grid(c) for c in slide.charts]
+        for chart in (*slide.charts, *(p.body["chart"] for p in slide.placed if "chart" in p.body)):
+            if chart.get("alt"):
+                lines += [f"*alt text on chart: {chart['alt']}*", ""]
         for placed in slide.placed:
             for component, kind in (("image", "picture"), ("video", "video")):
                 if component in placed.body:

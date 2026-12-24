@@ -60,13 +60,13 @@ def _hide(value: Any, *, where: str) -> bool:
 
 
 def _lang(value: Any, *, where: str) -> str | None:
-    """A BCP 47 language tag such as ``ja``, ``zh-Hant`` or ``ko-KR``."""
+    """A BCP 47 language tag such as ``en-GB``, ``zh-Hant`` or ``ko-KR``."""
     if value is None:
         return None
     text = str(value)
     if not _LANG_TAG.fullmatch(text):
         raise SpecError(
-            f"{where}: 'lang' is a language tag like ja, ko, zh-Hans or zh-TW, got {value!r}"
+            f"{where}: 'lang' is a language tag like en-GB, ja, ko, zh-Hans or zh-TW, got {value!r}"
         )
     return text
 

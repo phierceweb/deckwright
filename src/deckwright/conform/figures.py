@@ -21,10 +21,10 @@ def figure_slides() -> dict[str, dict[str, Any]]:
                 "diverge": {
                     "peak": 300,
                     "items": [
-                        {"label": "Sorted by hand", "value": 271, "note": "7 to 26"},
-                        {"label": "Machine passes", "value": 92, "note": "127 to 244"},
-                        {"label": "Misroutes", "value": -40, "note": "10 to 14"},
-                        {"label": "Returned to sender", "value": -146, "note": "26 to 64"},
+                        {"label": "Sorted by hand", "value": 250, "note": "4 to 14"},
+                        {"label": "Machine passes", "value": 80, "note": "120 to 216"},
+                        {"label": "Misroutes", "value": -50, "note": "10 to 15"},
+                        {"label": "Returned to sender", "value": -150, "note": "12 to 30"},
                     ],
                 },
             }
@@ -39,8 +39,8 @@ def figure_slides() -> dict[str, dict[str, Any]]:
                     "pair": "inverse",
                     "label_width": 0.34,
                     "items": [
-                        {"label": "Misroutes", "value": -40},
-                        {"label": "Returned to sender", "value": -146},
+                        {"label": "Misroutes", "value": -50},
+                        {"label": "Returned to sender", "value": -150},
                     ],
                 },
             }

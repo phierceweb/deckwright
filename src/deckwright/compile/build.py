@@ -19,6 +19,7 @@ from deckwright.compile.content import write_content
 from deckwright.compile.docprops import describe
 from deckwright.compile.eastasian import mark_east_asian
 from deckwright.compile.goto import write_gotos
+from deckwright.compile.language import mark_language, nearest
 from deckwright.compile.record import Provenance
 from deckwright.compile.manifest import ManifestRecorder
 from deckwright.compile.prune import prune_unused_layouts
@@ -152,15 +153,20 @@ def build_deck(
             # placements drew. The other slides are, so one build names every refusal.
             refused.append((slide_spec.index, e))
             continue
+        cjk, other = nearest(slide_spec.lang, spec.lang)
         mark_east_asian(
             slide,
             ea=theme.ea,
-            lang=slide_spec.lang or spec.lang,
+            lang=cjk,
             where=f"{spec.source.name}: slide {slide_spec.index}",
         )
+        if other:
+            mark_language(slide.shapes._spTree, other)
         gotos.extend(ctx.gotos)
         if slide_spec.notes:
             set_notes(slide, slide_spec.notes)
+            if other:
+                mark_language(slide.notes_slide.notes_text_frame._txBody, other)
     if refused:
         raise _refusals(refused)
 
@@ -227,9 +233,7 @@ _SPEC_SUFFIXES = (".yaml", ".yml")
 def _refuse_a_spec(dest: Path, *, source: Path) -> None:
     """Refuse an output path that is a deck spec rather than a deck.
 
-    Not an exists-check: rebuilding over an existing ``.pptx`` is the normal case. A spec
-    is the one destination nothing can rebuild, and ``--out`` a character off its name
-    reaches one without being it.
+    An existing ``.pptx`` may be rebuilt over; a spec is the one destination nothing can rebuild.
     """
     if dest.resolve() == source.resolve():
         raise SpecError(

@@ -9,6 +9,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches
 
 from deckwright.compile.eastasian import mark_east_asian, script_of
+from deckwright.compile.language import mark_language
 from deckwright.errors import SpecError
 
 _EA = {
@@ -174,3 +175,74 @@ def test_a_paragraph_is_judged_whole_so_a_han_link_in_japanese_copy_is_japanese(
     link.text, rest.text = "東京本社", "のご案内"
     mark_east_asian(slide, ea=_TEMPLATE_EA, lang=None, where="s")
     assert _marks(link) == ("ja-JP", "游ゴシック")
+
+
+def _deck(project, text: str):
+    from deckwright.compile import build_deck
+
+    (project / "l.deck.yaml").write_text(f"theme: testtheme\nout: out/L.pptx\n{text}")
+    built = build_deck(project / "l.deck.yaml", theme_path=project / "testtheme.yaml")
+    return Presentation(str(built.deck))
+
+
+def _said_in(tree) -> dict[str, str | None]:
+    """The language each run and field under ``tree`` states, by its text."""
+    said = {}
+    for run in tree.iter(qn("a:r"), qn("a:fld")):
+        properties = run.find(qn("a:rPr"))
+        said[run.findtext(qn("a:t"))] = None if properties is None else properties.get("lang")
+    return said
+
+
+def test_the_decks_language_is_on_every_run_of_the_slide_and_its_notes(project):
+    prs = _deck(
+        project,
+        "lang: en-GB\nnumbers: true\n---\ntitle: Revenue up １２％\nplace:\n"
+        "- {at: {cols: left-half, rows: top-half}, table: {header: [Region], rows: [[North]]}}\n"
+        "- {at: {cols: right-half, rows: top-half}, card: {heading: Held, body: Steady}}\n"
+        "- {at: {cols: full, rows: {from: 6, to: 12}}, "
+        "bullets: {items: ['See [words](https://example.com) here']}}\n"
+        "notes: Say hello\n",
+    )
+    (slide,) = prs.slides
+    said = _said_in(slide.shapes._spTree)
+    notes = _said_in(slide.notes_slide.notes_text_frame._txBody)
+    assert {"Revenue up １２％", "Region", "North", "Held", "Steady", "words"} <= said.keys()
+    assert [el.tag for el in slide.shapes._spTree.iter(qn("a:fld"))]
+    assert set(said.values()) == {"en-GB"}
+    assert notes == {"Say hello": "en-GB"}
+
+
+@pytest.mark.parametrize(
+    "deck, slide, said",
+    [
+        (
+            "lang: en-GB\n",
+            "lang: zh-Hans\nkicker: Revenue\ntitle: 季度收入\n",
+            {"Revenue": "en-GB", "季度收入": "zh-Hans"},
+        ),
+        ("lang: en-GB\n", "lang: fr-FR\nkicker: Revenue\n", {"Revenue": "fr-FR"}),
+        (
+            "lang: ja\n",
+            "lang: en-GB\nkicker: Sales\ntitle: 東京\n",
+            {"Sales": "en-GB", "東京": "ja"},
+        ),
+        ("lang: ja\n", "kicker: Sales\ntitle: 東京\n", {"Sales": None, "東京": "ja"}),
+        ("", "kicker: Sales\ntitle: Tokyo １２\n", {"Sales": None, "Tokyo １２": None}),
+    ],
+    ids=["cjk-over-other", "other-over-other", "other-over-cjk", "cjk-alone", "none"],
+)
+def test_a_run_takes_the_nearest_language_of_its_own_kind(project, deck, slide, said):
+    (built,) = _deck(project, f"{deck}---\n{slide}").slides
+    assert _said_in(built.shapes._spTree) == said
+
+
+def test_words_in_a_cjk_script_never_take_another_language():
+    slide, runs = _slide("季度收入", "売上", "매출", "１２％")
+    mark_language(slide.shapes._spTree, "en-GB")
+    assert [run._r.rPr.get("lang") for run in runs] == [None, None, None, "en-GB"]
+
+
+def test_han_alone_under_another_language_is_refused_rather_than_marked_with_it(project):
+    with pytest.raises(SpecError, match="'季度收入' carries Han characters"):
+        _deck(project, "lang: en-GB\n---\ntitle: 季度收入\n")

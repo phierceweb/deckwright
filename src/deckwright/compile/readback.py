@@ -109,7 +109,7 @@ def read_back(deck: str | Path, *, manifest: str | Path | None = None) -> Drift:
         changes.extend(
             _slide_drift(indexed[index], list(record.get("shapes") or []), index, recorded_by)
         )
-        changes.extend(motion_drift(indexed[index], list(record.get("animations") or []), index))
+        changes.extend(motion_drift(indexed[index], record, index))
         was, now = record.get("transition"), read_kind(indexed[index]._element)
         if was is not None and was != now:
             changes.append(Change("retimed", index, f"slide {index}", f"transition {was} → {now}"))

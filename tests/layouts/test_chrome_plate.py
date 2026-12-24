@@ -6,20 +6,20 @@ import json
 
 from deckwright.compile import build_deck
 
-# The sky deck's noon slide: a white Sun placed right of a short subtitle, inside the
-# subtitle's full-measure band but nowhere under its words.
+# A white disc placed right of a short subtitle, inside the subtitle's full-measure band
+# but nowhere under its words.
 _SPEC = """\
 theme: base
 title: T
 out: out/P.pptx
 ---
 background: inverse
-kicker: PART 2 · SUNSETS
-title: At noon, sunlight takes a short path through the air
-subtitle: Straight down through the layer. Call this one unit of air.
+kicker: PART 2 · FERRIES
+title: The harbour ferry takes a short route across the bay
+subtitle: Straight over from the far quay. It docks in nine minutes.
 place:
-  - at: {box: {x: 60.5%, y: 24%, w: 8%, h: 14.22%}}
-    ellipse: {pair: page, label: Sun}
+  - at: {box: {x: 61%, y: 24%, w: 8%, h: 14.22%}}
+    ellipse: {pair: page, label: Tug}
 """
 
 
@@ -31,8 +31,8 @@ def _shapes(tmp_path):
 
 
 def test_a_shape_beside_a_chrome_lines_words_gets_no_plate(tmp_path):
-    """Probed across its whole measure, the subtitle met the Sun it never crosses and
-    painted a full-width bar of slide paper over the disc's top."""
+    """Probed across its whole measure, the subtitle met the disc it never crosses and
+    painted a full-width bar of slide paper over its top."""
     assert [s["name"] for s in _shapes(tmp_path) if s.get("plate")] == []
 
 

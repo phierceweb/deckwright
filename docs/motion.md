@@ -47,9 +47,9 @@ Hence [Verification](#verification), which is the most important section here.
 | `builds` | `<p:timing>` | Shape reveals on the main sequence: all at once, or one group per click. |
 | `chartbuild` | `<p:timing>` | A native chart's own build, by category or series. |
 | `interactive` | `<p:timing>` | Click-a-shape-to-reveal-another, off the main sequence. |
-| `video` | `<p:video>` | The timing node of each movie on the slide, in the tree the builds wrote. |
+| `video` | `<p:video>`, `<p:cmd>` | The timing node of each movie on the slide, in the tree the builds wrote, and for one that starts with its slide, the step that plays it and the click that pauses it. |
 | `transition` | `<p:transition>` | How the show arrives at a slide. |
-| `read` | — | Reads a timing tree back: what each sequence reveals, which shape triggers it, and how many clicks the main sequence spends. `qa` and `diff` share it. |
+| `read` | — | Reads a timing tree back: what each sequence reveals, which shape triggers it, how many clicks the main sequence spends, and how each movie plays. `qa`, `diff`, `extract` and the build share it. |
 
 `layouts/motion.py` is the layer above: it reads `ctx.spec` and `ctx.theme.motion` and
 decides which of the above to call. Components never call any of them.
@@ -118,9 +118,18 @@ charts both building on one slide is an error rather than a silently invalid fil
 **A movie's node goes into that one tree.** Each `video` on a slide needs a `<p:video>` node
 naming its shape, and a slide with a movie may carry a build too. `add_video_nodes` runs once
 the builds are written: the nodes are children of the root's list, after the main sequence and
-before any interactive one, where PowerPoint writes them. On a slide with no build the tree
-holds only the nodes. A node is no part of the main sequence, so a movie adds no click to the
-slide's build. No node has been played; see [Verification](#verification).
+before any interactive one, where PowerPoint writes them. A node is no part of the main
+sequence, so a movie adds no click to the slide's build. `loop: true` is
+`repeatCount="indefinite"` on it.
+
+**A movie that starts with its slide is a step of the main sequence, the first.** The step
+begins with the sequence (`<p:cond evt="onBegin">`), not on a click, and holds
+one `playFrom(0.0)` for each `play: auto` on the slide, stating how long its clip runs. None is
+a `clickEffect`, so the step adds no click to the slide. On a slide with no build, or with
+`reveals:`, the step is all the main sequence holds. Each such movie also gets an interactive
+sequence at the end of the tree, a `togglePause` on its own click. All of it is in PowerPoint's
+own shape. No movie has been played; see
+[Verification](#verification).
 
 ## The build list, and who may be in it
 
@@ -221,7 +230,8 @@ that a click away from a trigger advances the slide instead of stepping every tr
 a chart build followed by the slide's other placements on one timeline (`add_chart_build`'s
 `then=`, the chart's `bldGraphic` entries and their `bldP` entries in one build list); a
 chrome line with `build: last`, whose frame is the last click of the slide's sequence; and a
-movie's `<p:video>` node, alone in the tree or beside a build. The interactive sequence is written in
+movie's `<p:video>` node, alone in the tree or beside a build, with the step that starts it,
+the click that pauses it and its repeat. The interactive sequence is written in
 PowerPoint's own shape, learned back from its save of a deckwright deck — `cancelBubble`,
 an `endSync`, a next-condition on the trigger's own click and no previous-condition.
 

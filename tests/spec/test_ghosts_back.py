@@ -90,10 +90,8 @@ def test_every_mark_is_drafted_as_it_was_written(built, deck):
     assert "not in the file by name" not in text
     assert len(drafted) == len(PLACED)
     for (component, wrote), entry in zip(PLACED, drafted, strict=True):
-        # The file alone gives a card's icon no description, and an icon the box it fills.
-        unread = (
-            () if deck == built else {"card": ("alt", "decorative"), "icon": ("size",)}[component]
-        )
+        # The file alone gives an icon the box it fills.
+        unread = ("size",) if deck != built and component == "icon" else ()
         assert entry[component] == {k: v for k, v in wrote.items() if k not in unread}
 
 
@@ -199,7 +197,7 @@ BY_HAND = [
         {**LOCKED, "icon": "shield", "alt": "A shield"},
         _faded,
         {"icon": "shield", "alt": "A shield"},
-        {"icon": "shield"},
+        {"icon": "shield", "alt": "A shield"},
     ),
     (
         "card",
@@ -213,7 +211,7 @@ BY_HAND = [
         {**LOCKED, "ghost": "rocket"},
         _solid,
         {"icon": "rocket", "decorative": True},
-        {"icon": "rocket"},
+        {"icon": "rocket", "decorative": True},
     ),
     ("card", {**LOCKED, "ghost": "rocket"}, _recoloured, {"ghost": "rocket"}, {"ghost": "rocket"}),
     ("icon", {**ROCKET, "alt": "A rocket"}, _faded, {"alt": "A rocket"}, {"alt": "A rocket"}),

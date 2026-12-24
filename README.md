@@ -200,7 +200,7 @@ for catching. Details:
 - HTML panels rendered through headless Chrome
 - Animation: builds, click-to-reveal, and slide transitions including morph
 
-122 capability exercises cover them, and the test suite drives all of them against every brand
+123 capability exercises cover them, and the test suite drives all of them against every brand
 template present, so "it works under your brand" is something the suite checks. `conform`
 reuses the same set to report on a template it has just met.
 

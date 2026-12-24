@@ -139,3 +139,23 @@ def test_a_background_image_is_marked_decorative(theme, white_wide):
     paint_backdrop(ctx)
     picture = next(s for s in ctx.slide.shapes if s.shape_type == 13)
     assert described(picture) == (None, True)
+
+
+def test_an_animated_gif_goes_into_the_deck_as_it_is(tmp_path):
+    """Cropped and masked, every frame of it: neither redraws the file."""
+    import zipfile
+
+    from PIL import Image
+
+    from deckwright.compile import build_deck
+
+    frames = [Image.new("RGB", (64, 36), colour) for colour in ("black", "white", "red")]
+    frames[0].save(tmp_path / "three.gif", save_all=True, append_images=frames[1:], duration=200)
+    spec = tmp_path / "gif.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: G\nout: G.pptx\n---\ntitle: T\nplace:\n  - at: {cols: full}\n"
+        '    image: {src: three.gif, alt: Three frames, crop: "1:1", mask: circle}\n'
+    )
+    with zipfile.ZipFile(build_deck(spec).deck) as deck:
+        media = [deck.read(name) for name in deck.namelist() if name.startswith("ppt/media/")]
+    assert media == [(tmp_path / "three.gif").read_bytes()]

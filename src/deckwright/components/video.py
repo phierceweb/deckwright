@@ -10,18 +10,20 @@ from PIL import Image
 from pptx.oxml.ns import qn
 from pptx.util import Inches
 
-from deckwright.components._shape import _where, figure_text, known_fields
+from deckwright.components._shape import _where, choice, figure_text, flag, known_fields
 from deckwright.errors import LayoutError
 from deckwright.imagery.backdrop import Backdrop
 from deckwright.imagery.fit import fit_image
 from deckwright.imagery.sample import aspect
 from deckwright.layouts.components import BodyResult, component
 from deckwright.layouts.registry import SlideCtx
+from deckwright.motion import Playback
 from deckwright.theme.media import resolve_media
 from deckwright.utils.a11y import describe
-from deckwright.utils.clip import clip_hash, clip_problem, clip_type
+from deckwright.utils.clip import clip_hash, clip_ms, clip_problem, clip_type
 
-_FIELDS = ("src", "poster", "alt", "decorative")
+_FIELDS = ("src", "poster", "alt", "decorative", "play", "loop")
+_PLAYS = ("click", "auto")
 _POSTER_SUFFIXES = (".png", ".jpg", ".jpeg")
 _POSTER_FORMATS = ("PNG", "JPEG")
 
@@ -31,6 +33,8 @@ def video(ctx: SlideCtx) -> BodyResult:
     """Place the clip whole in the placement, at its poster's shape."""
     known_fields(ctx, _FIELDS)
     alt, decorative = figure_text(ctx)
+    auto = choice(ctx, "play", _PLAYS, default="click") == "auto"
+    loop = flag(ctx, "loop")
     clip = _clip(ctx)
     poster = _poster(ctx, clip)
     fit = fit_image(
@@ -41,6 +45,12 @@ def video(ctx: SlideCtx) -> BodyResult:
         anchor=ctx.anchor,
     )
     blob = _bytes(ctx, clip)
+    length = clip_ms(blob) if auto else None
+    if auto and length is None:
+        raise LayoutError(
+            f"{_where(ctx)}: 'play: auto' needs the clip's length, and {str(ctx.body['src'])!r} "
+            f"states none"
+        )
     dest = fit.dest
     # As bytes: python-pptx writes a path's file name into the XML unescaped.
     movie = ctx.slide.shapes.add_movie(
@@ -52,11 +62,11 @@ def video(ctx: SlideCtx) -> BodyResult:
         poster_frame_image=str(poster),
         mime_type=clip_type(clip.name),
     )
-    # The slide's builds refuse a timing tree that is already there; apply_movies writes the node.
+    # The slide's builds refuse a timing tree that is already there; apply_movies writes it.
     ctx.slide._element.remove(ctx.slide._element.find(qn("p:timing")))
-    ctx.movies.append(movie.shape_id)
+    ctx.movies[movie.shape_id] = Playback(auto_ms=length, loop=loop)
     describe(movie, alt=alt, decorative=decorative)
-    ctx.manifest.record(movie, rendered="picture", clip=clip_hash(blob))
+    ctx.manifest.record(movie, rendered="picture", clip=clip_hash(blob), starts=auto)
     ctx.painted.append((dest, Backdrop(poster, fit, ctx.pair.bg, None)))
     return BodyResult(groups=[[(movie.shape_id, "figure")]], height=dest.height)
 

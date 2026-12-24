@@ -197,7 +197,9 @@ def _card_lines(slide: SlideContent) -> _Lines:
 
 
 def _picture_line(found) -> str:
-    return f"a {found.kind} — {found.name}" + (f": {found.alt}" if found.alt else "")
+    plays = ", ".join(f"{k}: {'true' if v is True else v}" for k, v in found.plays.items())
+    line = f"a {found.kind} — {found.name}" + (f": {found.alt}" if found.alt else "")
+    return line + (f" ({plays})" if plays else "")
 
 
 def _chart_line(block: dict) -> str:

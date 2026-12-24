@@ -568,7 +568,7 @@ def test_a_deck_and_a_slide_name_the_language_their_cjk_is_in(tmp_path):
 def test_a_lang_that_is_not_a_language_tag_is_refused(tmp_path):
     with pytest.raises(
         SpecError,
-        match="'lang' is a language tag like ja, ko, zh-Hans or zh-TW, got 'Japanese please'",
+        match="'lang' is a language tag like en-GB, ja, ko, zh-Hans or zh-TW, got 'Japanese please'",
     ):
         parse_deck_text(_deck("lang: Japanese please\ntitle: A"), source=tmp_path / "d.deck.yaml")
 
@@ -624,8 +624,7 @@ def test_a_goto_refusal_numbers_placements_as_the_author_wrote_them(tmp_path):
     ],
 )
 def test_a_key_yaml_read_as_a_boolean_or_a_date_is_a_spec_error(tmp_path, spec, named):
-    """Beside a string key it once raised TypeError from `sorted`; alone, from the
-    did-you-mean lookup."""
+    """Such a key neither sorts beside a string nor has a near match to suggest."""
     with pytest.raises(SpecError) as e:
         _parse(spec, tmp_path)
     assert named in str(e.value)

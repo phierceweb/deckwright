@@ -9,10 +9,10 @@ from typing import Any, ClassVar
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
-from deckwright.spec._motionback import media_calls
+from deckwright.motion.read import looping, media_calls, self_starting
 from deckwright.spec._tree import shape_type, slide_box
-from deckwright.utils.a11y import described, is_file_name
-from deckwright.utils.clip import clip_problem
+from deckwright.utils.a11y import described, is_file_name, is_own_name
+from deckwright.utils.clip import clip_ms, clip_problem
 
 _FILLS = tuple(qn(f"a:{tag}") for tag in ("solidFill", "gradFill", "pattFill", "blipFill"))
 _MOST_LINES = 2  # a heading and a line of copy; more than that is a list
@@ -27,6 +27,7 @@ class Picture:
     """A picture's own file, and the text a screen reader says for it."""
 
     kind: ClassVar[str] = "picture"
+    plays: ClassVar[dict[str, Any]] = {}
 
     name: str  # the file name the draft gives it in its media folder
     blob: bytes
@@ -35,7 +36,7 @@ class Picture:
 
     def image(self) -> dict[str, Any]:
         """The ``image:`` mapping that places this picture."""
-        return {"src": self.name, **_said(self)}
+        return {"src": self.name, **said(self.alt, self.decorative)}
 
     @property
     def body(self) -> dict[str, Any]:
@@ -52,7 +53,8 @@ class Picture:
 
 @dataclass(frozen=True)
 class Movie:
-    """A movie's own file and its poster's, and the text a screen reader says for it."""
+    """A movie's own file and its poster's, the text a screen reader says for it, and how it
+    plays."""
 
     kind: ClassVar[str] = "video"
 
@@ -62,11 +64,20 @@ class Movie:
     still: bytes
     alt: str | None = None
     decorative: bool = False
+    auto: bool = False  # it starts with its slide
+    loop: bool = False
     unkept: str | None = None  # what the deck sets on it that a ``video:`` has no field for
 
     def video(self) -> dict[str, Any]:
         """The ``video:`` mapping that places this movie."""
-        return {"src": self.name, "poster": self.poster, **_said(self)}
+        words = said(self.alt, self.decorative)
+        return {"src": self.name, "poster": self.poster, **words, **self.plays}
+
+    @property
+    def plays(self) -> dict[str, Any]:
+        """How it plays, as fields: nothing for one that waits for its click and ends."""
+        fields: dict[str, Any] = {"play": "auto"} if self.auto else {}
+        return {**fields, "loop": True} if self.loop else fields
 
     @property
     def body(self) -> dict[str, Any]:
@@ -81,10 +92,11 @@ class Movie:
         return replace(self, name=f"{folder}/{self.name}", poster=f"{folder}/{self.poster}")
 
 
-def _said(found: Picture | Movie) -> dict[str, Any]:
-    if found.alt:
-        return {"alt": found.alt}
-    return {"decorative": True} if found.decorative else {}
+def said(alt: str | None, decorative: bool) -> dict[str, Any]:
+    """What a figure says of itself, as fields: its alternative text, else its mark."""
+    if alt:
+        return {"alt": alt}
+    return {"decorative": True} if decorative else {}
 
 
 def filled(shape) -> bool:
@@ -210,7 +222,7 @@ def picture(shape, *, name: str) -> Picture | str:
         image = shape.image
     except (KeyError, ValueError, AttributeError):
         return "a linked picture, whose file is not in the deck"
-    alt, decorative = _words_for(shape)
+    alt, decorative = words_for(shape)
     return Picture(name=f"{name}.{image.ext}", blob=image.blob, alt=alt, decorative=decorative)
 
 
@@ -231,7 +243,10 @@ def movie(shape, *, name: str) -> Movie | str:
         ext = None
     if ext not in _POSTERS:
         return "a movie whose poster is not a PNG or JPEG picture"
-    alt, decorative = _words_for(shape)
+    alt, decorative = words_for(shape, movie=True)
+    timed = shape._element.getroottree().getroot()
+    # The build writes the clip's length into the step that starts it, and refuses one with none.
+    auto = shape.shape_id in self_starting(timed) and clip_ms(part.blob) is not None
     return Movie(
         name=f"{name}{stored.suffix}",
         blob=part.blob,
@@ -239,14 +254,18 @@ def movie(shape, *, name: str) -> Movie | str:
         still=still.blob,
         alt=alt,
         decorative=decorative,
-        unkept=_unkept(shape),
+        auto=auto,
+        loop=shape.shape_id in looping(timed),
+        unkept=_unkept(shape, media_calls(timed).get(shape.shape_id, set()), auto=auto),
     )
 
 
-def _words_for(shape) -> tuple[str | None, bool]:
-    """A figure's alternative text on one line, unless it is only a file name, and whether it
-    is marked decorative."""
+def words_for(shape, *, movie: bool = False) -> tuple[str | None, bool]:
+    """A figure's alternative text on one line, unless it is only a file name or, for a
+    ``movie``, only the shape's own name, and whether it is marked decorative."""
     text, decorative = described(shape)
+    if movie and text and is_own_name(text, str(shape.name)):
+        text = None
     alt = " ".join((text or "").split()) or None
     return (None if alt is not None and is_file_name(alt) else alt), decorative
 
@@ -259,11 +278,11 @@ def clip_part(pic, part) -> Any | None:
     return None if rel is None or rel.is_external else rel.target_part
 
 
-def _unkept(shape) -> str | None:
+def _unkept(shape, calls: set[str], *, auto: bool) -> str | None:
     crop = shape._element.find(f"{qn('p:blipFill')}/{qn('a:srcRect')}")
     notes = []
     if crop is not None and any(value not in ("0", "0%") for value in crop.attrib.values()):
         notes.append("its crop is not kept: a video shows the whole poster")
-    if shape.shape_id in media_calls(shape._element):
+    if calls - ({"pause", "start"} if auto else {"pause"}):
         notes.append("its playback is not kept: a video has no field for it")
     return "; ".join(notes) or None

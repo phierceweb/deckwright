@@ -77,7 +77,7 @@ therefore converts the deck once. Any edit to the deck starts a fresh render.
 | `chart-negative` | **the .pptx itself** | A bar or column chart carrying a negative value — not a fault in the file, but one the render cannot verify, because LibreOffice plots it as positive. Line and scatter series are unaffected and are not flagged. See [`charts.md`](charts.md#negative-values-and-why-the-render-cannot-check-them). |
 | `chart-datapoints` | **the .pptx itself** | A bar or column chart plotting fewer than four values across all its series — the treatment `choosing.md` says is usually a `stats` row in disguise. The finding quotes that rule. WARN, never an error: the judgement is contextual, and a build that refused it would be wrong more often than the author. Only the six bar and column kinds; a line reads as a direction between ordered points, a pie's slices are the composition itself, and an XY or bubble mark already carries two or three numbers. |
 | `series-colour` | **the .pptx itself** | Two series in one chart drawn in the same fill: the theme's accents ran out and the palette cycled, so a reader cannot tell the series apart. A fill given as a scheme reference is resolved through the theme first. WARN. |
-| `alt-text` | **the .pptx itself** | A picture, movie, chart or other graphic frame carrying neither alternative text nor Office's decorative flag, or whose only alternative text is an image file name such as `photo.png`. A table's frame is text a screen reader reaches, and is not asked. Reads the package, so alt text added by hand in PowerPoint counts. WARN. |
+| `alt-text` | **the .pptx itself** | A picture, movie, chart or other graphic frame carrying neither alternative text nor Office's decorative flag, or whose only alternative text is an image file name such as `photo.png` or, for a movie, the movie's own name. A table's frame is text a screen reader reaches, and is not asked. Reads the package, so alt text added by hand in PowerPoint counts. WARN. |
 | `slide-title` | **the .pptx itself** | A slide with no title placeholder holding words, which PowerPoint's outline and link lists show untitled and a screen reader cannot name: WARN. `build` makes the frame holding `title:` that placeholder, so this is usually a slide with no `title:`, one whose title was deleted by hand, or any slide of a deck built before v0.15.0. A slide titled like an earlier one, spacing aside, is reported on the later slide, naming the first: INFO, since a morph run holds one title across slides on purpose. A title that shares its frame with a kicker or subtitle is compared as all of those lines. |
 | `link` | **the .pptx itself** | A click action or hyperlink that cannot reach its target: a jump to a slide the show no longer contains, or declared through a relationship nothing holds (ERROR); a relative jump no show knows (`first`, `previous`, `next`, `last`, PowerPoint's last-viewed and end-show are known), or a web link that is not an `http`, `https` or `mailto` address with a host (WARN). Reads the package, so a link added by hand in PowerPoint is checked too. |
 | `link-contrast` | **the .pptx itself** + manifest | A linked shape whose template `hlink` colour fails 4.5:1 on the shape's recorded ground. That colour is what Keynote draws a link in, whatever ink the build wrote; PowerPoint and LibreOffice draw the line's own ink. WARN. |
@@ -133,8 +133,8 @@ checked once per *manifest row* — and a row is not always a paragraph.
 The composer records one row per chrome paragraph it draws, so a defect on any
 line of a title/subtitle stack is caught. The body components do not: each
 records one row per shape naming a deliberately **dominant** size and colour.
-`callouts` records the head's 18pt and `title` colour for a row that also
-holds 13.5pt body copy; `stats` records the value's size and `accent`
+`callouts` records the head's size and `title` colour for a row that also
+holds smaller body copy; `stats` records the value's size and `accent`
 against the tile fill for a row that also holds the label. What a row does
 not name is not checked — that body copy is never contrast-checked, and that
 label's size is never compared to the theme minimum.
@@ -321,7 +321,8 @@ it takes. A shape whose text carries `[words](address)` links records their addr
 A movie is recorded as the picture its poster is, `"rendered": "picture"`, with `clip` beside
 it: the first 16 hex digits of the clip's SHA-256. A record with a `clip` is a movie. `diff` and
 `extract` match the hash to know a movie again in a deck LibreOffice has saved, which empties
-its name.
+its name. One built with `play: auto` also records `"play": "auto"`, which `diff` holds against
+the movies the file starts with the slide.
 
 ### Animation steps
 

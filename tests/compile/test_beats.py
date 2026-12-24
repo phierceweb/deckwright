@@ -141,8 +141,7 @@ def test_a_beat_that_carries_no_words_names_its_shapes_instead():
     assert "*(1 shape(s), no words: s1.p1.rule#1)*" in out
 
 
-def test_a_manifest_written_before_clicks_were_recorded_still_renders():
-    """An older manifest read one beat as one click, which is what it meant then."""
+def test_a_manifest_with_no_click_count_counts_each_step_as_one():
     out = render_beats(
         {
             "deck": "d.pptx",
@@ -153,8 +152,7 @@ def test_a_manifest_written_before_clicks_were_recorded_still_renders():
 
 
 def test_a_table_beat_reads_its_cells_not_its_empty_frame():
-    """The click names the table's frame, and the words are on its cells' records: every
-    table beat read `no words` though the table is all words."""
+    """The click names the table's frame, and the words are on its cells' records."""
     shapes = [
         {"name": "s1.p1.table#1"},
         {"name": "s1.p1.table.r1c1", "lines": ["Judgement"]},
@@ -176,8 +174,7 @@ def test_a_table_beat_reads_its_cells_not_its_empty_frame():
 
 
 def test_a_flow_step_reads_its_own_words_not_the_whole_flows():
-    """A step's plate says nothing; falling back to the placement read every step's words on
-    every click."""
+    """A step's plate says nothing; its words are on the shape beside it."""
     shapes = [
         {"name": "s1.p1.flow#1"},
         {"name": "s1.p1.flow#2", "lines": ["Arrives"]},
@@ -249,3 +246,36 @@ def test_a_caption_revealed_with_a_worded_placement_keeps_its_words():
     anim = {"kind": "click_sequence", "clicks": 1, "steps": step}
     out = render_beats({"deck": "d.pptx", "slides": [_slide(1, [anim], shapes)]})
     assert "1. Verdict · Source: the survey\n" in out
+
+
+def test_a_movie_that_starts_with_its_slide_adds_no_beat(project):
+    import json
+
+    from PIL import Image
+
+    from deckwright.compile import build_deck
+    from deckwright.conform.clip import write_clip
+    from deckwright.qa.motion import check_beats
+    from deckwright.theme import load_theme
+
+    write_clip(project / "clip.mp4")
+    Image.new("RGB", (64, 36), (34, 68, 102)).save(project / "still.png")
+
+    def said(fields: str) -> tuple[str, list[str]]:
+        (project / "m.deck.yaml").write_text(
+            "theme: testtheme\nout: out/M.pptx\n---\ntitle: Watch\nanimate: one_at_a_time\nplace:\n"
+            "  - at: {cols: left-half}\n    bullets: {items: [alpha, beta]}\n"
+            "  - at: {cols: right-half}\n    animate: none\n"
+            f"    video: {{src: clip.mp4, poster: still.png, alt: Clip{fields}}}\n"
+        )
+        built = build_deck(project / "m.deck.yaml", theme_path=project / "testtheme.yaml")
+        manifest = json.loads(built.manifest.read_text())
+        found = check_beats(manifest, load_theme(str(project / "testtheme.yaml")))
+        beats = built.deck.with_suffix(".beats.md").read_text()
+        return beats.split("\n## ", 1)[1], [f.detail for f in found]
+
+    beats, found = said("")
+    assert beats.startswith("Slide 1 · Watch\n")
+    assert "1. alpha\n" in beats and "2. beta\n" in beats and "3." not in beats
+    assert found == ["animate: one_at_a_time — 2 click(s), 2 shapes, beats of 1, 1"]
+    assert said(", play: auto") == (beats, found)

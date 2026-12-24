@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from deckwright.motion.read import clicks, sequences
+from deckwright.motion.read import clicks, self_starting, sequences
 
 Kind = Literal[
     "moved",
@@ -82,18 +82,21 @@ class _Motion:
     clicks: int
     revealed: frozenset[str]
     triggers: frozenset[str]
+    starting: frozenset[str]  # the movies that play as the slide arrives
 
     def __str__(self) -> str:
+        starting = f", {len(self.starting)} movie(s) starting with the slide"
         return (
             f"{self.clicks} click(s), {len(self.revealed)} shape(s) revealed, "
-            f"{len(self.triggers)} trigger(s)"
+            f"{len(self.triggers)} trigger(s){starting if self.starting else ''}"
         )
 
 
-def motion_drift(slide, animations: list[dict[str, Any]], index: int) -> list[Change]:
+def motion_drift(slide, record: dict[str, Any], index: int) -> list[Change]:
+    """What changed in the build of the slide ``record`` describes, and in which of its movies
+    start with it."""
     timing = slide._element.find(f"{{{_P}}}timing")
-    if not animations and timing is None:
-        return []
+    animations = list(record.get("animations") or [])
     was = _Motion(
         clicks=sum(int(a.get("clicks", 0)) for a in animations),
         revealed=frozenset(
@@ -103,8 +106,11 @@ def motion_drift(slide, animations: list[dict[str, Any]], index: int) -> list[Ch
             for n in step
         ),
         triggers=frozenset(_placement(str(a["trigger"])) for a in animations if a.get("trigger")),
+        starting=frozenset(
+            str(s.get("name")) for s in record.get("shapes") or [] if s.get("play") == "auto"
+        ),
     )
-    now = _Motion(0, frozenset(), frozenset())
+    now = _Motion(0, frozenset(), frozenset(), frozenset())
     if timing is not None:
         names = {
             int(str(e.get("id"))): str(e.get("name", ""))
@@ -119,6 +125,7 @@ def motion_drift(slide, animations: list[dict[str, Any]], index: int) -> list[Ch
             triggers=frozenset(
                 _placement(names.get(t, str(t))) for t, _ in interactive if t is not None
             ),
+            starting=frozenset(names.get(s, str(s)) for s in self_starting(timing)),
         )
     return [] if was == now else [Change("retimed", index, f"slide {index}", f"{was} → {now}")]
 

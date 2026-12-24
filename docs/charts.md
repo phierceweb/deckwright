@@ -218,8 +218,8 @@ What was measured, so nobody re-investigates it:
 
 | | |
 |---|---|
-| The chart's own `numCache` | holds `-146.0` |
-| Its embedded workbook | holds `-146` |
+| The chart's own `numCache` | holds `-150.0` |
+| Its embedded workbook | holds `-150` |
 | `c:crosses` | `autoZero`, and no `min`/`max` is pinned |
 | Stripping `c:dPt`, or setting `invertIfNegative="0"` | changes nothing |
 | The same chart built with **bare python-pptx** | renders identically wrong |

@@ -59,3 +59,8 @@ def description(c_nv_pr: Any) -> tuple[str | None, bool]:
 def is_file_name(text: str) -> bool:
     """True for a description that is only an image's file name, not words about it."""
     return _FILE_NAME.fullmatch(text.strip()) is not None
+
+
+def is_own_name(text: str, name: str) -> bool:
+    """True for a description that only repeats the shape's own name."""
+    return text.strip() != "" and text.strip() == name.strip()

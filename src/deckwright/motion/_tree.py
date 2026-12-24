@@ -68,6 +68,18 @@ def bld_p_list(slide, spids) -> str:
     )
 
 
+def main_sequence_xml(steps: str, *, cid: int = 2) -> str:
+    """The main sequence, numbered ``cid``, holding ``steps``: a ``<p:par>`` for each click."""
+    return (
+        f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="{cid}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+        f"{steps}"
+        f"</p:childTnLst></p:cTn>"
+        f'<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+        f'<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
+        f"</p:seq>"
+    )
+
+
 def timing_xml(effects_xml: str, bld_lst_xml: str, *, after: str = "") -> str:
     """Wrap main-sequence ``effects_xml`` and ``<p:bldLst>`` content into one ``<p:timing>``.
 
@@ -78,18 +90,16 @@ def timing_xml(effects_xml: str, bld_lst_xml: str, *, after: str = "") -> str:
     """
     P, A = _P, _A
     bld = f"<p:bldLst>{bld_lst_xml}</p:bldLst>" if bld_lst_xml else ""
-    return (
-        f'<p:timing xmlns:p="{P}" xmlns:a="{A}"><p:tnLst><p:par>'
-        f'<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
-        f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+    first = (
         f'<p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>'
         f'<p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
         f"{effects_xml}"
         f"</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"
-        f"{after}"
-        f"</p:childTnLst></p:cTn>"
-        f'<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
-        f'<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
-        f"</p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>"
+    )
+    return (
+        f'<p:timing xmlns:p="{P}" xmlns:a="{A}"><p:tnLst><p:par>'
+        f'<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+        f"{main_sequence_xml(first + after)}"
+        f"</p:childTnLst></p:cTn></p:par></p:tnLst>"
         f"{bld}</p:timing>"
     )

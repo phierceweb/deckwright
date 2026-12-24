@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -12,14 +13,30 @@ from deckwright.components.bullets import MARKER
 from deckwright.components.card import GHOST_OPACITY
 from deckwright.components.table import TABLE_DEFAULTS
 from deckwright.spec._chartback import chart_block
+from deckwright.spec._figures import said, words_for
 from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
 from deckwright.spec._origin import origin_of
 from deckwright.spec._tree import flat, linked_text, table_grid
+from deckwright.theme.clrscheme import solid_colour
 from deckwright.utils.shapes import ALIGN, ANCHOR
 
 _CITE = "— "
+_EMU_PER_PT = 12700
 _ALIGNED = {value: name for name, value in ALIGN.items()}
 _ANCHORED = {value: name for name, value in ANCHOR.items()}
+
+Painted = tuple[str | None, str | None]
+"""A fill and the ink on it, as hex; None for one the file names no plain colour for."""
+
+
+@dataclass(frozen=True)
+class TableLook:
+    """What a table's cells are painted, in its header and in the body rows banding leaves
+    alone, and its first rule's colour and width in points."""
+
+    head: tuple[Painted, ...]
+    body: tuple[Painted, ...]
+    rule: tuple[str | None, float] | None
 
 
 def component_body(
@@ -37,16 +54,15 @@ def component_body(
         if len(lines) > 1 and lines[-1].startswith(_CITE):
             body = {"paragraphs": list(lines[:-1]), "cite": lines[-1][len(_CITE) :]}
         return {"prose": body}, None, lines
-    if component == "table" and shapes[0].has_table:
-        grid = table_grid(shapes[0])
-        if len(grid) > 1:
-            head, *rows = grid
-            table: dict[str, Any] = {"header": list(head), "rows": [list(r) for r in rows]}
-            columns = [int(c.width) for c in shapes[0].table.columns]
-            if max(columns) - min(columns) > sum(columns) / 100:
-                table["widths"] = [round(c / sum(columns), 3) for c in columns]
-            table.update(_table_look(shapes[0].table))
-            return {"table": table | _caption(shapes)}, None, ()
+    if component == "table" and shapes[0].has_table and any(grid := table_grid(shapes[0])):
+        rows = [list(row) for row in grid]
+        table: dict[str, Any] = {"header": rows.pop(0)} if _headed(shapes[0].table) else {}
+        table["rows"] = rows
+        columns = [int(c.width) for c in shapes[0].table.columns]
+        if max(columns) - min(columns) > sum(columns) / 100:
+            table["widths"] = [round(c / sum(columns), 3) for c in columns]
+        table.update(_table_set(shapes[0].table))
+        return {"table": table | _caption(shapes)}, None, ()
     if component == "chart" and shapes[0].has_chart:
         block, why = chart_block(shapes[0])
         if block is None:
@@ -77,18 +93,49 @@ def _caption(shapes: list[Any]) -> dict[str, str]:
     return {}
 
 
-def _table_look(table) -> dict[str, Any]:
+def _headed(table) -> bool:
+    """Whether the first row is a header: the build sets one in bold, over a row of its own."""
+    first = [p for cell in table.rows[0].cells for p in cell.text_frame.paragraphs]
+    runs = [run for paragraph in first for run in paragraph.runs]
+    return len(table.rows) > 1 and bool(runs) and all(run.font.bold for run in runs)
+
+
+def _table_set(table) -> dict[str, Any]:
     """A table's column alignment, cell anchoring and rules as the file draws them, defaults
     included so a hand edit back to one still says so; a column holding no words reads as
-    None."""
+    None. One row alone is ruled by ``grid`` only, so with no rule it says nothing of them."""
     rows = [list(row.cells) for row in table.rows]
     own = [cell for row in rows for cell in row if not cell.is_spanned]
-    look: dict[str, Any] = {
+    out: dict[str, Any] = {
         "valign": _most((_ANCHORED.get(cell.vertical_anchor, "top") for cell in own), "top"),
         "rules": _rules_drawn(rows),
     }
-    look["align"] = [_column_align(rows, col) for col in range(len(rows[0]))]
-    return look
+    if len(rows) == 1 and out["rules"] == "none":
+        del out["rules"]
+    out["align"] = [_column_align(rows, col) for col in range(len(rows[0]))]
+    return out
+
+
+def table_look(table, *, header: bool, colours: dict[str, str]) -> TableLook:
+    """The colours ``table`` holds, its first row's apart where that is its ``header``; one of
+    the theme's own is looked up in ``colours``."""
+    rows = [[cell for cell in row.cells if not cell.is_spanned] for row in table.rows]
+    painted = [tuple(_painted(cell, colours) for cell in row) for row in rows]
+    body = painted[1:] if header else painted
+    drawn = (_line(cell, edge) for row in rows for cell in row for edge in ("lnB", "lnR"))
+    rule = next((line for line in drawn if line is not None), None)
+    return TableLook(
+        head=painted[0] if header else (),
+        body=tuple(cell for row in body[::2] for cell in row),
+        rule=None
+        if rule is None
+        else (solid_colour(rule, colours), int(rule.get("w", 0)) / _EMU_PER_PT),
+    )
+
+
+def _painted(cell, colours: dict[str, str]) -> Painted:
+    inks = (solid_colour(properties, colours) for properties in cell._tc.iter(qn("a:rPr")))
+    return solid_colour(cell._tc.tcPr, colours), next((ink for ink in inks if ink), None)
 
 
 def table_unset(table: dict[str, Any], align: str) -> dict[str, Any]:
@@ -123,11 +170,15 @@ def _rules_drawn(rows: list[list[Any]]) -> str:
     return "header" if below == {0} and len(rows) >= 3 else "rows"
 
 
-def _ruled(cell, edge: str) -> bool:
-    """Whether a cell's ``edge`` carries a line: an edge holding no fill draws none."""
+def _line(cell, edge: str):
+    """The line a cell's ``edge`` draws: an edge holding no fill draws none."""
     tcPr = cell._tc.tcPr
     line = tcPr.find(qn(f"a:{edge}")) if tcPr is not None else None
-    return line is not None and line.find(qn("a:noFill")) is None
+    return line if line is not None and line.find(qn("a:noFill")) is None else None
+
+
+def _ruled(cell, edge: str) -> bool:
+    return _line(cell, edge) is not None
 
 
 def _card(
@@ -147,6 +198,8 @@ def _card(
         named = glyph_name(drawn[0], icons) if len(drawn) == 1 else None
         if named is not None:
             body[field] = named
+            if field == "icon":
+                body.update(said(*words_for(drawn[0])))
         elif drawn:
             unnamed.append(f"its {field} is not in the file by name, so it is left out")
     if "ghost" in body and opacity(ghosts[0]) != GHOST_OPACITY:

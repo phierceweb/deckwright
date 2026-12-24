@@ -10,8 +10,8 @@ from deckwright.errors import LayoutError
 from deckwright.layouts.components import get_component, shape_id
 
 ITEMS = [
-    {"label": "Up", "value": 271, "note": "7 to 26"},
-    {"label": "Down", "value": -146, "note": "26 to 64"},
+    {"label": "Up", "value": 250, "note": "4 to 14"},
+    {"label": "Down", "value": -150, "note": "12 to 30"},
 ]
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from lxml import etree
 
 from deckwright.qa.model import Finding, Severity
-from deckwright.utils.a11y import description, is_file_name
+from deckwright.utils.a11y import description, is_file_name, is_own_name
 from deckwright.utils.xml import fromstring as parse_xml
 
 _P = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -64,15 +64,22 @@ def _unlabelled(root, index: int) -> list[Finding]:
         if c_nv_pr is None:
             continue
         alt, decorative = description(c_nv_pr)
-        if decorative or (alt and not is_file_name(alt)):
-            continue
         name = str(c_nv_pr.get("name", ""))
-        missing = (
-            f"has only its file name {alt!r} as alternative text, which a screen reader reads aloud"
-            if alt
-            else "has no alternative text, so a screen reader announces it without "
-            "saying what it shows"
-        )
+        named = alt is not None and kind == "video" and is_own_name(alt, name)
+        if decorative or (alt and not named and not is_file_name(alt)):
+            continue
+        if named:
+            missing = "has only its own name as alternative text, which a screen reader reads aloud"
+        elif alt:
+            missing = (
+                f"has only its file name {alt!r} as alternative text, which a screen reader "
+                "reads aloud"
+            )
+        else:
+            missing = (
+                "has no alternative text, so a screen reader announces it without "
+                "saying what it shows"
+            )
         out.append(
             Finding(
                 slide=index,

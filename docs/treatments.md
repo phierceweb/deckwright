@@ -21,13 +21,16 @@ before it already showed.
 - [The intent table](#the-intent-table)
 - [Compositions](#compositions)
 - [What a treatment costs](#what-a-treatment-costs)
+- [What the room can read](#what-the-room-can-read)
 - [When the treatment is more than the content earns](#when-the-treatment-is-more-than-the-content-earns)
+- [When the content ends above the middle](#when-the-content-ends-above-the-middle)
 - [The run test](#the-run-test)
 - [Breaking a run, cheapest lever first](#breaking-a-run-cheapest-lever-first)
 - [Varying inside a run you cannot break](#varying-inside-a-run-you-cannot-break)
 - [Section openers](#section-openers)
 - [Looking at it](#looking-at-it)
 - [When none of these is the shape](#when-none-of-these-is-the-shape)
+- [Sources](#sources)
 
 ## Chosen twice
 
@@ -130,6 +133,58 @@ single word is set. It is why a slide that "has room for one more point" often d
 | `diverge` | Most of a band, or half of one | The exception to the row above: two blocks stack on one slide, and `peak:` exists to make them share a scale. |
 | `flow`, `fanout`, `image`, `video`, `document` | The slide | A second component under one of these is a footer strip, not a peer. |
 
+## What the room can read
+
+**A treatment also decides how large its words are.** The theme sets one size per rung and a
+component sets each of its lines at a fixed size, so a spec picks a size by picking the line
+the words go in. For a deck shown in a room, plan each slide around the line that carries its
+claim to the farthest seat.
+
+How far a line carries is the height of its letters against the height of the slide. Count
+the farthest seat in screen heights, its distance divided by the height of the picture, and
+on the 7.5in slide almost every deck is:
+
+**farthest seat, in screen heights ≈ type size in points ÷ 4**
+
+A laptop on a desk is about 3 screen heights away; a 65in display seen from 15ft is between
+5 and 6. The rule is a survey's, in [Sources](#sources).
+
+| The line | Rung | On the built-in theme | Carries to about |
+|---|---|---|---|
+| The title under `chrome: statement` | `display` | 46pt | 11.5 screen heights |
+| A slide's title; a `stats` value | `title`, `stat` | 34pt | 8.5 |
+| A component's `heading`; the head of a `callouts` row, a `card` or a `flow` step | `head` | 22pt | 5.5 |
+| The subtitle | `subtitle` | 18pt | 4.5 |
+| A bullet, a body, a table cell, a `versus` label | `body` | 16pt | 4 |
+| A caption, a `stats` label, a `code` listing, a chart's axis | `caption` | 14pt | 3.5 |
+| The kicker | `kicker` | 13pt | 3 |
+
+Another theme writes other sizes: read them from its
+[`type.ramp`](theme.md#type-points-at-a-reference-height).
+
+**Do**, for a deck presented in a room:
+
+- **Put the claim in a line that reaches the back.** The title is the first place: the plan
+  already has the claim as a sentence, so make that sentence the title. A number the room
+  should keep is a `stats` value; a term it should keep is a head.
+- **Write `body` and `caption` lines for the near seats and for whoever opens the file
+  afterwards.** They support the claim, and the slide makes it without them. What the
+  presenter will say goes in `notes:`, not in a body line.
+- **Treat a `table`, a `code` listing and a chart's axes as evidence to point at.** They are
+  `body` or `caption` throughout, so say the finding in the title and cut the rows the finding
+  does not need.
+- **When nobody can say how deep the room is, write for 5 screen heights**: the claim at
+  `head` or above. That is a default, not a measurement.
+
+**Do not** reach for a size to fix one slide. A component takes none of its own, apart from
+the few with a `rung:` (a line in a `chrome:` block, `ellipse`, `equation`, an image's `over:`
+lines) and `code`'s `size:`. A deck for a deep room is a theme matter: raise `body` in the
+theme's `type.ramp` and every slide follows, and the build or `qa` names what no longer fits.
+
+A deck that is sent and read at a desk sits within 3 screen heights, where every rung carries,
+and none of this binds it. `qa`'s `min-font` holds a deck to the theme's own floor, 10.5pt at
+7.5in unless the theme says otherwise: a page's minimum, not a room's.
+
 ## When the treatment is more than the content earns
 
 [`flows.md`](flows.md#when-a-flow-is-a-bulleted-list-in-a-costume) makes this argument for
@@ -146,6 +201,30 @@ forms:
 **None of these survives contact with the render, and all of them survive QA.** The plate,
 the rail and the axis are legal geometry inside a legal box; nothing in the manifest knows
 the words needed the room.
+
+## When the content ends above the middle
+
+**The opposite failure: the band is more than the content fills.** Shapes such as `bullets`,
+`callouts`, `stats`, `flow`, `table` and `code` size to their content, so three short lines under a title
+stop a third of the way down the slide and the rest is blank. On the built-in theme three
+bullets end 35% of the way down, three `stats` tiles at 42% and three two-line `callouts` rows
+at 60%.
+
+A slide may be shallow on purpose: a statement, a section opener. The test is where the blank
+is. Around the content it reads as space; under it, as a slide nobody finished.
+
+| Lever, cheapest first | Write | Reach for it when |
+|---|---|---|
+| **Settle it** | `anchor: middle` on the placement | The content is right and only sits high. A `bullets` with a `heading:` keeps the heading at the top and moves only the list. |
+| **Set it larger** | The same lines in a shape with a larger rung: `bullets` as `callouts` with a head per row, a number as `stats`, one sentence as `chrome: statement` | The lines are the slide's content, not support for a figure. Three `callouts` rows spend about three times the depth of three bullets, and their heads [carry further](#what-the-room-can-read). |
+| **Put the evidence beside it** | A second placement in the other half, or a `split:` | The claim has a figure, a picture or a number that would otherwise wait for the next slide. |
+| **Merge it with its neighbour** | One slide, the two shapes one over the other | Two thin slides make one point, and both fit on one. |
+
+**Do not fill the band with a bigger box.** A `card` or `panel` on `{cols: full}` with no
+`rows:` runs to the bottom margin with its lines at the top: the plate grew and the content
+did not. Bound it with `rows:`, or use a lever above. **Do not add a row that repeats the
+title**, the last line of the table in
+[When the treatment is more than the content earns](#when-the-treatment-is-more-than-the-content-earns).
 
 ## The run test
 
@@ -273,6 +352,9 @@ rather than one at a time — the run you cannot see while authoring is obvious 
 thumbnails. The loop is
 [`pptx-deck-building.md`](pptx-deck-building.md#the-build--render--qa-loop).
 
+It also shows a slide whose lower half is blank, which `qa` passes because every box on it
+is legal: [When the content ends above the middle](#when-the-content-ends-above-the-middle).
+
 ## When none of these is the shape
 
 **Most "I need a new component" is a composition of two existing ones plus a `box:`.** Before
@@ -288,3 +370,18 @@ writing one:
    promotion checklist are [`extending.md`](extending.md). An exercise in
    `src/deckwright/conform/` is how it gets tested, and a row in the cost table above
    is how anyone else finds it.
+
+## Sources
+
+**Legibility.** Kroodsma, D. E. & Byers, B. E. (2000),
+[*Suggestions for Slides at Scientific Meetings*](https://doi.org/10.1642/0004-8038(2000)117%5B0831:SFSASM%5D2.0.CO;2),
+The Auk 117(3) pp. 831–835 — 138 people at a meeting chose the letter size they wanted on a
+slide seen from nine times its width; 136 chose lowercase letters at least 1/25 of the slide's
+height, and the authors' rule is 1/20. Their slides were two high by three wide, so that
+distance is 13.5 slide heights and the rule is a lowercase letter at least 1/270 of the
+distance. With a lowercase letter taken as half its type size, that is type size ÷ 4 on a
+slide 540pt high. AVIXA,
+[*Display Image Size for 2D Content in Audiovisual Systems*](https://www.avixa.org/standards/discas-calculators/discas/learn-more-about-display-size)
+(V202.01) — the same relation as a table for presentations and classrooms: a character 2% of
+the image height for a farthest viewer four image heights away, 4% at eight. It does not say
+which part of a character it measures, so the numbers on this page are the survey's.

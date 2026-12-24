@@ -35,7 +35,7 @@ def _charted(tmp_path, chart_type, values, name="c.pptx", *, categories=("Up", "
 def test_a_bar_chart_with_a_negative_value_is_flagged_unverifiable(tmp_path):
     """The file is correct; the render this suite and `deckwright render` both go through plots the
     absolute value, so nothing automated can check the chart. Reproduced with bare python-pptx."""
-    deck = _charted(tmp_path, XL_CHART_TYPE.COLUMN_CLUSTERED, (271, -146))
+    deck = _charted(tmp_path, XL_CHART_TYPE.COLUMN_CLUSTERED, (250, -150))
     findings = [f for f in check_charts(deck) if f.check == "chart-negative"]
     assert len(findings) == 1
     assert findings[0].severity is Severity.WARN
@@ -44,13 +44,13 @@ def test_a_bar_chart_with_a_negative_value_is_flagged_unverifiable(tmp_path):
 
 
 def test_an_all_positive_bar_chart_is_clean(tmp_path):
-    deck = _charted(tmp_path, XL_CHART_TYPE.COLUMN_CLUSTERED, (271, 146))
+    deck = _charted(tmp_path, XL_CHART_TYPE.COLUMN_CLUSTERED, (250, 150))
     assert [f for f in check_charts(deck) if f.check == "chart-negative"] == []
 
 
 def test_a_line_chart_with_a_negative_value_is_not_flagged(tmp_path):
     """Line series render their negatives correctly, so warning about them is noise."""
-    deck = _charted(tmp_path, XL_CHART_TYPE.LINE, (271, -146))
+    deck = _charted(tmp_path, XL_CHART_TYPE.LINE, (250, -150))
     assert [f for f in check_charts(deck) if f.check == "chart-negative"] == []
 
 

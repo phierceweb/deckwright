@@ -1,7 +1,7 @@
 """Read a deck nobody authored here into the words a draft spec can be written from.
 
-Deliberately lossy: chrome, bullets, tables and notes convert; everything else is
-named in :attr:`SlideContent.dropped` so the author knows what to put back by hand.
+Deliberately lossy: what does not convert is named in :attr:`SlideContent.dropped`, so the
+author knows what to put back by hand.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from deckwright.spec._chrome import (
     _texts,
     own_frames,
 )
-from deckwright.utils._cjk import carries_cjk
+from deckwright.utils._cjk import carries_cjk, names_script, script_of
 from deckwright.spec._tree import (
     MAX_GROUP_DEPTH,
     SOFT_BREAK,
@@ -50,8 +50,10 @@ from deckwright.spec._tree import (
     table_grid,
 )
 from deckwright.spec.draft import render_markdown, render_spec  # noqa: F401 — re-exported
-from deckwright.utils.a11y import described, is_file_name
+from deckwright.utils.a11y import described, is_file_name, is_own_name
+from deckwright.utils.shapes import solid_srgb
 from deckwright.utils.deck import is_hidden, open_presentation
+from deckwright.utils.provenance import BUILD_PREFIX
 from deckwright.theme.model import Theme
 
 __all__ = ["MAX_GROUP_DEPTH", "SlideContent", "harvest", "render_markdown", "render_spec"]
@@ -94,18 +96,32 @@ class SlideContent:
     built_with: str | None = None  # the theme the manifest says built the deck
     chrome_preset: str | None = None  # from the manifest; the file holds only the boxes
     lang: str | None = None  # the language the build marked the slide's CJK runs with
+    language: str | None = None  # the one tag its other runs all carry, in a deck built here
+    worded: bool = False  # holds one of those other runs
+    untagged: bool = False  # holds one, and none of them states a language
     hidden: bool = False  # the show skips it
     numbered: bool = False  # carries the slide-number frame the build sets
 
 
-def _lang(slide) -> str | None:
-    """The language tag on the slide's CJK runs, when they all carry the same one."""
-    tags = set()
-    for run in slide.shapes._spTree.iter(qn("a:r")):
-        text, props = run.find(qn("a:t")), run.find(qn("a:rPr"))
-        if text is not None and props is not None and carries_cjk(text.text or ""):
-            tags.add(props.get("lang"))
-    return tags.pop() if len(tags) == 1 else None
+def _languages(slide) -> tuple[set[str | None], set[str | None]]:
+    """The tags on the slide's CJK runs, and on its others; None among them for a run that
+    states none. A fullwidth run is of the kind its tag names, and CJK where it has none."""
+    cjk: set[str | None] = set()
+    others: set[str | None] = set()
+    for run in slide.shapes._spTree.iter(qn("a:r"), qn("a:fld")):
+        text, properties = run.findtext(qn("a:t")) or "", run.find(qn("a:rPr"))
+        tag = properties.get("lang") if properties is not None else None
+        if names_script(text) or (carries_cjk(text) and (tag is None or script_of(tag))):
+            cjk.add(tag)
+        elif text:
+            others.add(tag)
+    return cjk, others
+
+
+def _sole(tags: set[str | None], *, cjk: bool) -> str | None:
+    """The one tag in ``tags``, where it names a language of that kind."""
+    tag = next(iter(tags)) if len(tags) == 1 else None
+    return tag if bool(script_of(tag)) is cjk else None
 
 
 def _kind(shape) -> str:
@@ -135,7 +151,13 @@ def _notes(slide) -> str | None:
 
 
 def _slide_content(
-    slide, index: int, canvas: tuple[int, int], built: Built, icons: tuple[Path, ...]
+    slide,
+    index: int,
+    canvas: tuple[int, int],
+    built: Built,
+    icons: tuple[Path, ...],
+    *,
+    ours: bool,
 ) -> SlideContent:
     boxes = built.boxes.get(index, {})
     recovery = recover(
@@ -157,6 +179,7 @@ def _slide_content(
     alt: list[str] = []
     unkept: list[str] = []
     numbered = False
+    cjk, others = _languages(slide)
     background, covered = _backdrop(slide, canvas)
     shapes = list(leaves(slide.shapes))
     taken = _claimed(shapes)
@@ -193,7 +216,8 @@ def _slide_content(
         if not shape.has_text_frame:
             dropped.append(f"{_kind(shape)} {shape.name!r}{reason}")
             text, _ = described(shape)
-            if text and not is_file_name(text):
+            own = text and is_movie(shape) and is_own_name(text, str(shape.name))
+            if text and not own and not is_file_name(text):
                 alt.append(f"{_kind(shape)} {shape.name!r}: {' '.join(text.split())}")
             continue
         lines = _lines(shape)
@@ -234,7 +258,10 @@ def _slide_content(
         transition=recovery.transition,
         section=built.sections.get(index),
         chrome_preset=built.presets.get(index),
-        lang=_lang(slide),
+        lang=_sole(cjk, cjk=True),
+        language=_sole(others, cjk=False) if ours else None,
+        worded=bool(others),
+        untagged=others == {None},
         hidden=is_hidden(slide),
         numbered=numbered,
         frames=own_frames(slide, canvas, built_spids(slide)),
@@ -251,13 +278,13 @@ def _backdrop(slide, canvas: tuple[int, int]) -> tuple[str | None, list]:
     none is the background itself, or lies under it, and is left out of the walk.
     """
     own = slide._element.cSld.find(qn("p:bg"))
-    background = _solid_srgb(own.find(qn("p:bgPr")) if own is not None else None)
+    background = solid_srgb(own.find(qn("p:bgPr")) if own is not None else None)
     covered: list = []
     built, _ = members(slide.shapes)
     for shape in built:
         if not _covers(shape, canvas):
             continue
-        rgb = _solid_srgb(shape._element.find(qn("p:spPr")))
+        rgb = solid_srgb(shape._element.find(qn("p:spPr")))
         if rgb is None:
             continue
         background = rgb
@@ -281,22 +308,6 @@ def _covers(shape, canvas: tuple[int, int]) -> bool:
     return (getattr(shape, "rotation", 0) or 0) % 180 == 0
 
 
-def _solid_srgb(properties) -> str | None:
-    """The explicit RGB an ``a:solidFill`` under ``properties`` paints, or None.
-
-    A gradient, a scheme colour and a picture are art the author has to put back by
-    hand; an RGB carrying a modifier — alpha, lumMod, tint — renders as some other
-    colour, so it is art too.
-    """
-    if properties is None:
-        return None
-    fill = properties.find(qn("a:solidFill"))
-    colour = fill.find(qn("a:srgbClr")) if fill is not None else None
-    if colour is None or len(colour):
-        return None
-    return colour.get("val", "").upper() or None
-
-
 def harvest(deck: str | Path, *, theme: Theme | None = None) -> list[SlideContent]:
     """Read every slide's words, in reading order.
 
@@ -310,8 +321,9 @@ def harvest(deck: str | Path, *, theme: Theme | None = None) -> list[SlideConten
     canvas = (prs.slide_width, prs.slide_height)
     built = from_manifest(Path(deck), prs)
     icons = configured(theme)
+    ours = str(prs.core_properties.identifier or "").startswith(BUILD_PREFIX)
     out = [
-        _slide_content(slide, index, canvas, built, icons)
+        _slide_content(slide, index, canvas, built, icons, ours=ours)
         for index, slide in enumerate(prs.slides, start=1)
     ]
     logger.info("deck_harvested", deck=str(deck), slides=len(out))

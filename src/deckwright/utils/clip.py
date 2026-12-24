@@ -1,9 +1,11 @@
-"""What a movie file has to be to go in a deck, and the id its manifest record carries."""
+"""What a movie file has to be to go in a deck, how long it runs, and the id its manifest record
+carries."""
 
 from __future__ import annotations
 
 import hashlib
 import math
+import struct
 from pathlib import Path
 
 from pw_foundation.utils.env import resolve_int
@@ -44,3 +46,35 @@ def clip_problem(name: str, size: int) -> str | None:
 def clip_hash(blob: bytes) -> str:
     """The clip's short content id, in the convention of the manifest's other digests."""
     return hashlib.sha256(blob).hexdigest()[:16]
+
+
+def clip_ms(blob: bytes) -> int | None:
+    """The clip's length in whole milliseconds, from its movie header, or None where it states
+    none. A header of all ones is how the format says the length is not known."""
+    header = _box(_box(blob, b"moov"), b"mvhd")
+    fields, at = (">IQ", 20) if header[:1] == b"\x01" else (">II", 12)
+    if len(header) < at + struct.calcsize(fields):
+        return None
+    scale, length = struct.unpack_from(fields, header, at)
+    if not scale or length == (0xFFFFFFFF if at == 12 else 0xFFFFFFFFFFFFFFFF):
+        return None
+    return length * 1000 // scale or None
+
+
+def _box(data: bytes, kind: bytes) -> bytes:
+    """What the first box of ``kind`` in ``data`` holds; empty where there is none, or the data
+    ends before the box does."""
+    at = 0
+    while at + 8 <= len(data):
+        size, found = struct.unpack_from(">I4s", data, at)
+        head = 8
+        if size == 1 and at + 16 <= len(data):
+            (size,), head = struct.unpack_from(">Q", data, at + 8), 16
+        elif size == 0:
+            size = len(data) - at
+        if size < head:
+            break
+        if found == kind:
+            return data[at + head : at + size] if at + size <= len(data) else b""
+        at += size
+    return b""

@@ -1,7 +1,6 @@
 """Main-sequence shape builds — reveal as the slide is advanced.
 
-Both emit a ``<p:bldLst>`` alongside the timing. Omitting the bldLst is what makes
-PowerPoint open the file with "needs repair" and strip the timing.
+Both write a ``<p:bldLst>`` alongside the timing, where a revealed shape carries text.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ from deckwright.motion._tree import (
     _P,
     attach,
     bld_p_list,
+    main_sequence_xml,
     text_bearing,
     timing_xml,
 )
@@ -84,9 +84,8 @@ def add_click_sequence(
     (0 when unset) after the group before them finishes, instead of waiting for a click.
     ``beat_ms`` with no ``chain`` chains every group after the first onto one click.
 
-    A chained group is written the way PowerPoint writes an *After Previous* effect: an
-    inner step of the click it follows, starting when the steps before it end — not a
-    click of its own with a delay on it.
+    A chained group is an inner step of the click it follows (*After Previous*), starting
+    when the steps before it end.
     """
     P, A = _P, _A
     clickgroups, builds = click_groups_xml(
@@ -96,12 +95,8 @@ def add_click_sequence(
     xml = (
         f'<p:timing xmlns:p="{P}" xmlns:a="{A}"><p:tnLst><p:par>'
         f'<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
-        f'<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
-        f"{clickgroups}"
-        f"</p:childTnLst></p:cTn>"
-        f'<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
-        f'<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
-        f"</p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>"
+        f"{main_sequence_xml(clickgroups)}"
+        f"</p:childTnLst></p:cTn></p:par></p:tnLst>"
         f"{bld}</p:timing>"
     )
     attach(slide, xml)

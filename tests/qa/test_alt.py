@@ -180,3 +180,38 @@ def test_a_movie_with_no_alt_text_is_named_a_video(tmp_path, png):
 
     findings = check_alt_text(_saved(tmp_path, build))
     assert [f.detail.split(" has ")[0] for f in findings] == ["video 's1.p1.video#1'"]
+
+
+def test_a_decorative_movie_described_by_its_own_name_is_not_reported(tmp_path, png):
+    def build(slide):
+        movie = _movie(slide, png)
+        movie.name = "Harbour - 2041"
+        describe(movie, alt="Harbour - 2041", decorative=True)
+
+    assert check_alt_text(_saved(tmp_path, build)) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "name", "said", "found"),
+    [
+        ("video", "Harbour - 2041", "Harbour - 2041", 1),
+        ("video", "Harbour - 2041", "  Harbour - 2041 ", 1),
+        ("video", "Harbour - 2041", "harbour - 2041", 0),
+        ("picture", "Logo", "Logo", 0),
+    ],
+)
+def test_a_movies_own_name_is_not_its_alt_text(tmp_path, png, kind, name, said, found):
+    """A picture somebody named and described alike keeps its words."""
+
+    def build(slide):
+        shape = _movie(slide, png) if kind == "video" else slide.shapes.add_picture(str(png), 0, 0)
+        shape.name = name
+        describe(shape, alt=said)
+
+    findings = check_alt_text(_saved(tmp_path, build))
+    assert len(findings) == found
+    for finding in findings:
+        assert finding.detail.startswith(
+            "video 'Harbour - 2041' has only its own name as alternative text, which a screen "
+            "reader reads aloud — "
+        )

@@ -54,6 +54,7 @@ Read this first. Several of these words are jargon kept deliberately in the code
 - [goto](#goto)
 - [hide](#hide)
 - [Links in text](#links-in-text)
+- [Language](#language)
 - [CJK text](#cjk-text)
 - [What lives in the theme, not the spec](#what-lives-in-the-theme-not-the-spec)
 - [Adding a component the spec cannot express](#adding-a-component-the-spec-cannot-express)
@@ -206,7 +207,7 @@ Do not put a `---` before the deck document. A deck needs at least one slide doc
 | `sections` | no | The deck's chapter names, in order. Every slide's `section:` must be one of them. |
 | `extends` | no | A Python module registering bespoke components. Resolved relative to the spec file. **It is imported and executed**, before any placement is validated — so building someone else's `.deck.yaml` runs their code on your machine. See [Adding a component](#adding-a-component-the-spec-cannot-express). |
 | `title` | no | The file's own title, in its document properties. Nothing draws it on a slide — the opening slide's own `title:` is what appears — and the first 255 characters are kept. Left out, the file has no title. |
-| `lang` | no | The language the deck's Chinese, Japanese or Korean text is written in, as a tag: `ja`, `ko`, `zh-Hans`, `zh-Hant`, `zh-TW`. See [CJK text](#cjk-text). |
+| `lang` | no | The language the deck's words are in, as a tag: `en-GB`, `fr`, `ja`, `zh-Hans`, `zh-TW`. See [Language](#language). |
 | `numbers` | no | `true` sets each slide's number on it, in the bottom margin at the left unless the theme places it (see [`theme.md`](theme.md#the-slide-number)). Off by default. Every slide carries one, a hidden slide and a `chrome: statement` slide too, and it is PowerPoint's own slide-number field, so it follows a slide moved by hand. |
 
 Those seven are the whole list. Any other key in the deck document is an error, and the message suggests the field you probably meant.
@@ -246,7 +247,7 @@ There is no `layout:`. Every field below is optional; an absent field draws noth
 | `carry` | `previous`: start from the slide before's `morph:` placements, so a morph slide names only what changes. See [transition](#transition). |
 | `drop` | A list of `morph:` names `carry:` leaves behind. |
 | `id` | A name for the slide, so a placement's `goto:` can jump to it. Unique in the deck. See [goto](#goto). |
-| `lang` | The language this slide's CJK text is written in, over the deck's `lang`. See [CJK text](#cjk-text). |
+| `lang` | The language this slide's words are in, over the deck's `lang`. See [Language](#language). |
 | `hide` | `true` keeps the slide in the file and out of the show — PowerPoint's Hide Slide. See [hide](#hide). |
 
 ```yaml
@@ -1028,6 +1029,41 @@ it as a local file. Titles, kickers and subtitles take links too.
 
 ---
 
+## Language
+
+`lang:` on the deck, or on a slide over it, says which language the words are in. The build
+writes the tag on each run of text it applies to: the slide's words, its table cells, its slide
+number and its speaker notes.
+
+```yaml
+theme: brand
+lang: en-GB
+out: ../../out/q3/Q3 v1.pptx
+---
+title: Revenue is ahead of last year
+---
+lang: fr-FR
+title: Le chiffre d'affaires dépasse celui de l'an dernier
+---
+lang: zh-Hans
+kicker: Revenue
+title: 季度收入超过去年同期
+```
+
+There are two kinds of tag, and each marks its own runs:
+
+| Tag | What it marks |
+|---|---|
+| Chinese, Japanese or Korean: `ja`, `ko`, `zh-Hans`, `zh-TW` | The slide's CJK runs, as [CJK text](#cjk-text) says, and nothing in the notes. |
+| Any other: `en-GB`, `fr`, `pt-BR` | Every run holding no Han characters, kana or hangul. |
+
+A slide takes each kind from its own `lang:` when that is of the kind, and from the deck's
+otherwise, so the third slide above has its title marked `zh-Hans` and its kicker `en-GB`. With
+no `lang:` of the second kind those runs state no language. A chart's labels are drawn by the
+chart and are not marked. Nor is an equation's Office Math, though its line of fallback text is.
+
+---
+
 ## CJK text
 
 Chinese, Japanese and Korean text goes in any field, as written:
@@ -1046,12 +1082,12 @@ title: 四半期の売上は前年を上回りました
 Each run carrying CJK is marked with its language and set in the theme's face for that
 script (`type.ea` in [`theme.md`](theme.md#cjk-faces)). A paragraph is judged whole, and its
 language comes from the text where the text can say: kana is Japanese and hangul is Korean.
-Otherwise `lang:` on the deck, or on a slide over it, decides, read by subtag, so `zh-TW` and
+Otherwise the slide's CJK `lang:` decides, or the deck's, read by subtag, so `zh-TW` and
 `yue-Hant-HK` are Traditional and `lang: ko` sets Hanja in the Korean face. Han characters
 with no kana, hangul or CJK `lang:` could be Japanese, Simplified or Traditional Chinese: a
 theme that sets those in different faces refuses them rather than guessing a face a reader
 of the other script would find wrong. Fullwidth digits and CJK punctuation alone decide
-nothing: they are marked only when `lang:` names a CJK language.
+nothing: they take the CJK `lang:` where there is one, and the other kind where there is not.
 
 The build measures CJK at one em per character and wraps it the way a renderer does: between
 ideographs and kana, at spaces in Korean, never starting a line with closing punctuation or

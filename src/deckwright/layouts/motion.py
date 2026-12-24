@@ -9,6 +9,7 @@ from __future__ import annotations
 from deckwright.errors import LayoutError
 from deckwright.layouts.components import RevealItem, shape_id
 from deckwright.layouts.registry import SlideCtx
+from deckwright.motion.read import entrance_targets
 from deckwright.motion.transition import MORPH
 from deckwright.motion import (
     add_chart_build,
@@ -242,8 +243,20 @@ def _along(shape, kind: str) -> str:
 
 
 def apply_movies(ctx: SlideCtx) -> None:
-    """Write each movie's timing node into the tree the slide's builds left, if any."""
-    add_video_nodes(ctx.slide, ctx.movies)
+    """Write each movie's timing into the tree the slide's builds left, if any.
+
+    Raises:
+        LayoutError: a movie that starts with its slide is one that tree brings in on a click.
+    """
+    brought_in = entrance_targets(ctx.slide._element)
+    if any(play.auto_ms is not None and spid in brought_in for spid, play in ctx.movies.items()):
+        raise LayoutError(
+            f"slide {ctx.spec.index} (component 'video'): 'play: auto' starts a movie as its "
+            f"slide arrives, and a click brings this one in — keep it out of the slide's build "
+            f"with 'animate: none' on its placement, or drop the 'reveals:' it waits on, or "
+            f"drop 'play: auto'"
+        )
+    add_video_nodes(ctx.slide, list(ctx.movies), ctx.movies)
 
 
 def apply_transition(ctx: SlideCtx) -> None:

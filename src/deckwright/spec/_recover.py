@@ -12,10 +12,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from pptx.enum.dml import MSO_COLOR_TYPE, MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.oxml.ns import qn
 
-from deckwright.spec._bodyback import component_body, text_lines
+from deckwright.spec._bodyback import TableLook, component_body, table_look, text_lines
 from deckwright.spec._figures import Movie, Picture, movie, picture
 from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
 from deckwright.spec._motionback import built_spids, read_animate, read_reveals, read_transition
@@ -30,7 +30,9 @@ from deckwright.spec._tree import (
     members,
     shape_type,
     slide_box,
+    table_grid,
 )
+from deckwright.theme.clrscheme import solid_colour, theme_colours
 from deckwright.utils.a11y import described, is_file_name
 
 Box = tuple[float, float, float, float]  # x, y, w, h as fractions of the canvas
@@ -63,6 +65,8 @@ class Recovered:
     bleed: bool = False  # declared to run off the slide, or found running off it
     align: str = "left"  # within its box, from the build's spec; the file does not say
     anchor: str = "top"
+    grid: tuple[tuple[str, ...], ...] = ()  # a table's cells, as the file holds them
+    look: TableLook | None = None  # and what they are painted
 
 
 @dataclass(frozen=True)
@@ -105,6 +109,7 @@ def recover(
     if not groups:
         # A slide holding only its chrome still arrives the way it was told to.
         return Recovery(transition=read_transition(slide))
+    colours = theme_colours(slide.slide_layout.slide_master)
     placed: list[Recovered] = []
     notes: list[str] = []
     spoken: list[str] = []  # read with the build's spec, named once for the slide
@@ -123,7 +128,8 @@ def recover(
         elif origin.component == "video":
             (body, note, media), words = _video(shapes, name=name), ()
         elif origin.component == "icon":
-            (body, inked), note, words, media = _icon(shapes, box, canvas, icons), None, (), ()
+            icon = _icon(shapes, box, canvas, icons, colours)
+            (body, inked), note, words, media = icon, None, (), ()
         else:
             (body, note, words), media = component_body(origin.component, shapes, icons), ()
             if body is None and not words:
@@ -148,6 +154,7 @@ def recover(
         elif note:
             notes.append(f"{token}: {note}")
         claimed.update(shape._element for shape in shapes)
+        frame = next((shape for shape in shapes if shape.has_table), None)
         placed.append(
             Recovered(
                 component=next(iter(body)),
@@ -158,7 +165,7 @@ def recover(
                 morph=origin.placement if origin.morph else None,
                 words=words,
                 media=media,
-                painted=_painted(shapes) if origin.component in _PAIRED else None,
+                painted=_painted(shapes, colours) if origin.component in _PAIRED else None,
                 inked=inked,
                 sizes=sizes,
                 token=token,
@@ -166,6 +173,14 @@ def recover(
                 bleed=given.bleed or token in bleeds or _off_canvas(box),
                 align=given.align,
                 anchor=given.anchor,
+                grid=table_grid(frame) if frame is not None else (),
+                look=table_look(
+                    frame.table,
+                    header=bool(body["table"].get("header")),
+                    colours=colours,
+                )
+                if frame is not None and "table" in body
+                else None,
             )
         )
     if spoken:
@@ -260,10 +275,11 @@ def _over_sizes(shapes: list[Any]) -> tuple[float | None, ...]:
     )
 
 
-def _painted(shapes: list[Any]) -> tuple[str, str | None] | None:
+def _painted(shapes: list[Any], colours: dict[str, str]) -> tuple[str, str | None] | None:
     """The plate's solid fill, and the ink of the first run on it that names a colour."""
     plate = next((s for s in shapes if shape_type(s) is MSO_SHAPE_TYPE.AUTO_SHAPE), None)
-    if plate is None or plate.fill.type != MSO_FILL.SOLID:
+    fill = _fill(plate, colours) if plate is not None else None
+    if fill is None:
         return None
     runs = (
         run
@@ -272,10 +288,13 @@ def _painted(shapes: list[Any]) -> tuple[str, str | None] | None:
         for paragraph in shape.text_frame.paragraphs
         for run in paragraph.runs
     )
-    ink = next(
-        (str(r.font.color.rgb) for r in runs if r.font.color.type == MSO_COLOR_TYPE.RGB), None
-    )
-    return str(plate.fill.fore_color.rgb), ink
+    inks = (solid_colour(run._r.rPr, colours, see_through=True) for run in runs)
+    return fill, next(filter(None, inks), None)
+
+
+def _fill(shape, colours: dict[str, str]) -> str | None:
+    """The colour of ``shape``'s own solid fill, whatever its opacity."""
+    return solid_colour(shape._element.find(qn("p:spPr")), colours, see_through=True)
 
 
 def _safe(key: str) -> str:
@@ -283,7 +302,11 @@ def _safe(key: str) -> str:
 
 
 def _icon(
-    shapes: list[Any], box: Box, canvas: tuple[int, int], icons: tuple[Path, ...]
+    shapes: list[Any],
+    box: Box,
+    canvas: tuple[int, int],
+    icons: tuple[Path, ...],
+    colours: dict[str, str],
 ) -> tuple[dict[str, Any] | None, str | None]:
     """An icon placement as the glyph it draws, and the fill it was painted; nothing for a
     drawing no glyph name reaches, which the words walk names with its alt text."""
@@ -303,8 +326,7 @@ def _icon(
         fields["decorative"] = True
     elif alt and not is_file_name(alt):
         fields["alt"] = alt
-    fill = str(shape.fill.fore_color.rgb) if shape.fill.type == MSO_FILL.SOLID else None
-    return {"icon": fields}, fill
+    return {"icon": fields}, _fill(shape, colours)
 
 
 def _union(shapes: list[Any], canvas: tuple[int, int]) -> Box:

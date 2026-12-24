@@ -19,7 +19,7 @@ from deckwright.errors import LayoutError
 from deckwright.utils.keys import refuse_unknown
 from deckwright.layouts.registry import SlideCtx
 from deckwright.spec._scalars import boolean
-from deckwright.theme.model import Rect
+from deckwright.theme.model import Rect, Theme
 from deckwright.theme.palette import Pair
 from deckwright.utils.color import AA_LARGE, DISTINCT_DELTA_E, contrast_ratio, delta_e
 from deckwright.utils.links import plain
@@ -36,7 +36,7 @@ _ARROW_TAGS = {"none": (), "end": ("tailEnd",), "both": ("headEnd", "tailEnd")}
 _STROKE_FALLBACK_ROLES = ("muted",)
 # Below this ratio lightness does not tell two colours apart.
 _MIN_VISIBLE_RATIO = 1.2
-_WEIGHT_RANGE = (0.1, 8.0)
+WEIGHT_RANGE = (0.1, 8.0)
 # Every character XML 1.0 can hold; lxml refuses the rest.
 _XML_CHAR = re.compile("[\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
@@ -101,27 +101,37 @@ def stroke(ctx: SlideCtx, default_role: str, *, path: list[Point] | None = None)
     if named is not None:
         colour = ctx.theme.palette.role(str(named))
         crossed = under(ctx, path, ink=colour) if path is not None else [ctx.pair.bg]
-        best = max(crossed, key=lambda surface: contrast_ratio(colour, surface))
-        ratio = contrast_ratio(colour, best)
-        apart = any(delta_e(colour, surface) >= DISTINCT_DELTA_E for surface in crossed)
-        if ratio < _MIN_VISIBLE_RATIO and not apart:
+        if not line_shows(colour, crossed):
+            best = max(crossed, key=lambda surface: contrast_ratio(colour, surface))
             where = "everything it crosses" if path is not None else "this slide's paper"
             raise LayoutError(
                 f"{_where(ctx)}: color {named!r} is {colour} against {where} "
-                f"(at best {best}, {ratio:.2f}:1) — a line that close to what is behind it "
-                f"cannot be seen; name a role that stands off it"
+                f"(at best {best}, {contrast_ratio(colour, best):.2f}:1) — a line that close to "
+                f"what is behind it cannot be seen; name a role that stands off it"
             )
         return ctx.rgb(colour)
-    roles = (default_role, *_STROKE_FALLBACK_ROLES)
-    for candidate in (ctx.theme.palette.role(r) for r in roles):
-        if contrast_ratio(candidate, ctx.pair.bg) >= AA_LARGE:
-            return ctx.rgb(candidate)
-    return ctx.fg()
+    default = default_line(ctx.theme, default_role, ctx.pair.bg)
+    return ctx.rgb(default) if default is not None else ctx.fg()
+
+
+def line_shows(colour: str, surfaces: list[str]) -> bool:
+    """Whether a line in ``colour`` stands off any of ``surfaces``, in lightness or in colour."""
+    return any(
+        contrast_ratio(colour, surface) >= _MIN_VISIBLE_RATIO
+        or delta_e(colour, surface) >= DISTINCT_DELTA_E
+        for surface in surfaces
+    )
+
+
+def default_line(theme: Theme, role: str, paper: str) -> str | None:
+    """The first of ``role`` and the fallbacks to clear WCAG's 3:1 on ``paper``, if any does."""
+    colours = (theme.palette.role(r) for r in (role, *_STROKE_FALLBACK_ROLES))
+    return next((c for c in colours if contrast_ratio(c, paper) >= AA_LARGE), None)
 
 
 def weight_pt(ctx: SlideCtx) -> float:
     """Stroke weight in points: ``weight:`` as a multiple of the theme's line weight."""
-    lo, hi = _WEIGHT_RANGE
+    lo, hi = WEIGHT_RANGE
     multiple = number(ctx, "weight", default=1.0)
     if not lo <= multiple <= hi:
         raise LayoutError(

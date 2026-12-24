@@ -82,7 +82,7 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | `bad.deck.yaml: slide 1 placement 2 (card): [11.20, 3.00, 3.00, 1.00]in falls outside the canvas [0.00, 0.00, 13.33, 7.50]in` | A `box:` may leave the content band but not the slide. To run off an edge deliberately, add `bleed: true`. |
 | `bad.deck.yaml: slide 2: duplicate id 'x' — slide 1 already has it, so a goto could not say which it means` | A slide `id:` names one slide in the deck. Rename one of them. |
 | `bad.deck.yaml: slide 1: a slide cannot be called 'next' — 'goto: next' already jumps relative to the slide clicked; choose another id` | `first`, `previous`, `next` and `last` are jumps, not names. |
-| `bad.deck.yaml: slide 1: 'lang' is a language tag like ja, ko, zh-Hans or zh-TW, got 'Japanese please'` | Write the tag, not the language's name. |
+| `bad.deck.yaml: slide 1: 'lang' is a language tag like en-GB, ja, ko, zh-Hans or zh-TW, got 'Japanese please'` | Write the tag, not the language's name. |
 | `bad.deck.yaml: slide 1: '季度收入' carries Han characters and no kana or hangul, so it could be Japanese, Simplified or Traditional Chinese, and the theme sets those in different faces (ja: 游ゴシック, zh-Hans: 等线, zh-Hant: 新細明體) — say which with 'lang:' on the deck or the slide, e.g. lang: zh-Hans` | Add `lang:` to the deck, or to the slide when a deck mixes languages. |
 | `bad.deck.yaml: slide 1: section 'Three' is not in the deck's sections (One, Two)` | Use a name from the deck's `sections:` list, or add it to that list. |
 | `bad.deck.yaml: slide 3 resumes section 'Alpha', which ended at slide 1 when 'Beta' began — a chapter runs once, so 'sections:' cannot describe this order` | A reorder left one chapter's slides scattered. Move the slide back into its run, or give it the section it now sits in. A slide with no `section:` does not break a run. |
@@ -211,7 +211,7 @@ Shape errors above come from the parser, before any inch exists. These come from
 
 | Message | Fix |
 |---|---|
-| `slide 1 (component 'chart'): unknown field 'legend'; known fields: kind, data, alt, decorative, unit, decimals, labels, y_min, y_max` | Delete it. The chart block takes exactly those nine. |
+| `slide 1 (component 'chart'): unknown field 'legend'; known fields: kind, data, alt, decorative, unit, decimals, labels, y_min, y_max, caption` | Delete it. The chart block takes exactly those ten. |
 | `slide 1 (component 'chart'): 'kind' must be one of bar, column, column-stacked, … got 'donut'` | Use a name from [the 29](authoring.md#all-29-chart-kinds). It is `doughnut`, not `donut`. |
 | `slide 1 (component 'chart'): 'data' must be a non-empty list of rows` | Add `data:` with at least one row. |
 | `slide 1 (component 'chart'): row 1 needs a 'category'` | Every category row needs its own label. |
@@ -348,6 +348,10 @@ Shape errors above come from the parser, before any inch exists. These come from
 | `slide 1 (component 'video'): 'src': 'demo.mp4' is empty` | The file holds no bytes, usually an export or a download that did not finish. |
 | `slide 1 (component 'video'): 'src': cannot read /decks/launch/demo.mp4: Permission denied` | The file is there and the build may not open it. Give it read permission, or place a copy it can read. |
 | `slide 1 (component 'video'): 'src': 'demo.mp4' is 61.3 MB, over the 50 MB a clip may be (DECKWRIGHT_MAX_VIDEO_MB sets it)` | The whole clip goes into the deck. Shorten or re-encode it, or raise `DECKWRIGHT_MAX_VIDEO_MB`. |
+| `slide 1 (component 'video'): 'play' must be one of click, auto, got 'once'` | `play: auto` starts the movie with its slide; `click`, the default, leaves it for a click. |
+| `slide 1 (component 'video'): 'loop' must be true or false, got 'maybe'` | Write `true` or `false` unquoted. |
+| `slide 1 (component 'video'): 'play: auto' needs the clip's length, and 'demo.mp4' states none` | The build writes how long the clip runs, and this file's header leaves it out, as a clip saved for streaming can. `ffmpeg -i in.mp4 -c copy out.mp4` writes one that states it. |
+| `slide 2 (component 'video'): 'play: auto' starts a movie as its slide arrives, and a click brings this one in — keep it out of the slide's build with 'animate: none' on its placement, or drop the 'reveals:' it waits on, or drop 'play: auto'` | A movie starts with its slide or arrives on a click, not both. |
 | ``slide 1 (component 'video'): 'poster' must name the picture the slide shows in the clip's place — take a frame from the clip with `ffmpeg -i /decks/launch/demo.mp4 -frames:v 1 /decks/launch/demo-poster.png` `` | Run the command from any folder: it names the clip in full and writes the still beside the spec. Then add `poster: demo-poster.png`, or name a still of your own. |
 | `slide 1 (component 'video'): 'poster': 'frame.svg' is not a PNG or JPEG picture — a poster is a still frame, saved as .png, .jpg or .jpeg` | The file is another type, or its contents are not what its suffix says. Save the frame again as PNG or JPEG. |
 | `slide 1 (component 'ellipse'): the label 'Discovery phase' needs more than the 0.48in across the middle of a 0.68in disc at 12.0pt — grow the placement, raise 'size', or name a smaller 'rung'` | A label is refused rather than clipped, and it is measured across the *inscribed* width, not the diameter. Widen the placement, raise `size:`, or name a smaller `rung:`. |
@@ -464,13 +468,15 @@ The last two are the only messages here that arrive with a Python traceback abov
 
 ## External tools
 
-Six commands shell out — LibreOffice, Poppler's `pdftoppm` and `pdftotext`, a
-Chromium-family browser, and fontconfig's `fc-list` and `fc-match`. The first four raise
-when the binary is absent, and each failure names the one it could not use, so the fix is
-always "install that one, or point the matching `DECKWRIGHT_*` variable at it"; which
-command needs which tool is in [`docs/cli.md`](cli.md#external-tools). fontconfig has no
-message here — `render` links no fonts into LibreOffice's profile, and the `doctor` row and
-the `font-substituted` check go silent instead.
+deckwright runs seven tools it does not install: LibreOffice (`soffice`), Poppler's
+`pdftoppm`, `pdftotext` and `pdffonts`, a Chromium-family browser, and fontconfig's
+`fc-list` and `fc-match`. LibreOffice, `pdftoppm`, `pdftotext` and the browser raise when
+the binary is absent, and each failure names the one it could not use, so the fix is always
+"install that one, or point the matching `DECKWRIGHT_*` variable at it"; which command needs
+which tool is in [`docs/cli.md`](cli.md#external-tools). `pdffonts`, `fc-list` and
+`fc-match` have no message here — what reads them falls back or goes silent, as that section
+says. `glyphs sync` also runs `git`, and says `could not fetch the glyph upstream` without
+it.
 
 A tool that is **absent** and a tool that **ran and failed** are different errors. The
 first is about the machine and prints as one line; the second is a renderer fault and is

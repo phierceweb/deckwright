@@ -124,6 +124,7 @@ class ManifestRecorder:
         ground: str | None = None,
         literal: bool = False,
         clip: str | None = None,
+        starts: bool = False,
     ) -> ShapeRecord:
         """Record a placed shape against the current slide, naming it for its origin.
 
@@ -136,7 +137,8 @@ class ManifestRecorder:
         a drawn reserved region — so the geometry checks do not report it against the
         thing it is a picture of. ``text`` and ``lines`` are recorded as they show, their
         ``[words](address)`` links as words, unless ``literal`` says the shape sets markup as
-        written. ``clip`` is the content hash of the movie a poster stands for.
+        written. ``clip`` is the content hash of the movie a poster stands for, and ``starts``
+        says that movie starts with its slide.
         """
         if rendered not in _RENDERED_VALUES:
             raise InvalidInputError(
@@ -182,6 +184,7 @@ class ManifestRecorder:
             goto=self.goto,
             links=links,
             clip=clip,
+            play="auto" if starts else None,
         )
         self.slides[-1].shapes.append(rec)
         return rec

@@ -1,5 +1,5 @@
 """The ``video`` component: each refusal, the ceiling's default, and the timing and records a
-built movie leaves. The clips here are bytes under a name, since nothing reads the codec."""
+built movie leaves. Most clips here are bytes under a name, since only ``play: auto`` reads one."""
 
 from __future__ import annotations
 
@@ -8,12 +8,14 @@ import json
 import os
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 import pytest
+from lxml import etree
 from PIL import Image
 from pptx import Presentation
 from pptx.oxml.ns import qn
@@ -21,7 +23,7 @@ from pptx.oxml.ns import qn
 from deckwright.compile import build_deck
 from deckwright.conform.clip import write_clip
 from deckwright.errors import LayoutError, SpecError, ThemeError
-from deckwright.utils.clip import clip_hash, max_video_mb
+from deckwright.utils.clip import clip_hash, clip_ms, max_video_mb
 
 _HEAD = "theme: base\ntitle: T\nout: out/V.pptx\n---\n"
 _VIDEO = "video: {src: demo.mp4, poster: demo.png, alt: The importer running}"
@@ -152,7 +154,7 @@ def test_the_command_as_the_cli_prints_it_writes_a_poster_the_spec_finds(
 
 
 def test_an_unknown_field_is_refused(project):
-    _refused(project, "video: {src: demo.mp4, poster: demo.png, play: auto}", "'play'", "poster")
+    _refused(project, "video: {src: demo.mp4, poster: demo.png, fit: cover}", "'fit'", "poster")
 
 
 @pytest.mark.parametrize("name", ["demo.avi", "demo.mp4.txt", "demo"])
@@ -414,6 +416,158 @@ def test_two_movies_and_a_build_give_two_nodes(project):
     ]
     assert len(movies) == 2
     assert _targets(slide) == movies
+
+
+@pytest.fixture
+def playable(project):
+    """``project`` with ``clip.mp4`` beside its other files, one second long."""
+    write_clip(project.folder / "clip.mp4")
+    return project
+
+
+_AUTO = "video: {src: clip.mp4, poster: demo.png, alt: The importer running, play: auto}"
+
+
+def _calls(slide) -> list[str]:
+    return [cmd.get("cmd") for cmd in slide._element.iter(qn("p:cmd"))]
+
+
+@pytest.mark.parametrize(
+    "field, said",
+    [
+        ("play: once", "'play' must be one of click, auto, got 'once'"),
+        ("play: true", "'play' must be one of click, auto, got True"),
+        ("loop: maybe", "'loop' must be true or false, got 'maybe'"),
+    ],
+)
+def test_a_value_playback_does_not_take_is_refused(project, field, said):
+    _refused(project, f"video: {{src: demo.mp4, poster: demo.png, {field}}}", said)
+
+
+def test_a_clip_that_states_no_length_cannot_start_itself(project):
+    _refused(
+        project,
+        "video: {src: demo.mp4, poster: demo.png, play: auto}",
+        "'play: auto' needs the clip's length, and 'demo.mp4' states none",
+    )
+
+
+def test_a_movie_that_waits_for_its_click_is_written_as_one_with_neither_field(project):
+    def written(fields: str):
+        slide, data = project(_one(_VIDEO.replace("}", f"{fields}}}")))
+        return etree.tostring(slide._element), data["shapes"]
+
+    assert written(", play: click, loop: false") == written("")
+
+
+def test_a_movie_that_starts_with_its_slide_is_played_for_the_clips_length(playable):
+    slide, data = playable(_one(_AUTO.replace("}", ", loop: true}")))
+    assert _targets(slide) == [_movie(slide).shape_id]
+    assert _calls(slide) == ["playFrom(0.0)", "togglePause"]
+    call = next(slide._element.iter(qn("p:cmd"))).find(f".//{qn('p:cTn')}")
+    assert call.get("dur") == "1000"
+    node = next(slide._element.iter(qn("p:video"))).find(f".//{qn('p:cTn')}")
+    assert node.get("repeatCount") == "indefinite"
+    (record,) = [s for s in data["shapes"] if s.get("clip")]
+    assert record["play"] == "auto"
+    assert "animations" not in data
+
+
+def test_a_movie_a_click_starts_is_recorded_without_a_play(playable):
+    _, data = playable(_one(_AUTO.replace("play: auto", "loop: true")))
+    (record,) = [s for s in data["shapes"] if s.get("clip")]
+    assert "play" not in record
+
+
+_POINTS = _place("bullets: {items: [One, Two]}", at="{cols: left-half}")
+
+
+@pytest.mark.parametrize(
+    "slide",
+    [
+        "animate: one_at_a_time\nplace:\n" + _POINTS + _place(_AUTO),
+        "animate: together\nplace:\n" + _POINTS + _place(_AUTO),
+        "place:\n"
+        + _place("card: {heading: A}", at="{cols: left-half}", extra="id: ask, ")
+        + _place(_AUTO, extra="reveals: ask, "),
+    ],
+    ids=["one_at_a_time", "together", "reveals"],
+)
+def test_a_movie_a_click_brings_in_cannot_start_with_its_slide(playable, slide):
+    with pytest.raises(LayoutError) as caught:
+        playable(f"title: T\n{slide}")
+    message = str(caught.value)
+    assert message.startswith("slide 1 (component 'video'): 'play: auto' ")
+    assert "'animate: none'" in message and "'reveals:'" in message
+
+
+@pytest.mark.parametrize("animate", ["one_at_a_time", "together"])
+def test_a_movie_kept_out_of_the_build_starts_with_its_slide(playable, animate):
+    slide, data = playable(
+        f"title: T\nanimate: {animate}\nplace:\n{_POINTS}{_place(_AUTO, extra='animate: none, ')}"
+    )
+    assert _calls(slide) == ["playFrom(0.0)", "togglePause"]
+    assert _movie(slide).name not in str(data["animations"])
+
+
+def _boxes(blob: bytes) -> list[tuple[bytes, bytes]]:
+    """A clip's top-level boxes, each as its kind and its whole bytes."""
+    out, at = [], 0
+    while at < len(blob):
+        size, kind = struct.unpack_from(">I4s", blob, at)
+        out.append((kind, blob[at : at + size]))
+        at += size
+    return out
+
+
+def _headed(clip: bytes, header: bytes) -> bytes:
+    """``clip`` with its movie header's fields, from the version on, replaced by ``header``."""
+    at = clip.index(b"mvhd") - 4
+    (size,) = struct.unpack_from(">I", clip, at)
+    box = struct.pack(">I4s", len(header) + 8, b"mvhd") + header
+    moov = clip.index(b"moov") - 4
+    (outer,) = struct.unpack_from(">I", clip, moov)
+    clip = clip[:at] + box + clip[at + size :]
+    return clip[:moov] + struct.pack(">I", outer - size + len(box)) + clip[moov + 4 :]
+
+
+def _version_0(scale: int, length: int) -> bytes:
+    return struct.pack(">IIIII", 0, 0, 0, scale, length) + bytes(80)
+
+
+def _version_1(scale: int, length: int) -> bytes:
+    return struct.pack(">IQQIQ", 1 << 24, 0, 0, scale, length) + bytes(80)
+
+
+def test_a_clips_length_is_read_off_its_movie_header(tmp_path):
+    clip = write_clip(tmp_path / "clip.mp4").read_bytes()
+    boxes = _boxes(clip)
+    assert [kind for kind, _ in boxes] == [b"ftyp", b"moov", b"free", b"mdat"]
+    last = b"".join(b for k, b in boxes if k != b"moov") + dict(boxes)[b"moov"]
+    wide = b"".join(
+        struct.pack(">I4sQ", 1, k, len(b) + 8) + b[8:] if k == b"mdat" else b
+        for k, b in (boxes[0], boxes[3], boxes[1])
+    )
+    assert clip_ms(clip) == 1000
+    assert clip_ms(last) == 1000
+    assert clip_ms(wide) == 1000
+    to_the_end = b"".join(b for k, b in boxes if k != b"moov") + bytes(4) + dict(boxes)[b"moov"][4:]
+    assert clip_ms(to_the_end) == 1000
+    assert clip_ms(_headed(clip, _version_1(90000, 90000 * 6000))) == 6_000_000
+    assert clip_ms(_headed(clip, _version_0(90000, 2703300))) == 30036  # 30036.67 ms
+
+
+def test_a_clip_with_no_length_to_read_has_none(tmp_path):
+    clip = write_clip(tmp_path / "clip.mp4").read_bytes()
+    assert clip_ms(_CLIP) is None
+    assert clip_ms(b"") is None
+    assert clip_ms(b"".join(b for k, b in _boxes(clip) if k != b"moov")) is None
+    assert clip_ms(_headed(clip, _version_0(1000, 0))) is None
+    assert clip_ms(_headed(clip, _version_0(0, 1000))) is None
+    assert clip_ms(_headed(clip, _version_0(1000, 0xFFFFFFFF))) is None  # ISO's "not known"
+    assert clip_ms(_headed(clip, _version_1(1000, 0xFFFFFFFFFFFFFFFF))) is None
+    assert clip_ms(clip[: clip.index(b"mvhd") + 14]) is None
+    assert clip_ms(clip[: clip.index(b"mvhd") + 40]) is None  # the length is there, its box is cut
 
 
 def test_the_record_carries_the_clip_and_the_alt_text(project):

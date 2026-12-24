@@ -58,6 +58,27 @@ def parse_clr_map(master) -> dict[str, str]:
     return {} if el is None else {k: str(v) for k, v in el.attrib.items()}
 
 
+def theme_colours(master) -> dict[str, str]:
+    """Each name a shape on ``master`` gives one of the theme's colours, ``accent1`` or
+    ``tx1``, and the hex it stands for."""
+    scheme = parse_color_scheme(read_theme_xml(master))
+    mapped = {name: scheme[slot] for name, slot in parse_clr_map(master).items() if slot in scheme}
+    return {**scheme, **mapped}
+
+
+def solid_colour(properties, colours: dict[str, str], *, see_through: bool = False) -> str | None:
+    """The hex an ``a:solidFill`` under ``properties`` paints, one of the theme's own found in
+    ``colours``. A see-through one shows another colour on the slide and gives None, unless
+    ``see_through`` asks for the colour under its opacity."""
+    fill = properties.find(f"{{{_A}}}solidFill") if properties is not None else None
+    known = (*_TRANSFORMS, "alpha") if see_through else _TRANSFORMS
+    if fill is None or any(
+        etree.QName(mod).localname not in known for colour in fill for mod in colour
+    ):
+        return None
+    return resolve_colour(fill, scheme=colours, clrmap={})
+
+
 def resolve_colour(
     el, *, scheme: dict[str, str], clrmap: dict[str, str], phclr: str | None = None
 ) -> str | None:
@@ -93,6 +114,7 @@ def _base_colour(
 
 
 _SCALE = 100000.0
+_TRANSFORMS = ("lumMod", "lumOff", "shade", "tint")
 
 
 def _transform(hex_colour: str, el) -> str:

@@ -1,7 +1,6 @@
-"""The exercises that need a photograph — the corpus's largest archetype — or a movie.
+"""The exercises that need a photograph or a movie.
 
-Separated because these slides name run-time assets: ``{photo}``, ``{portrait}`` and
-``{clip}`` are filled in by the runner, not by the spec author.
+``{photo}``, ``{portrait}`` and ``{clip}`` are filled in by the runner, not by the spec author.
 """
 
 from __future__ import annotations
@@ -117,6 +116,15 @@ SLIDES["video-build"] = {
     "title": "A movie that arrives on its own click",
     "animate": "one_at_a_time",
     "place": copy.deepcopy(_BESIDE_A_MOVIE),
+}
+_POINTS, _MOVIE = copy.deepcopy(_BESIDE_A_MOVIE)
+SLIDES["video-auto"] = {
+    "title": "A movie that starts with its slide, and loops",
+    "animate": "one_at_a_time",
+    "place": [
+        _POINTS,
+        {**_MOVIE, "animate": "none", "video": {**_MOVIE["video"], "play": "auto", "loop": True}},
+    ],
 }
 
 

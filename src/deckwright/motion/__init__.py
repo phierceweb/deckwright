@@ -13,9 +13,10 @@ from deckwright.motion.builds import add_click_build, add_click_sequence
 from deckwright.motion.chartbuild import add_chart_build
 from deckwright.motion.interactive import add_click_reveals
 from deckwright.motion.transition import add_transition, transition_xml
-from deckwright.motion.video import add_video_nodes
+from deckwright.motion.video import Playback, add_video_nodes
 
 __all__ = [
+    "Playback",
     "add_chart_build",
     "add_click_build",
     "add_click_reveals",

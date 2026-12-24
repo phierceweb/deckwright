@@ -340,11 +340,11 @@ def test_a_draft_of_a_slide_carrying_chrome_and_a_long_list_builds(tmp_path):
     slides = [
         SlideContent(
             index=1,
-            kicker="CI",
-            title="Six gates",
+            kicker="QA",
+            title="Six locks",
             subtitle=(
-                "Diff-based against the merge-base, so only lines your branch adds can "
-                "fail. One arch-ignore comment opts a line out."
+                "Every lock is checked before the boats go out, so a fault found at noon "
+                "is a new one. One red flag closes a gate."
             ),
             blocks=(tuple(f"gate {n}" for n in range(15)),),
         )
@@ -354,8 +354,7 @@ def test_a_draft_of_a_slide_carrying_chrome_and_a_long_list_builds(tmp_path):
 
 
 def test_a_deck_deckwright_built_extracts_its_own_chrome_and_builds_again(tmp_path):
-    """The round trip that only the shape-name convention can carry: a built deck has
-    no title placeholder anywhere in it."""
+    """The kicker, the title and the subtitle all come back."""
     spec = tmp_path / "source.deck.yaml"
     spec.write_text(
         "theme: base\ntitle: Source\nout: source.pptx\n"
@@ -442,3 +441,57 @@ def test_a_hidden_slide_drafts_hidden_and_is_marked_in_the_transcript():
     markdown = render_markdown(slides, title="Deck")
     assert "## Slide 1\n" in markdown
     assert "## Slide 2 *(hidden)*\n" in markdown
+
+
+def _transcript(tmp_path, body: str) -> list[str]:
+    result = _built(
+        tmp_path, f"theme: base\ntitle: t\nout: out/t.pptx\n---\ntitle: T\nplace:\n{body}"
+    )
+    return render_markdown(harvest(result.deck), title="t").splitlines()
+
+
+@pytest.mark.kept_spec
+def test_a_transcript_prints_a_table_that_has_no_header(tmp_path):
+    lines = _transcript(tmp_path, '  - at: {cols: full}\n    table: {rows: [["0", "1", "2"]]}\n')
+    assert [line for line in lines if line.startswith("|")] == ["| 0 | 1 | 2 |", "|---|---|---|"]
+
+
+@pytest.mark.kept_spec
+def test_a_transcript_prints_the_cells_the_file_holds(tmp_path):
+    """The spec writes a cell as a mapping, a spanned one once and a total apart; none of
+    those forms is what the table says."""
+    lines = _transcript(
+        tmp_path,
+        "  - at: {cols: full}\n"
+        "    table:\n"
+        "      header: [key, slot]\n"
+        '      rows: [[ant, {text: "3", pair: accent-1}], [{text: both, across: 2}]]\n'
+        '      total: [All, "2"]\n'
+        '      caption: "Source: s"\n',
+    )
+    assert [line for line in lines if line.startswith("|")] == [
+        "| key | slot |",
+        "|---|---|",
+        "| ant | 3 |",
+        "| both |  |",
+        "| All | 2 |",
+    ]
+
+
+@pytest.mark.kept_spec
+@pytest.mark.parametrize(
+    ("chart", "wanted"),
+    [
+        (
+            "{kind: xy-scatter, data: [{x: 12, y: 38}, {x: 18, y: 52}]}",
+            ["| x | y |", "|---|---|", "| 12 | 38 |", "| 18 | 52 |"],
+        ),
+        (
+            "{kind: bubble, data: [{x: 1, y: 2, size: 3}]}",
+            ["| x | y | size |", "|---|---|---|", "| 1 | 2 | 3 |"],
+        ),
+    ],
+)
+def test_a_transcript_prints_a_point_charts_rows(tmp_path, chart, wanted):
+    lines = _transcript(tmp_path, f"  - at: {{cols: full}}\n    chart: {chart}\n")
+    assert [line for line in lines if line.startswith("|")] == wanted

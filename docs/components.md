@@ -30,11 +30,15 @@ or body and no `alt:` of its own.
 - [`callouts` — a mark beside a heading and a line of copy](#callouts--a-mark-beside-a-heading-and-a-line-of-copy)
 - [`stats` — a row of big-number tiles](#stats--a-row-of-big-number-tiles)
 - [`table` — a real, editable PowerPoint table](#table--a-real-editable-powerpoint-table)
+- [`code` — a monospace listing](#code--a-monospace-listing)
+- [`swatches` — the theme's own palette](#swatches--the-themes-own-palette)
+- [`grid` — the theme's own geometry](#grid--the-themes-own-geometry)
 - [`panel` — a filled block behind other content](#panel--a-filled-block-behind-other-content)
 - [`ellipse` — a disc: a badge, a dot, a step number](#ellipse--a-disc-a-badge-a-dot-a-step-number)
 - [`card` — a rounded plate with a heading, a line of copy and an icon](#card--a-rounded-plate-with-a-heading-a-line-of-copy-and-an-icon)
 - [`flow` — a run of steps, joined in order](#flow--a-run-of-steps-joined-in-order)
 - [`connector` — a line joining two placements](#connector--a-line-joining-two-placements)
+- [`prose` — paragraphs at a readable measure](#prose--paragraphs-at-a-readable-measure)
 - [`equation` — one display equation](#equation--one-display-equation)
 - [`rule` — a divider](#rule--a-divider)
 - [`nav` — the deck's sections, with the one you are in marked](#nav--the-decks-sections-with-the-one-you-are-in-marked)
@@ -817,6 +821,10 @@ oval, so the box is reduced to the largest square inside it, positioned by the
 placement's `align`/`anchor`. For the same reason `mask: circle` refuses `fit: contain`
 — that would re-oblong the box to the source's own aspect. Crop to `1:1` instead.
 
+**An animated GIF** goes into the deck unchanged, every frame, whatever `fit:`, `crop:` or
+`mask:` it takes. `render` draws its first frame, and the ink and scrim under `over:` are
+measured on that frame.
+
 **The `scrim` mapping.**
 
 | Field | Default | What it does |
@@ -836,7 +844,7 @@ dark.
 
 The clip is embedded in the deck, and the slide shows its poster frame: in a render, on a
 contact sheet and in a PDF, the poster is what there is to see. The movie is written with a
-click action of its own and nothing that starts it with the slide.
+click action of its own, and nothing starts it with the slide unless `play: auto` does.
 
 | Field | Required | Default | What it does |
 |---|---|---|---|
@@ -844,6 +852,8 @@ click action of its own and nothing that starts it with the slide.
 | `poster` | **yes** | — | The picture the slide shows in the clip's place, a `.png`, `.jpg` or `.jpeg`. Resolved as `src` is. |
 | `alt` | no | — | What a screen reader says in place of the movie. Without it, or `decorative`, `qa` warns. |
 | `decorative` | no | `false` | `true` marks the movie for a screen reader to skip. Refused beside `alt`. |
+| `play` | no | `click` | `click` or `auto`. `auto` writes a step that starts the movie as the slide arrives, ahead of the slide's build and spending none of its clicks, and makes a click on the movie a pause. |
+| `loop` | no | `false` | `true` writes the movie to repeat without end, with either `play`. |
 
 ```yaml
 place:
@@ -857,9 +867,9 @@ place:
 ```
 
 **Take the poster from the clip.** The movie sits whole in its placement at the poster's
-shape, where the placement's `align` and `anchor` put it. Nothing reads the clip, so nothing
-checks that the two shapes agree: a square poster gives a wide clip a square box. A frame of
-the clip usually has its shape, and ffmpeg writes one:
+shape, where the placement's `align` and `anchor` put it. Nothing reads the clip's picture, so
+nothing checks that the two shapes agree: a square poster gives a wide clip a square box. A
+frame of the clip usually has its shape, and ffmpeg writes one:
 
 ```bash
 ffmpeg -i demo.mp4 -frames:v 1 demo-poster.png
@@ -869,9 +879,30 @@ A clip's type is its name's last suffix, and the codec inside is not read. A cli
 `DECKWRIGHT_MAX_VIDEO_MB` (default 50) is refused, since the whole file goes into the deck; one
 clip on several slides is stored once.
 
-**A movie takes part in a build as a picture does.** `animate:` builds it, and a `reveals:`
-may show it. It cannot be the placement a `reveals:` names, nor carry a `goto:`: both write a
-click on the shape, and a movie already has one. There is no `fit`, `crop`, `mask` or `over:`.
+**`play: auto` is for a movie that is there when the slide arrives.** On a slide that builds,
+`animate: none` on its placement keeps it out of the build; one that a click brings in, in the
+build or through a `reveals:`, is refused. Two on one slide start together. The step states how
+long the clip runs, read from the file, so a clip that states no length is refused too.
+
+```yaml
+animate: one_at_a_time
+place:
+  - at: {cols: left-third}
+    bullets: {items: [Drop the file in, Fix what it flags, Import]}
+  - at: {cols: right-two-thirds}
+    animate: none
+    video:
+      src: demo.mp4
+      poster: demo-poster.png
+      alt: The importer running on a 2,000-row file
+      play: auto
+      loop: true
+```
+
+**A movie takes part in a build as a picture does**, unless it is `play: auto`. `animate:`
+builds it, and a `reveals:` may show it. It cannot be the placement a `reveals:` names, nor
+carry a `goto:`: both write a click on the shape, and a movie already has one. There is no
+`fit`, `crop`, `mask` or `over:`.
 
 ### `document` — a real markdown file, rendered
 
@@ -928,8 +959,8 @@ this is a *fan*, every branch leaving the same point at once.
 | `weight` | no | `1.0` | Bus stroke as a multiple of the default, `0.5` to `4.0`. |
 
 ```yaml
-title: Invisible side effects
-subtitle: One line of code. None of the right-hand column is visible at the call site.
+title: What one publish sets off
+subtitle: Three things happen after the call returns
 animate: one_at_a_time
 place:
   - at: {cols: full, rows: {from: 0, to: 9}}
@@ -938,7 +969,7 @@ place:
       weight: 2.0
       items:
         - {icon: mail, text: Subscriber digest}
-        - {icon: password, text: Cognito login synchronisation}
+        - {icon: search, text: Search index refresh}
         - {text: A dozen cache invalidations}
 ```
 
@@ -964,12 +995,12 @@ is arguing for.
 | `icon` | no | `schedule` | The glyph between them. A clock for time, a scale for a trade. |
 
 ```yaml
-title: Default to a unit test
+title: Collect it yourself and save a day
 place:
   - at: {cols: full, rows: {from: 0, to: 5}}
     versus:
       icon: schedule
-      left: {value: "2 days", label: the unit stage — it runs in parallel}
+      left: {value: "2 days", label: sent by post}
       right: {value: "1 day", label: collected in person, highlight: true}
 ```
 
@@ -1025,8 +1056,8 @@ from the label, so the render loop cannot verify the one thing the slide is abou
 | `pair` | no | — | A declared pair this block is drawn on. The placement is painted in that pair's background and every label is inked against *it* rather than the slide, which is what lets a light half and a dark half sit on one slide. |
 
 ```yaml
-title: Refactor roadmap
-subtitle: Right is toward the documented architecture; left is away from it
+title: Sorting office, before and after
+subtitle: Right is better; left is worse
 animate: one_at_a_time
 place:
   - at: {cols: full, rows: {from: 0, to: 5}}
@@ -1034,14 +1065,14 @@ place:
       peak: 300
       unit: "%"
       items:
-        - {label: Sorted by hand, value: 271, note: 7 to 26}
-        - {label: Machine passes, value: 92, note: 127 to 244}
+        - {label: Sorted by hand, value: 250, note: 4 to 14}
+        - {label: Machine passes, value: 80, note: 50 to 90}
   - at: {cols: full, rows: {from: 5, to: 9}}
     diverge:
       peak: 300
       pair: inverse
       items:
-        - {label: Misroutes, value: -40, note: 10 to 14}
+        - {label: Misroutes, value: -50, note: 8 to 12}
 ```
 
 Both blocks name the same `peak`, so a bar in the dark half is comparable with one in

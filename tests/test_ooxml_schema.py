@@ -25,7 +25,9 @@ from deckwright.motion import (
     add_transition,
     add_video_nodes,
 )
+from deckwright.motion.read import clicks, self_starting, sequences
 from deckwright.motion.transition import EFFECTS, SPEEDS
+from deckwright.motion.video import Playback
 from tests import ooxml
 
 SCHEMA = ooxml.SCHEMAS / "pml.xsd"
@@ -190,8 +192,7 @@ def test_every_click_sequence_effect_kind_validates(schema, kind):
 @pytest.mark.parametrize("kind", ["fade", "wipeup", "wiperight"])
 @pytest.mark.parametrize("by", ["category", "series", "element", "all"])
 def test_every_chart_build_validates(schema, by, kind):
-    """`bldStep` is required on `<a:chart>`. Every
-    entrance a theme's `datum` role may bind is built the same way."""
+    """Every entrance a theme's `datum` role may bind is built the same way."""
     prs, slide, text, blank, chart = _deck()
     add_chart_build(slide, chart, by, parts=3, kind=kind)
     assert _validate(schema, prs) == []
@@ -242,8 +243,8 @@ def test_two_triggers_onto_one_target_stay_siblings_under_the_root(schema):
     assert {s.getparent().getparent().get("nodeType") for s in seqs} == {"tmRoot"}
 
 
-# PowerPoint for Mac 16's own trigger, saved onto the confirmation kit's deck 04: ids dropped,
-# trigger spid `T`, target spid `R`, and without the `grpId`/`bldP` it adds for a worded target.
+# PowerPoint's own trigger: ids dropped, trigger spid `T`, target spid `R`, and without the
+# `grpId`/`bldP` it adds for a worded target.
 _POWERPOINT_TRIGGER = (
     f'<p:seq xmlns:p="{_PML}" concurrent="1" nextAc="seek">'
     '<p:cTn restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq">'
@@ -282,7 +283,7 @@ def _skeleton(node, spids: dict[str, str]) -> list[tuple[str, tuple[tuple[str, s
 def test_a_trigger_is_shaped_like_powerpoints_own(schema):
     """`cancelBubble`, an `endSync`, a next-condition on the trigger's own click and no
     previous-condition: a click anywhere else on the slide advances it instead of stepping
-    every trigger forward. The shape is PowerPoint's, learned back from its save."""
+    every trigger forward."""
     prs, slide, text, blank, chart = _deck()
     add_click_reveals(slide, [(text, blank)])
 
@@ -375,7 +376,7 @@ def test_a_movie_beside_an_interactive_reveal_validates(schema):
 
 
 def test_a_movie_sits_between_the_main_sequence_and_an_interactive_one(schema):
-    """No slide deckwright writes holds both sequences, so the second is moved in by hand."""
+    """The interactive sequence is moved in by hand, after the main one."""
     prs, slide, text, blank, chart = _deck()
     add_click_reveals(slide, [(text, chart)])
     timing = slide._element.find(qn("p:timing"))
@@ -411,6 +412,235 @@ def test_two_movies_validate_with_no_id_used_twice(schema, built):
     root, _ = _root_list(prs)
     targets = [v.find(f".//{{{_PML}}}spTgt").get("spid") for v in root.iter(f"{{{_PML}}}video")]
     assert targets == [str(blank), str(chart)]
+
+
+# PowerPoint's own timing for a movie set to start automatically and loop: ids dropped, the
+# movie's spid `M`, the clip 4.2 seconds long.
+_CLICKED = '<p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="M"/></p:tgtEl></p:cond>'
+_AT_ONCE = '<p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+_POWERPOINT_MOVIE = (
+    f'<p:childTnLst xmlns:p="{_PML}">'
+    '<p:seq concurrent="1" nextAc="seek"><p:cTn dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+    '<p:par><p:cTn fill="hold"><p:stCondLst><p:cond delay="indefinite"/>'
+    '<p:cond evt="onBegin" delay="0"><p:tn/></p:cond></p:stCondLst><p:childTnLst>'
+    f'<p:par><p:cTn fill="hold">{_AT_ONCE}<p:childTnLst>'
+    '<p:par><p:cTn presetID="1" presetClass="mediacall" presetSubtype="0" fill="hold" '
+    f'nodeType="afterEffect">{_AT_ONCE}<p:childTnLst>'
+    '<p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn dur="4200" fill="hold"/>'
+    '<p:tgtEl><p:spTgt spid="M"/></p:tgtEl></p:cBhvr></p:cmd>'
+    "</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"
+    "</p:childTnLst></p:cTn>"
+    '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+    '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>'
+    "</p:seq>"
+    '<p:video><p:cMediaNode vol="80000"><p:cTn repeatCount="indefinite" fill="hold" display="0">'
+    '<p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>'
+    '<p:tgtEl><p:spTgt spid="M"/></p:tgtEl></p:cMediaNode></p:video>'
+    '<p:seq concurrent="1" nextAc="seek">'
+    '<p:cTn restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq">'
+    f'<p:stCondLst>{_CLICKED}</p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync>'
+    f'<p:childTnLst><p:par><p:cTn fill="hold">{_AT_ONCE}<p:childTnLst>'
+    f'<p:par><p:cTn fill="hold">{_AT_ONCE}<p:childTnLst>'
+    '<p:par><p:cTn presetID="2" presetClass="mediacall" presetSubtype="0" fill="hold" '
+    f'nodeType="clickEffect">{_AT_ONCE}<p:childTnLst>'
+    '<p:cmd type="call" cmd="togglePause"><p:cBhvr><p:cTn dur="1" fill="hold"/>'
+    '<p:tgtEl><p:spTgt spid="M"/></p:tgtEl></p:cBhvr></p:cmd>'
+    "</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"
+    f"</p:childTnLst></p:cTn><p:nextCondLst>{_CLICKED}</p:nextCondLst></p:seq>"
+    "</p:childTnLst>"
+)
+
+
+def _begins_with(root) -> tuple[str, str]:
+    """The id the main sequence's first step waits on, and the main sequence's own."""
+    main = root.find(f"{{{_PML}}}seq/{{{_PML}}}cTn[@nodeType='mainSeq']")
+    first = main.find(f"{{{_PML}}}childTnLst/{{{_PML}}}par/{{{_PML}}}cTn/{{{_PML}}}stCondLst")
+    return first.find(f"{{{_PML}}}cond/{{{_PML}}}tn").get("val"), main.get("id")
+
+
+def _played(root) -> list[tuple[str, str, str, str]]:
+    """Each movie command as its effect's place in the step, its call, its target and its length."""
+    return [
+        (
+            el.get("nodeType"),
+            (cmd := el.find(f".//{{{_PML}}}cmd")).get("cmd"),
+            cmd.find(f".//{{{_PML}}}spTgt").get("spid"),
+            cmd.find(f".//{{{_PML}}}cTn").get("dur"),
+        )
+        for el in root.iter(f"{{{_PML}}}cTn")
+        if el.get("presetClass") == "mediacall"
+    ]
+
+
+def test_a_movie_that_starts_with_its_slide_is_shaped_like_powerpoints_own(schema):
+    prs, slide, text, blank, chart = _deck()
+    add_video_nodes(slide, [blank], {blank: Playback(auto_ms=4200, loop=True)})
+    assert _validate(schema, prs) == []
+    root, order = _root_list(prs)
+    assert order == ["seq mainSeq", "video", "seq interactiveSeq"]
+    begins, main = _begins_with(root)
+    assert begins == main
+    for named in root.iter(f"{{{_PML}}}tn"):
+        del named.attrib["val"]
+    expected = etree.fromstring(_POWERPOINT_MOVIE)
+    assert _skeleton(root, {str(blank): "M"}) == _skeleton(expected, {})
+
+
+def _sequence(slide, text, chart):
+    add_click_sequence(slide, [[text], [chart]])
+
+
+def _reveal(slide, text, chart):
+    add_click_reveals(slide, [(text, chart)])
+
+
+def _chart_build(slide, text, chart):
+    add_chart_build(slide, chart, "category", parts=3, then=[[text]])
+
+
+@pytest.mark.parametrize(
+    "build, order, spent",
+    [
+        (_sequence, ["seq mainSeq", "video", "seq interactiveSeq"], 2),
+        (_reveal, ["seq mainSeq", "video", "seq interactiveSeq", "seq interactiveSeq"], 0),
+        (_chart_build, ["seq mainSeq", "video", "seq interactiveSeq"], 5),
+    ],
+    ids=["a click sequence", "an interactive reveal", "a chart build"],
+)
+def test_a_movies_start_is_the_first_step_beside_a_build_and_spends_no_click(
+    schema, build, order, spent
+):
+    prs, slide, text, blank, chart = _deck()
+    build(slide, text, chart)
+    before = copy.deepcopy(_root_list(prs)[0])
+    add_video_nodes(slide, [blank], {blank: Playback(auto_ms=1000)})
+    assert _validate(schema, prs) == []
+    root, found = _root_list(prs)
+    assert found == order
+    begins, main = _begins_with(root)
+    assert begins == main
+    assert clicks(before) == clicks(root) == spent
+    assert _played(root) == [
+        ("afterEffect", "playFrom(0.0)", str(blank), "1000"),
+        ("clickEffect", "togglePause", str(blank), "1"),
+    ]
+    assert _played(root[-1]) == _played(root)[1:]
+    timing = etree.fromstring(_slide_xml(prs)).find(f"{{{_PML}}}timing")
+    assert len(set(_ids(timing))) == len(_ids(timing))
+
+
+def test_a_movies_own_pause_is_no_trigger_and_any_other_click_is():
+    def read(change=lambda root: None):
+        root = etree.fromstring(_POWERPOINT_MOVIE.replace('spid="M"', 'spid="7"'))
+        change(root[-1])
+        return sequences(root)
+
+    def on_another_shape(pause):
+        for listen in pause.iter(f"{{{_PML}}}cond"):
+            for target in listen.iter(f"{{{_PML}}}spTgt"):
+                target.set("spid", "8")
+
+    def restarts(pause):
+        next(pause.iter(f"{{{_PML}}}cmd")).set("cmd", "playFrom(0.0)")
+
+    def also_shows(pause):
+        effect = pause.find(f".//{{{_PML}}}cTn[@presetClass]/..")
+        shown = copy.deepcopy(effect)
+        shown.find(f"{{{_PML}}}cTn").set("presetClass", "entr")
+        shown.find(f".//{{{_PML}}}spTgt").set("spid", "9")
+        shown.find(f".//{{{_PML}}}cmd").tag = f"{{{_PML}}}set"
+        effect.addnext(shown)
+
+    def does_nothing(pause):
+        effect = pause.find(f".//{{{_PML}}}cTn[@presetClass]/..")
+        effect.getparent().remove(effect)
+
+    assert read() == ([], set())
+    assert read(on_another_shape) == ([(8, set())], set())
+    assert read(restarts) == ([(7, set())], set())
+    assert read(also_shows) == ([(7, {9})], set())
+    assert read(does_nothing) == ([(7, set())], set())
+
+
+@pytest.mark.parametrize("build", [_sequence, _reveal], ids=["a click sequence", "a reveal"])
+def test_a_movie_a_click_brings_in_does_not_read_as_starting_with_its_slide(build):
+    prs, slide, text, blank, chart = _deck()
+    build(slide, text, chart)
+    plays = {blank: Playback(auto_ms=1000), chart: Playback(auto_ms=1000)}
+    add_video_nodes(slide, [blank, chart], plays)
+    assert self_starting(_root_list(prs)[0]) == {blank}
+
+
+@pytest.mark.parametrize("built", [False, True], ids=["alone", "beside a build"])
+def test_two_movies_that_start_with_their_slide_share_one_step(schema, built):
+    prs, slide, text, blank, chart = _deck()
+    if built:
+        add_click_sequence(slide, [[text]])
+    plays = {blank: Playback(auto_ms=1000), chart: Playback(auto_ms=2500)}
+    add_video_nodes(slide, [blank, chart], plays)
+    assert _validate(schema, prs) == []
+    root, order = _root_list(prs)
+    assert order == ["seq mainSeq", "video", "video", "seq interactiveSeq", "seq interactiveSeq"]
+    assert _played(root) == [
+        ("afterEffect", "playFrom(0.0)", str(blank), "1000"),
+        ("withEffect", "playFrom(0.0)", str(chart), "2500"),
+        ("clickEffect", "togglePause", str(blank), "1"),
+        ("clickEffect", "togglePause", str(chart), "1"),
+    ]
+    steps = root[0].findall(f"{{{_PML}}}cTn/{{{_PML}}}childTnLst/{{{_PML}}}par")
+    assert len(steps) == 1 + built
+    timing = etree.fromstring(_slide_xml(prs)).find(f"{{{_PML}}}timing")
+    assert len(set(_ids(timing))) == len(_ids(timing))
+
+
+def test_a_movie_that_only_loops_differs_by_its_repeat_count(schema):
+    trees = []
+    for plays in (None, {}, {"blank": Playback(loop=True)}):
+        prs, slide, text, blank, chart = _deck()
+        add_video_nodes(slide, [blank], plays and {blank: plays["blank"]})
+        assert _validate(schema, prs) == []
+        trees.append(_root_list(prs)[0])
+    plain, empty, looped = trees
+    assert etree.tostring(plain) == etree.tostring(empty)
+    node = looped.find(f".//{{{_PML}}}cMediaNode/{{{_PML}}}cTn")
+    assert node.attrib.pop("repeatCount") == "indefinite"
+    assert etree.tostring(looped) == etree.tostring(plain)
+
+
+def test_a_movies_start_is_read_only_where_it_plays_as_the_slide_arrives():
+    """A step that waits for a click, one that starts late, a call that is no start, and a node
+    with no start conditions at all, each read off PowerPoint's own tree."""
+
+    def read(change=lambda root: None):
+        root = etree.fromstring(_POWERPOINT_MOVIE.replace('spid="M"', 'spid="7"'))
+        change(root)
+        return self_starting(root)
+
+    def at(root, path):
+        return root.find(path, {"p": _PML})
+
+    step = ".//p:cond[@evt='onBegin']/../../p:childTnLst/p:par/p:cTn"
+    effect = ".//p:cTn[@nodeType='afterEffect']"
+
+    def drop(path):
+        return lambda root: at(root, path).getparent().remove(at(root, path))
+
+    def outside_any_step(root):
+        steps = at(root, ".//p:cTn[@nodeType='mainSeq']/p:childTnLst")
+        steps[0] = at(root, f"{effect}/..")
+
+    main = ".//p:cTn[@nodeType='mainSeq']"
+    assert read() == {7}
+    assert read(outside_any_step) == set()
+    assert read(lambda r: at(r, main).set("nodeType", "interactiveSeq")) == set()
+    assert read(drop(".//p:cond[@evt='onBegin']")) == set()
+    assert read(lambda r: at(r, f"{step}/p:stCondLst/p:cond").set("delay", "500")) == set()
+    assert read(lambda r: at(r, f"{effect}/p:stCondLst/p:cond").set("delay", "500")) == set()
+    assert read(lambda r: at(r, ".//p:cmd").set("cmd", "playFrom(4.0)")) == set()
+    assert read(drop(f"{step}/p:stCondLst")) == set()
+    assert read(drop(f"{effect}/p:stCondLst")) == set()
+    assert read(drop(".//p:cmd//p:tgtEl")) == set()
+    assert read(lambda r: setattr(at(r, ".//p:cmd"), "tag", f"{{{_PML}}}set")) == set()
 
 
 def test_the_gate_catches_a_video_node_with_no_target(schema):

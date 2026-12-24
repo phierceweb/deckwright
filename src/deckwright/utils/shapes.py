@@ -29,6 +29,20 @@ ALIGNS = tuple(ALIGN)
 ANCHORS = tuple(ANCHOR)
 
 
+def solid_srgb(properties) -> str | None:
+    """The explicit RGB an ``a:solidFill`` under ``properties`` paints, or None.
+
+    An RGB carrying a modifier (alpha, lumMod, tint) renders as another colour, so it is None.
+    """
+    if properties is None:
+        return None
+    fill = properties.find(qn("a:solidFill"))
+    colour = fill.find(qn("a:srgbClr")) if fill is not None else None
+    if colour is None or len(colour):
+        return None
+    return colour.get("val", "").upper() or None
+
+
 def solid(shape, color: RGBColor, line: RGBColor | None = None) -> None:
     """Give ``shape`` a solid fill (optional 1pt line, else none) and drop the theme's effects."""
     shape.fill.solid()

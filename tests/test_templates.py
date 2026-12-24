@@ -1,8 +1,7 @@
 """Drive every brand template you have through every capability.
 
 The set is whatever `.pptx` files live in the theme directory — the same ones your decks
-name with `theme:`. That makes this guard exactly as strong as the diversity of what is
-there, which is a fact to read at runtime rather than a number to write down here.
+name with `theme:`.
 
 `templates/` is gitignored, so this module skips where it is empty, and it never runs in
 CI."""
@@ -26,11 +25,10 @@ from deckwright.conform.sample import is_sample
 from deckwright.qa.package import check_package
 from deckwright.theme import load_theme
 from tests.ooxml import PACKAGE_ROOTS, validate_deck
+from tests.recolour import filled, paint, theme_hexes
 
 SAMPLES = pathlib.Path(__file__).resolve().parents[1] / "templates"
-# The aspect is exactly what a fixed percentage stops fitting at, so a -4-3 file earns its
-# own run rather than being folded into its 16:9 twin; a generated `deckwright sample` is
-# refused by its own docProps mark, since it varies in nothing.
+# A generated `deckwright sample` is left out: it varies in nothing.
 TEMPLATES = (
     sorted(p for p in SAMPLES.glob("*.pptx") if not is_sample(p)) if SAMPLES.is_dir() else []
 )
@@ -48,8 +46,7 @@ def _required_templates() -> int:
 
 
 def test_the_template_set_is_as_large_as_this_run_requires():
-    """Skipped along with the rest when there are no templates at all — the runbook says to
-    run this on a machine holding them. What it catches is a set that is present but thin."""
+    """Catches a set that is present but thin; skipped with the rest when there is none."""
     required = _required_templates()
     if not required:
         pytest.skip(f"{_MIN_ENV_VAR} unset — any number of templates is accepted")
@@ -100,8 +97,7 @@ def _scheme_of(built) -> dict[str, str]:
 
     from deckwright.theme.clrscheme import parse_color_scheme, read_theme_xml
 
-    # Through the theme's own pointer, which is how the loader reaches it — nothing
-    # copies the binary any more, so a hardcoded layout here would be a second guess.
+    # Through the theme's own pointer, which is how the loader reaches it.
     theme_path = pathlib.Path(built.theme)
     declared = yaml.safe_load(theme_path.read_text())["template"]
     master = Presentation(str((theme_path.parent / declared).resolve())).slide_masters[0]
@@ -161,6 +157,60 @@ def test_the_deck_it_produced_can_be_read_back(built):
     drift = read_back(built.deck)
     assert drift.edited is False
     assert drift.changes == (), f"{built.template}: {drift.changes[:5]}"
+
+
+def test_what_is_filled_by_hand_in_a_brand_accent_comes_back_in_that_colour(built, tmp_path):
+    """A table's body, a card and an icon, filled by the theme colour's name, read from the file
+    alone and built again: each holds the hex that name has in the slide's own theme part."""
+    from pptx import Presentation
+
+    from deckwright.compile import build_deck
+    from deckwright.spec.draft import draft_spec
+    from deckwright.spec.extract import harvest
+
+    pairs = load_theme(built.theme).palette.pairs
+    bind = _derived(built).get("bind", {})
+    accents = [str(bind[role]) for role in sorted(bind) if role in pairs]
+    accents = [slot for slot in accents if slot.startswith("accent")]
+    if not accents:
+        pytest.skip(f"{built.template}: no pair of the theme is on one of the template's accents")
+
+    table = {"header": ["Item", "Cost"], "rows": [["Rope", "4"], ["Lamp", "9"]]}
+    left, right = {"at": {"cols": "left-half"}}, {"at": {"cols": "right-half"}}
+    slides = [
+        {"title": "Costs", "place": [{"at": {"cols": "full"}, "table": table}]},
+        {"title": "Kit", "place": [left | {"card": {"heading": "Rope"}}]},
+        {"title": "Kit", "place": [right | {"icon": {"name": "check"}}]},
+    ]
+    spec = tmp_path / "t.deck.yaml"
+    head = {"theme": str(built.theme), "title": "T", "out": "out/T.pptx"}
+    spec.write_text(yaml.safe_dump_all([head, *slides * len(accents)], sort_keys=False))
+    deck = build_deck(spec).deck
+
+    def parts(slide) -> list:
+        for shape in slide.shapes:
+            if shape.has_table:
+                body = list(shape.table.rows)[1:]
+                return [cell._tc.get_or_add_tcPr() for row in body for cell in row.cells]
+            if shape.name.endswith((".card#1", ".icon#1")):
+                return [shape._element.spPr]
+        return []
+
+    prs = Presentation(str(deck))
+    slots = [slot for slot in accents for _ in slides]
+    hexes = [theme_hexes(s)[slot] for s, slot in zip(prs.slides, slots, strict=True)]
+    for slide, slot in zip(prs.slides, slots, strict=True):
+        for properties in parts(slide):
+            paint(properties, slot)
+    prs.save(str(deck))
+
+    text = draft_spec(harvest(deck), title="T", theme=str(built.theme), out="out/Again.pptx").text
+    assert "; name a" not in text
+    again = tmp_path / "again.deck.yaml"
+    again.write_text(text)
+    rebuilt = [parts(slide) for slide in Presentation(str(build_deck(again).deck)).slides]
+    assert [len(found) for found in rebuilt] == [4, 1, 1] * len(accents)
+    assert [{filled(p) for p in found} for found in rebuilt] == [{rgb} for rgb in hexes]
 
 
 def test_powerpoint_would_open_what_the_build_saved(built):
@@ -280,9 +330,7 @@ def test_a_template_that_paints_a_picture_has_its_pixels_read_not_its_page_role(
         for shape in slide.get("shapes", [])
         if shape.get("bg")
     }
-    # The samples are compared with each other, never with the palette: `derive` seeds `page` from
-    # the same flattening of the same artwork, so the better the code agrees with itself the more
-    # certainly every sample is also a declared role.
+    # Compared with each other, never with the palette: `derive` seeds `page` from the same artwork.
     assert len(papers) > 1, (
         f"{built.template}: every slide recorded the same background {papers} — the "
         f"master's picture was never sampled, only its page role read"
@@ -333,9 +381,7 @@ def test_nothing_escapes_the_rect_it_was_placed_in(built):
 
 
 def test_nothing_intrudes_on_a_region_the_brand_reserves(built):
-    """Only meaningful for a template onboarded with a tuned sidecar: `derive` emits no `reserve:`,
-    and `check_reserved` returns `[]` for a theme declaring none. Skipped rather than left green so
-    the gap is visible; the check itself is covered in `tests/qa/test_geometry_bounds.py`."""
+    """Skipped where the theme declares no `reserve:`, for which `check_reserved` returns `[]`."""
     import json
 
     theme = load_theme(built.theme)
@@ -605,3 +651,27 @@ def test_no_built_slide_keeps_a_placeholder_nobody_filled(built):
         if ph.get("type") != "title"
     ]
     assert left == [], f"{built.template}: {left[:3]}"
+
+
+def test_every_run_says_what_language_it_is_in(built):
+    """The corpus deck is `lang: en-GB`; its Chinese, Japanese and Korean words say their own."""
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    from deckwright.utils._cjk import is_han, is_hangul, is_kana
+
+    wrong, seen = [], 0
+    for n, slide in enumerate(Presentation(str(built.deck)).slides, start=1):
+        trees = [slide.shapes._spTree]
+        if slide.has_notes_slide:
+            trees.append(slide.notes_slide.notes_text_frame._txBody)
+        for run in (r for tree in trees for r in tree.iter(qn("a:r"), qn("a:fld"))):
+            text, properties = run.findtext(qn("a:t")), run.find(qn("a:rPr"))
+            if not text:
+                continue
+            seen += 1
+            said = None if properties is None else properties.get("lang")
+            other = any(is_han(c) or is_kana(c) or is_hangul(c) for c in text)
+            if said is None or (said == "en-GB") is other:
+                wrong.append((n, text, said))
+    assert seen and wrong == [], f"{built.template}: {wrong[:5]}"

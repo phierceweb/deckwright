@@ -40,7 +40,8 @@ _STATED = {
     "panel": ("pair",),
     "icon": ("ink", "alt", "decorative"),
     "image": ("alt", "decorative"),
-    "video": ("alt", "decorative"),
+    "video": ("alt", "decorative", "play", "loop"),
+    "chart": ("alt", "decorative"),
     "equation": ("alt", "decorative"),
 }
 # Fields holding words: once the file's words are the build's, the spec's way of writing them
@@ -160,12 +161,12 @@ def supply(
         return Supplied(body, note)
     named = kept.id if morph else None
     if merged[0] != body:
-        body, note = merged
+        note = merged[1]
     elif note is None and (
         named or (kept.align, kept.anchor) != ("left", "top") or (kept.bleed and not bled)
     ):
         note = FROM_SPEC
-    return Supplied(body, note, named, kept.align, kept.anchor, kept.bleed)
+    return Supplied(merged[0], note, named, kept.align, kept.anchor, kept.bleed)
 
 
 def _unchanged(shapes: list[Any], texts: dict[str, str]) -> bool:

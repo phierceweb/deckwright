@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import copy
 import re
 
 import pytest
 import yaml
+from PIL import Image
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+from pptx.opc.package import Part
+from pptx.opc.packuri import PackURI
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls, qn
+from pptx.parts.slide import SlideMasterPart
 
 from deckwright.compile import build_deck
 from deckwright.compile.readback import read_back
 from deckwright.spec.draft import draft_spec, render_markdown
 from deckwright.spec.extract import harvest
+from tests.recolour import paint, paint_words, recolour
 
 SOURCE = r"""theme: testtheme
 title: Source
@@ -232,8 +243,6 @@ def test_a_morph_placement_that_triggers_a_reveal_is_given_the_id_it_is_named_by
 
 def test_a_placement_after_a_gap_keeps_the_number_it_was_drawn_under(source, tmp_path):
     """Delete the first card by hand: the second is still `p2`, so the draft names it."""
-    from pptx import Presentation
-
     prs = Presentation(str(source.deck))
     tree = prs.slides[0].shapes._spTree
     for shape in list(prs.slides[0].shapes):
@@ -702,14 +711,13 @@ def _pictures_draft(tmp_path, spec_text):
 
 
 def test_an_over_line_on_another_rung_comes_back_on_it_and_rebuilds_with_no_drift(tmp_path):
-    """Drafted at the default rung, a caption line rebuilt 14pt → 34pt."""
     built, drafted = _pictures_draft(
         tmp_path,
         PICTURES.replace(
             "over: [Words on it]", "over: [{text: Small, rung: caption}, Words on it]"
         ),
     )
-    # Two lines share one frame; recorded once each, the unedited deck read back as edited.
+    # Two lines share one frame, so the frame's words are both of them.
     assert read_back(built.deck, manifest=built.manifest).changes == ()
     (slide,) = [d for d in yaml.safe_load_all(drafted.text) if isinstance(d, dict)][1:]
     assert slide["place"][0]["image"]["over"] == [
@@ -791,7 +799,6 @@ def _title_treatments(tmp_path, extra=""):
 
 
 def test_a_slides_chrome_overrides_come_back_and_rebuild_where_they_were(tmp_path):
-    """The tour's slide 1 drifted `moved` and `restyled` on its chrome and nowhere else."""
     built = _title_treatments(tmp_path, "---\ntitle: Only a title\n")
     drafted = draft_spec(harvest(built.deck), title="Draft", theme="base")
     slides = [d for d in yaml.safe_load_all(drafted.text) if isinstance(d, dict)][1:]
@@ -882,3 +889,482 @@ def test_a_still_placement_a_title_built_last_and_a_chart_then_its_claim_round_t
     )
     rebuilt = build_deck(again / "d.deck.yaml").deck
     assert read_back(rebuilt, manifest=built.manifest).changes == ()
+
+
+_BARS = "{kind: column, data: [{category: Q1, value: 1}, {category: Q2, value: 2}]"
+
+
+@pytest.mark.parametrize(
+    ("placement", "said"),
+    [
+        (f"chart: {_BARS}, alt: Revenue by quarter}}", {"alt": "Revenue by quarter"}),
+        (f"chart: {_BARS}, decorative: true}}", {"decorative": True}),
+        (f"chart: {_BARS}}}", {}),
+        ("card: {heading: H, icon: target, alt: A target}", {"alt": "A target"}),
+        ("card: {heading: H, icon: target, decorative: true}", {"decorative": True}),
+        ("card: {heading: H, icon: target, alt: A target, ghost: star}", {"alt": "A target"}),
+        ("card: {heading: H, icon: target}", {}),
+        ("card: {heading: H, ghost: target}", {}),
+        ("card: {heading: H, icon: mark.png}", {}),
+        ("card: {heading: H, icon: mark.png, alt: Our mark}", {}),
+    ],
+)
+def test_a_figures_description_is_read_from_the_file_alone(tmp_path, placement, said):
+    """A card says it of its icon, so one whose icon is not drafted says nothing."""
+    Image.new("RGB", (64, 64), (20, 20, 20)).save(tmp_path / "mark.png")
+    spec = tmp_path / "said.deck.yaml"
+    head = "theme: base\ntitle: Said\nout: out/{}.pptx\n---\ntitle: T\nplace:\n"
+    spec.write_text(f"{head.format('Said')}  - at: {{cols: full}}\n    {placement}\n")
+    content = harvest(build_deck(spec).deck)
+    text = draft_spec(content, title="Said", theme="base", out="out/Again.pptx").text
+    entry = list(yaml.safe_load_all(text))[1]["place"][0]
+    component = placement.split(":")[0]
+    fields = entry[component]
+    assert {k: fields[k] for k in ("alt", "decorative") if k in fields} == said
+    transcript = render_markdown(content, title="t")
+    line = f"*alt text on chart: {said.get('alt')}*"
+    assert (line in transcript) is (component == "chart" and "alt" in said)
+
+    again = tmp_path / "again.deck.yaml"
+    again.write_text(text)
+    build_deck(again)
+
+
+_WORDED = {"header": ["A", "B"], "rows": [["1", "2"], ["3", "4"]]}
+
+
+def _text(
+    tmp_path, body, *, slide=None, edit=None, built="base", theme="base", manifest=True
+) -> str:
+    """The draft of a deck holding ``body`` on a slide of its own, changed by ``edit``. It
+    builds."""
+    Image.new("RGB", (64, 36), (40, 90, 160)).save(tmp_path / "sea.png")
+    spec = tmp_path / "t.deck.yaml"
+    head = {"theme": built, "title": "T", "out": "out/T.pptx"}
+    at = {"cols": "full", "rows": "top-half"}
+    placed = {"title": "T", **(slide or {}), "place": [{"at": at, **body}]}
+    spec.write_text(yaml.safe_dump_all([head, placed], sort_keys=False))
+    built = build_deck(spec)
+    if edit is not None:
+        prs = Presentation(str(built.deck))
+        edit(prs.slides[0])
+        prs.save(str(built.deck))
+    if not manifest:
+        built.manifest.unlink()
+    text = draft_spec(harvest(built.deck), title="T", theme=theme, out="out/Again.pptx").text
+    again = tmp_path / "again.deck.yaml"
+    again.write_text(text)
+    build_deck(again)
+    return text
+
+
+def _table_text(tmp_path, table, *, edit=None, **how) -> str:
+    def on_slide(slide):
+        edit(next(s.table for s in slide.shapes if s.has_table))
+
+    return _text(tmp_path, {"table": table}, edit=on_slide if edit else None, **how)
+
+
+def _table(tmp_path, table, **how) -> dict:
+    return _the_table(_table_text(tmp_path, table, **how))
+
+
+def _the_table(text: str) -> dict:
+    return _body(text)["table"]
+
+
+def _body(text: str) -> dict:
+    (entry,) = list(yaml.safe_load_all(text))[1]["place"]
+    return {k: v for k, v in entry.items() if k in ("table", "card", "panel", "icon")}
+
+
+def _remarks(text: str, component: str = "table") -> list[str]:
+    said = f"# s1.p1.{component}: "
+    return [line.removeprefix(said) for line in text.splitlines() if line.startswith(said)]
+
+
+@pytest.mark.parametrize("manifest", [True, False], ids=["manifest", "no-manifest"])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"head_pair": "accent-1", "body_pair": "surface", "color": "line", "weight": 1.5},
+        {"head_pair": "inverse", "body_pair": "page-muted", "color": "accent-2", "weight": 0.5},
+        {"body_pair": "page", "rules": "grid", "color": "accent-3"},
+        {"body_pair": "page-muted", "rows": [["", "1"], ["", "2"]]},
+        {"rules": "none", "body_pair": "accent-4"},
+        {"rules": "none"},
+        {},
+    ],
+)
+def test_a_tables_colours_come_back_by_the_names_its_theme_has_for_them(tmp_path, fields, manifest):
+    table = _WORDED | fields
+    assert _table(tmp_path, table, manifest=manifest) == table
+
+
+@pytest.mark.parametrize(
+    "slide",
+    [
+        {},
+        {"background": "inverse"},
+        {"background": "accent-1"},
+        {"background": {"image": "sea.png"}},
+    ],
+    ids=["page", "inverse", "accent-1", "picture"],
+)
+def test_what_a_table_is_drawn_in_with_nothing_written_is_not_drafted(tmp_path, slide):
+    assert _table(tmp_path, _WORDED, slide=slide) == _WORDED
+
+
+def test_a_rule_the_build_drew_in_the_slides_own_ink_is_not_drafted(tmp_path):
+    """On a mid grey neither ``line`` nor ``muted`` clears 3:1, so the ink is what it picks."""
+    grey = tmp_path / "grey.yaml"
+    grey.write_text(yaml.safe_dump({"name": "grey", "bind": {"accent-1": "8A8F99"}}))
+    slide = {"background": "accent-1"}
+    assert _table(tmp_path, _WORDED, slide=slide, built=str(grey), theme=str(grey)) == _WORDED
+
+
+def test_a_rule_in_a_colour_another_slide_would_be_given_is_drafted(tmp_path):
+    """The build rules a table in ``muted`` on the page and in ``line`` on ``inverse``."""
+    assert "color" not in _table(tmp_path, _WORDED | {"color": "muted"})
+    inverse = _table(tmp_path, _WORDED | {"color": "muted"}, slide={"background": "inverse"})
+    assert inverse["color"] == "muted"
+
+
+def test_a_banded_table_drafts_the_pair_under_its_bands(tmp_path):
+    rows = [["1", "2"], ["3", "4"]]
+    bare = _table(tmp_path, {"rows": rows, "banding": True})
+    assert bare == {"rows": rows}
+    painted = _table(tmp_path, {"rows": rows, "banding": True, "body_pair": "surface"})
+    assert painted == {"rows": rows, "body_pair": "surface"}
+
+
+@pytest.mark.parametrize(
+    ("table", "read"),
+    [
+        ({"rows": [["0", "1", "2"]]}, None),
+        ({"rows": [["0", "1"]], "body_pair": "surface", "rules": "grid", "color": "line"}, None),
+        ({"rows": [["1", "2"], ["3", "4"], ["5", "6"]]}, None),
+        ({"rows": [["", ""], ["3", "4"]]}, None),
+        ({"header": ["", "B"], "rows": [["1", "2"]]}, None),
+        ({"rows": [[{"text": "1", "emphasis": True}, "2"], ["3", "4"]]}, [["1", "2"], ["3", "4"]]),
+        ({"rows": [[{"text": "1", "emphasis": True}]]}, [["1"]]),
+    ],
+    ids=["one-row", "one-row-ruled", "three-rows", "wordless", "part-worded", "one-bold", "alone"],
+)
+def test_a_tables_first_row_is_its_header_only_where_it_is_bold_over_another(tmp_path, table, read):
+    assert _table(tmp_path, table) == (table if read is None else {"rows": read})
+
+
+def test_a_table_with_cells_in_pairs_of_their_own_is_drafted_in_what_most_are_painted(tmp_path):
+    def own(text, pair):
+        return {"text": text, "pair": pair}
+
+    blue = [own("1", "accent-2"), own("2", "accent-2")]
+    table = {
+        "header": [own("A", "accent-1"), "B", "C"],
+        "rows": [[*blue, "3"], ["4", "5", "6"], ["7", "8", "9"], ["10", "11", "12"]],
+        "body_pair": "surface",
+    }
+    read = _table(tmp_path, table)
+    assert "head_pair" not in read and read["body_pair"] == "surface"
+
+
+def _painted_by_hand(table) -> None:
+    for cell in table.rows[0].cells:
+        cell.fill.fore_color.rgb = RGBColor(0x12, 0x34, 0x56)
+
+
+def _ruled_by_hand(**changes):
+    """Give every rule a width in points, or a colour in place of its own."""
+
+    def edit(table) -> None:
+        for line in list(table._tbl.iter(qn("a:lnB"))):
+            if "points" in changes:
+                line.set("w", str(12700 * changes["points"]))
+            if "fill" in changes:
+                line.replace(line[0], parse_xml(changes["fill"].format(nsdecls("a"))))
+
+    return edit
+
+
+_FILLED = "<a:solidFill {}>%s</a:solidFill>"
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        _painted_by_hand,
+        _ruled_by_hand(fill=_FILLED % '<a:srgbClr val="FFFFFF"/>'),
+        _ruled_by_hand(fill=_FILLED % '<a:srgbClr val="123456"/>'),
+        _ruled_by_hand(fill=_FILLED % '<a:schemeClr val="accent2"/>'),
+        _ruled_by_hand(points=20),
+        _ruled_by_hand(points=0),
+    ],
+    ids=[
+        "head",
+        "rule-white-on-white",
+        "rule-unnamed",
+        "rule-in-a-scheme-colour",
+        "rule-too-heavy",
+        "rule-of-no-width",
+    ],
+)
+def test_what_the_theme_has_no_name_for_or_a_build_would_refuse_is_left_out(tmp_path, edit):
+    """White is ``page``, and a rule in it on the page is one the build refuses."""
+    assert _table(tmp_path, _WORDED, edit=edit) == _WORDED
+
+
+_HEAD, _BODY = (0,), (1, 2)
+
+
+def _by_hand(rows, **paints):
+    return lambda table: recolour(table, rows, **paints)
+
+
+@pytest.mark.parametrize(
+    ("edit", "read"),
+    [
+        (_by_hand(_BODY, fill="12161B"), {"body_pair": "inverse"}),
+        (_by_hand(_HEAD, fill="12161B"), {"head_pair": "inverse"}),
+        (_by_hand(_BODY, fill="12161b"), {"body_pair": "inverse"}),
+        (_by_hand(_BODY, fill="bg1"), {"body_pair": "page"}),
+        (_by_hand(_BODY, fill="lt1"), {"body_pair": "page"}),
+        (_by_hand(_HEAD, fill="bg1"), {"head_pair": "page"}),
+        (_by_hand(_BODY, fill="bg1", words="5F6672"), {"body_pair": "page-muted"}),
+        (_by_hand(_BODY, fill="bg1", words="ABCDEF"), {"body_pair": "page"}),
+        (_by_hand(_HEAD, fill="F2F4F7", words="ABCDEF"), {}),
+    ],
+    ids=[
+        "body",
+        "header",
+        "lower-case",
+        "theme-colour",
+        "theme-slot",
+        "header-theme-colour",
+        "words-of-one-pair",
+        "words-of-none",
+        "the-default-header",
+    ],
+)
+def test_a_fill_put_on_a_table_by_hand_names_its_pair(tmp_path, edit, read):
+    """The words choose only between pairs that share the fill, and where they were left alone
+    they are still in the old pair's ink."""
+    text = _table_text(tmp_path, _WORDED, edit=edit)
+    assert _the_table(text) == _WORDED | read
+    assert _remarks(text) == []
+
+
+def test_words_in_one_of_the_themes_colours_choose_between_pairs_of_one_fill(tmp_path):
+    """The deck's own ``accent2`` is C0504D, which this theme sets its muted words in."""
+    red = tmp_path / "red.yaml"
+    red.write_text(yaml.safe_dump({"name": "red", "bind": {"muted": "C0504D"}}))
+    edit = _by_hand(_BODY, fill="bg1", words="accent2")
+    table = _table(tmp_path, _WORDED, edit=edit, built=str(red), theme=str(red))
+    assert table["body_pair"] == "page-muted"
+
+
+def _behind_another_master(table) -> None:
+    """Put a master whose white is 12161B ahead of the slide's own, and fill the body in white."""
+    deck = table.part.package.presentation_part
+    own = deck.presentation.slide_masters[0].part
+    theme = own.part_related_by(RT.THEME)
+    dark = theme.blob.replace(b'lastClr="FFFFFF"', b'lastClr="12161B"')
+    assert dark != theme.blob
+    name = PackURI("/ppt/slideMasters/slideMaster9.xml")
+    other = SlideMasterPart.load(name, own.content_type, own.package, own.blob)
+    other._element.remove(other._element.find(qn("p:sldLayoutIdLst")))
+    named = PackURI("/ppt/theme/theme9.xml")
+    other.relate_to(Part(named, theme.content_type, own.package, dark), RT.THEME)
+    masters = deck._element.find(qn("p:sldMasterIdLst"))
+    masters.insert(0, copy.deepcopy(masters[0]))
+    masters[0].set("id", "2147490000")
+    masters[0].set(qn("r:id"), deck.relate_to(other, RT.SLIDE_MASTER))
+    recolour(table, _BODY, fill="bg1")
+
+
+def test_a_theme_colour_is_the_one_the_slides_own_master_gives_it(tmp_path):
+    assert _table(tmp_path, _WORDED, edit=_behind_another_master)["body_pair"] == "page"
+
+
+def test_a_rule_in_one_of_the_themes_colours_is_read_by_the_role_it_stands_for(tmp_path):
+    edit = _by_hand((0, 1, 2), rules="bg1")
+    table = _table(tmp_path, _WORDED, slide={"background": "inverse"}, edit=edit)
+    assert table == _WORDED | {"color": "page"}
+
+
+@pytest.mark.parametrize(
+    ("edit", "said"),
+    [
+        (_by_hand(_BODY, fill="ABCDEF"), ["its body was filled ABCDEF; name a body_pair"]),
+        (_by_hand(_HEAD, fill="ABCDEF"), ["its header was filled ABCDEF; name a head_pair"]),
+        (
+            _by_hand((0, 1, 2), fill="accent1"),
+            [
+                "its header was filled 4F81BD; name a head_pair",
+                "its body was filled 4F81BD; name a body_pair",
+            ],
+        ),
+        (
+            _by_hand(_BODY, fill=("accent1", {"lumMod": 20000, "lumOff": 80000})),
+            ["its body was filled DCE6F2; name a body_pair"],
+        ),
+        (_by_hand(_BODY, fill=("bg1", {"alpha": 50000})), []),
+        (_by_hand(_HEAD, fill=("bg1", {"alpha": 50000})), []),
+        (_by_hand((0, 1, 2), rules="ABCDEF"), []),
+    ],
+    ids=["body", "header", "both", "lighter", "see-through", "see-through-header", "rule"],
+)
+def test_a_fill_no_pair_has_is_named_in_a_comment(tmp_path, edit, said):
+    """A see-through fill is not read, and a rule in no role's colour goes unsaid."""
+    text = _table_text(tmp_path, _WORDED, edit=edit)
+    assert _the_table(text) == _WORDED
+    assert _remarks(text) == said
+
+
+def test_a_table_drafted_against_another_theme_takes_no_colour_from_the_file(tmp_path, theme_file):
+    fields = {"head_pair": "accent-1", "body_pair": "surface", "color": "accent-2", "weight": 1.5}
+    text = _table_text(tmp_path, _WORDED | fields, theme=str(theme_file))
+    assert _the_table(text) == _WORDED
+    assert _remarks(text) == []
+
+
+_CARD = {"card": {"heading": "Rope", "body": "Forty metres."}}
+_BLUE_CARD = {"card": {"pair": "accent-1", "heading": "Rope"}}
+_MUTED_CARD = {"card": {"pair": "page-muted", "heading": "Rope"}}
+_PANEL = {"panel": {"pair": "accent-1"}}
+_ICON = {"icon": {"name": "shield", "ink": "accent-1"}}
+_GHOST = {"icon": {"name": "shield", "ink": "accent-1", "opacity": 0.2}}
+_LIGHTER = ("accent1", {"lumMod": 20000, "lumOff": 80000})
+
+
+def _filled_with(fill=None, *, words=None):
+    """Fill the placement's plate or glyph by hand, and colour its words."""
+
+    def edit(slide):
+        shapes = [s for s in slide.shapes if s.name.startswith("s1.p1.")]
+        if fill is not None:
+            paint(shapes[0]._element.spPr, fill)
+        for shape in shapes if words is not None else ():
+            paint_words(shape._element, words)
+
+    return edit
+
+
+@pytest.mark.parametrize(
+    ("body", "edit", "read"),
+    [
+        (_CARD, _filled_with("bg1"), {"pair": "page"}),
+        (_PANEL, _filled_with("bg1"), {"pair": "page"}),
+        (_ICON, _filled_with("bg1"), {"ink": "page"}),
+        (_CARD, _filled_with("12161B"), {"pair": "inverse"}),
+        (_PANEL, _filled_with("12161b"), {"pair": "inverse"}),
+        (_ICON, _filled_with("0F6E63"), {"ink": "accent-2"}),
+        (_BLUE_CARD, _filled_with("F2F4F7"), {"pair": None}),
+        (_CARD, _filled_with("bg1", words="5F6672"), {"pair": "page-muted"}),
+        (_CARD, _filled_with("bg1", words="ABCDEF"), {"pair": "page"}),
+        (_BLUE_CARD, _filled_with(words="ABCDEF"), {"pair": "accent-1"}),
+        (_CARD, _filled_with(("bg1", {"alpha": 50000})), {"pair": "page"}),
+        (_CARD, _filled_with(("12161B", {"alpha": 50000})), {"pair": "inverse"}),
+        (_ICON, _filled_with(("bg1", {"alpha": 50000})), {"ink": "page"}),
+        (_GHOST, _filled_with(("bg1", {"alpha": 30000})), {"ink": "page", "opacity": 0.3}),
+        (_MUTED_CARD, _filled_with(words=("5F6672", {"alpha": 80000})), {"pair": "page-muted"}),
+    ],
+    ids=[
+        "card-theme-colour",
+        "panel-theme-colour",
+        "icon-theme-colour",
+        "card",
+        "panel",
+        "icon",
+        "the-default",
+        "words-of-one-pair",
+        "words-of-none",
+        "words-only",
+        "see-through",
+        "see-through-fixed",
+        "see-through-icon",
+        "ghost",
+        "see-through-words",
+    ],
+)
+def test_a_plate_or_an_icon_filled_by_hand_is_named_by_its_fill(tmp_path, body, edit, read):
+    """The words choose only between pairs that share the fill. A see-through fill is read as
+    the colour under it, and a ghost's opacity apart from its colour."""
+    text = _text(tmp_path, body, edit=edit)
+    ((component, wrote),) = body.items()
+    named = {k: v for k, v in (wrote | read).items() if v is not None}
+    assert _body(text) == {component: named}
+    assert _remarks(text, component) == []
+
+
+def test_a_cards_words_in_one_of_the_themes_colours_choose_between_pairs_of_one_fill(tmp_path):
+    """The deck's own ``accent2`` is C0504D, which this theme sets its muted words in."""
+    red = tmp_path / "red.yaml"
+    red.write_text(yaml.safe_dump({"name": "red", "bind": {"muted": "C0504D"}}))
+    edit = _filled_with("bg1", words="accent2")
+    text = _text(tmp_path, _CARD, edit=edit, built=str(red), theme=str(red))
+    assert _body(text)["card"]["pair"] == "page-muted"
+
+
+def test_a_cards_words_are_read_from_the_first_run_that_has_a_colour(tmp_path):
+    def edit(slide):
+        _filled_with("bg1", words="5F6672")(slide)
+        words = (s for s in slide.shapes if s.name.startswith("s1.p1."))
+        first = next(run for s in words for run in s._element.iter(qn("a:rPr")))
+        first.remove(first.find(qn("a:solidFill")))
+
+    assert _body(_text(tmp_path, _CARD, edit=edit))["card"]["pair"] == "page-muted"
+
+
+_NAMELESS = {
+    "card": "its plate was filled {}; name a pair",
+    "panel": "its plate was filled {}; name a pair",
+    "icon": "it was filled {}; name an ink",
+}
+
+
+@pytest.mark.parametrize("manifest", [True, False], ids=["manifest", "no-manifest"])
+@pytest.mark.parametrize(
+    ("body", "fill", "rgb"),
+    [
+        (_BLUE_CARD, "ABCDEF", "ABCDEF"),
+        (_PANEL, "accent1", "4F81BD"),
+        (_ICON, "ABCDEF", "ABCDEF"),
+        (_CARD, _LIGHTER, "DCE6F2"),
+        (_GHOST, ("accent1", {"alpha": 20000}), "4F81BD"),
+    ],
+    ids=["card", "panel-theme-colour", "icon", "card-lighter", "ghost-theme-colour"],
+)
+def test_a_plate_or_an_icon_in_a_colour_with_no_name_is_said_in_a_comment(
+    tmp_path, body, fill, rgb, manifest
+):
+    text = _text(tmp_path, body, edit=_filled_with(fill), manifest=manifest)
+    ((component, wrote),) = body.items()
+    assert _body(text) == {component: {k: v for k, v in wrote.items() if k not in ("pair", "ink")}}
+    assert _remarks(text, component) == [_NAMELESS[component].format(rgb)]
+
+
+@pytest.mark.parametrize("body", [_BLUE_CARD, _PANEL, _ICON], ids=["card", "panel", "icon"])
+def test_a_colour_the_drafting_theme_has_no_name_for_goes_unsaid_when_another_built_the_deck(
+    tmp_path, theme_file, body
+):
+    text = _text(tmp_path, body, edit=_filled_with("ABCDEF"), theme=str(theme_file))
+    assert _remarks(text, next(iter(body))) == []
+
+
+def _outline_the_plate(slide):
+    plate = next(s for s in slide.shapes if s.name == "s1.p1.card#1")
+    plate.fill.background()
+    plate.line.color.rgb = RGBColor.from_string("12161B")
+
+
+def _delete_the_plate(slide):
+    plate = next(s for s in slide.shapes if s.name == "s1.p1.card#1")
+    plate._element.getparent().remove(plate._element)
+
+
+@pytest.mark.parametrize("edit", [_outline_the_plate, _delete_the_plate], ids=["outline", "gone"])
+def test_a_card_left_with_no_filled_plate_names_no_pair(tmp_path, edit):
+    text = _text(tmp_path, _BLUE_CARD, edit=edit)
+    assert _body(text) == {"card": {"heading": "Rope"}}
+    assert _remarks(text, "card") == []

@@ -389,7 +389,8 @@ Two callers ask which branch an element sits in rather than reading one:
 existing `descr`, because python-pptx's `add_picture` writes the image's file name there.
 `described(shape)` and `description(cNvPr)` read both back; the manifest and `extract` read
 through the first, and `qa`'s `alt-text` check, which has no shape proxies, through the second.
-`is_file_name(text)` is the one test for a description that is only a file name.
+`is_file_name(text)` is the one test for a description that is only a file name, and
+`is_own_name(text, name)` the one for a movie's that only repeats the shape's own name.
 
 ## `links.py` — `[words](address)` in copy
 

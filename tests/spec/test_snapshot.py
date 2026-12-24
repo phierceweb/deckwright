@@ -20,6 +20,7 @@ from deckwright.spec.draft import draft_spec
 from deckwright.spec.extract import harvest
 from deckwright.utils.a11y import describe
 from deckwright.utils.provenance import find_manifest
+from tests.recolour import paint, paint_words, recolour
 
 pytestmark = [pytest.mark.kept_spec, pytest.mark.xdist_group("kept-spec-tour")]
 
@@ -40,8 +41,8 @@ LOST = (
     "s27.p1.callouts",
     "s28.p1.stats",
 )
-# Its charts: `extract` reads a chart's kind and data from the file and not its `alt:`.
-ALT_FROM_SPEC = tuple(f"s{n}.p1.chart" for n in range(13, 24))
+# Its charts, whose every field the file carries.
+CHARTS = tuple(f"s{n}.p1.chart" for n in range(13, 24))
 
 STATED = """theme: base
 title: Stated
@@ -112,7 +113,7 @@ def test_the_tours_placements_come_back_with_the_fields_their_spec_gave_them(tou
         index = int(slide[1:])
         (placed,) = [p for p in spec[index - 1].place if p.component == component]
         assert _entry(slides[index - 1], component)[component] == placed.body, token
-    for token in ALT_FROM_SPEC:
+    for token in CHARTS:
         index = int(token.split(".")[0][1:])
         (placed,) = [p for p in spec[index - 1].place if p.component == "chart"]
         assert _entry(slides[index - 1], "chart")["chart"]["alt"] == placed.body["alt"], token
@@ -122,7 +123,7 @@ def test_the_tours_placements_come_back_with_the_fields_their_spec_gave_them(tou
         if line.startswith("# fields the file does not show come from the spec")
         for token in line.split(": ", 1)[1].split(", ")
     ]
-    assert sorted(named) == sorted(LOST + ALT_FROM_SPEC)
+    assert sorted(named) == sorted(LOST)
     assert "drafted as bullets" not in text
     assert "image" in slides[8]["place"][0]  # a document's source is a file beside the spec
 
@@ -890,6 +891,148 @@ def _refilled(deck, rows: list[int], rgb: str | None) -> None:
     prs.save(str(deck))
 
 
+def _tabled(tmp_path, fields: str, *, theme: str = "base") -> Path:
+    return _built(
+        tmp_path,
+        f"theme: {theme}\ntitle: T\nout: out/T.pptx\n---\ntitle: T\nplace:\n"
+        f"  - at: {{cols: full}}\n    table: {{{fields}}}\n",
+    )
+
+
+_AB = "header: [A, B], rows: [[a, b], [c, d]]"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        f"{_AB}, head_pair: accent-1, body_pair: surface, color: accent-2, weight: 1.5",
+        f"{_AB}, color: accent-2, weight: 1.5, rules: none",
+        f"{_AB}, color: surface-ink, weight: 0.333",
+        "rows: [[a, b]]",
+        "rows: [[a, b]], rules: header, head_pair: accent-1, color: accent-2, weight: 3",
+        "rows: [[a, b]], body_pair: surface, rules: grid",
+        "header: [{text: A, pair: accent-1}, B], rows: [[a, b], [c, d]]",
+        "rows: [[a, {text: b, pair: accent-1}, {text: c, pair: accent-1}]], body_pair: surface",
+        "rows: [[{text: a, pair: accent-1}, b], [c, d]],"
+        " total: [{text: e, pair: accent-2}, {text: f, pair: accent-2}]",
+        "rows: [[{text: a, pair: accent-1}, {text: b, pair: accent-1}]]",
+        "rows: [[{text: a, pair: page-muted}, b], [c, d]], body_pair: page",
+        "header: [A, {text: B, pair: page-muted}], rows: [[a, b]], head_pair: page",
+        "rows: [[a], [b], [{text: c, pair: accent-1}], [d], [{text: e, pair: accent-1}], [f],"
+        " [{text: g, pair: accent-1}]]",
+    ],
+)
+def test_a_table_beside_its_spec_keeps_the_colours_and_rules_the_spec_wrote(tmp_path, fields):
+    """Among them a role sharing its colour with another, a weight finer than the file is read
+    to, rules nothing draws, and cells in pairs of their own, which say nothing of their row's."""
+    _, (slide,) = _drafted(_tabled(tmp_path, fields))
+    assert _entry(slide, "table")["table"] == yaml.safe_load(f"{{{fields}}}")
+
+
+def test_a_bare_header_beside_its_spec_leaves_the_bodys_colours_as_the_spec_wrote_them(tmp_path):
+    fields = "header: , banding: true, body_pair: accent-1, rows: [[a, b], [c, d], [e, f], [g, h]]"
+    text, (slide,) = _drafted(_tabled(tmp_path, fields))
+    table = _entry(slide, "table")["table"]
+    assert (table["body_pair"], "head_pair" in table) == ("accent-1", False)
+    assert "name a" not in text
+
+
+@pytest.mark.parametrize(("rgb", "pair"), [("FFFFFF", "page"), ("123456", None), (None, None)])
+def test_a_table_recoloured_by_hand_is_drafted_in_its_new_pair_over_the_specs(tmp_path, rgb, pair):
+    """``page`` and ``surface`` share an ink, so a new fill alone is the other pair."""
+    deck = _tabled(tmp_path, f"{_AB}, head_pair: page, body_pair: surface")
+    _refilled(deck, [1, 2], rgb)
+    _, (slide,) = _drafted(deck)
+    table = _entry(slide, "table")["table"]
+    assert (table["head_pair"], table.get("body_pair")) == ("page", pair)
+
+
+def _repainted(deck, rows: list[int], **paints) -> None:
+    """Recolour the table's ``rows``, counted from 0 with the header, by hand."""
+    prs = Presentation(str(deck))
+    (frame,) = [s for s in prs.slides[0].shapes if s.has_table]
+    recolour(frame.table, rows, **paints)
+    prs.save(str(deck))
+
+
+@pytest.mark.parametrize(
+    ("kept", "paints", "pair", "said"),
+    [
+        ("surface", {"fill": "12161B"}, "inverse", None),
+        ("surface", {"words": "A8431C"}, "surface", None),
+        ("page-muted", {"words": "A8431C"}, "page-muted", None),
+        ("page", {"words": "5F6672"}, "page-muted", None),
+        ("surface", {"fill": "ABCDEF"}, None, "its body was filled ABCDEF; name a body_pair"),
+    ],
+    ids=["filled", "words", "words-of-no-pair", "words-of-another-pair", "no-pair"],
+)
+def test_a_new_fill_names_the_pair_and_new_words_only_choose_between_two(
+    tmp_path, kept, paints, pair, said
+):
+    """``page`` and ``page-muted`` share a fill: words that are neither's leave the spec's."""
+    deck = _tabled(tmp_path, f"{_AB}, body_pair: {kept}")
+    _repainted(deck, [1, 2], **paints)
+    text, (slide,) = _drafted(deck)
+    assert _entry(slide, "table")["table"].get("body_pair") == pair
+    assert (f"\n# s1.p1.table: {said}\n" in text) if said else ("s1.p1.table: its" not in text)
+
+
+@pytest.mark.parametrize(
+    ("table", "rows", "read"),
+    [
+        ("header: [A, B], rows: [[a, {text: b, pair: accent-1}]]", [1], "body_pair"),
+        ("header: [{text: A, pair: accent-1}, B], rows: [[a, b]]", [0], "head_pair"),
+        (
+            "header: [A, B], body_pair: surface,"
+            " rows: [[a, b], [{text: c, pair: accent-1}, {text: d, pair: accent-1}]]",
+            [1, 2],
+            "body_pair",
+        ),
+        ("header: [A], rows: [[{text: a, emphasis: true}]]", [1], "body_pair"),
+    ],
+    ids=["body", "header", "cells-in-the-row-banding-paints", "a-cell-with-no-pair"],
+)
+def test_a_table_filled_in_a_marked_cells_colour_takes_that_pair(tmp_path, table, rows, read):
+    deck = _tabled(tmp_path, table)
+    _repainted(deck, rows, fill="1F5FA8")
+    _, (slide,) = _drafted(deck)
+    assert _entry(slide, "table")["table"] == yaml.safe_load(f"{{{table}}}") | {read: "accent-1"}
+
+
+def test_marked_cells_recoloured_by_hand_do_not_name_the_bodys_pair(tmp_path):
+    table = "header: [A, B, C], rows: [[a, {text: b, pair: accent-1}, {text: c, pair: accent-1}]]"
+    deck = _tabled(tmp_path, table)
+    _repainted(deck, [1], columns=slice(1, None), fill="12161B")
+    _, (slide,) = _drafted(deck)
+    assert _entry(slide, "table")["table"] == yaml.safe_load(f"{{{table}}}")
+
+
+@pytest.mark.parametrize(
+    ("rgb", "width", "said"),
+    [("A8431C", 57150, ("accent-3", 2)), ("5F6672", 28575, (None, None))],
+    ids=["another-role", "the-default"],
+)
+def test_a_tables_rules_redrawn_by_hand_are_drafted_over_the_specs(tmp_path, rgb, width, said):
+    deck = _tabled(tmp_path, f"{_AB}, color: accent-2, weight: 1.5")
+    presentation = Presentation(deck)
+    lines = list(presentation.slides[0].element.iter(qn("a:lnB")))
+    assert lines
+    for line in lines:
+        line.set("w", str(width))
+        line.find(f".//{qn('a:srgbClr')}").set("val", rgb)
+    presentation.save(deck)
+    _, (slide,) = _drafted(deck)
+    table = _entry(slide, "table")["table"]
+    assert (table.get("color"), table.get("weight")) == said
+
+
+def test_a_table_drafted_against_another_theme_keeps_the_specs_colours(tmp_path, theme_file):
+    """Its ``surface`` is not that theme's, and its rules are in none of that theme's roles."""
+    fields = f"{_AB}, body_pair: surface, weight: 1.5"
+    _, (slide,) = _drafted(_tabled(tmp_path, fields, theme=str(theme_file)))
+    assert _entry(slide, "table")["table"] == yaml.safe_load(f"{{{fields}}}")
+
+
 def test_banding_taken_off_by_hand_comes_back_from_the_spec(tmp_path):
     """Which colour banding paints is the theme's, so the file's fills say nothing of it."""
     deck = _built(tmp_path, _BANDED_SPEC)
@@ -1182,3 +1325,119 @@ def test_a_bleed_the_manifest_does_not_record_comes_back_from_the_spec(tmp_path)
     again = tmp_path / "draft.deck.yaml"
     again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
     assert build_deck(again).deck.is_file()
+
+
+DESCRIBED = """theme: base
+title: Described
+out: out/Described.pptx
+---
+title: Two charts
+place:
+  - at: {cols: left-half}
+    chart:
+      kind: column
+      alt: Written
+      y_max: 10
+      data: [{category: Q1, value: 1}, {category: Q2, value: 2}]
+  - at: {cols: right-half}
+    chart: {kind: xy-scatter, alt: Written, data: [{x: 12, y: 38}, {x: 18, y: 52}]}
+"""
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ({"alt": "Edited"}, {"alt": "Edited"}),
+        ({}, {}),
+        ({"decorative": True}, {"decorative": True}),
+    ],
+    ids=["edited", "deleted", "made-decorative"],
+)
+def test_a_charts_alt_text_changed_by_hand_is_drafted_as_it_now_stands(tmp_path, given, said):
+    """The spec still gives what the file does not show: one chart's axis, the other's
+    points."""
+    spec = tmp_path / "described.deck.yaml"
+    spec.write_text(DESCRIBED)
+    built = build_deck(spec)
+    prs = Presentation(str(built.deck))
+    for frame in [s for s in prs.slides[0].shapes if s.has_chart]:
+        describe(frame, **given)
+    edited = built.deck.with_name("Described by hand.pptx")
+    prs.save(str(edited))
+
+    _, (slide,) = _drafted(edited)
+    bars, points = (entry["chart"] for entry in slide["place"])
+    assert bars == {
+        "kind": "column",
+        "y_max": 10,
+        "data": [{"category": "Q1", "value": 1}, {"category": "Q2", "value": 2}],
+        **said,
+    }
+    assert points == {
+        "kind": "xy-scatter",
+        "data": [{"x": 12, "y": 38}, {"x": 18, "y": 52}],
+        **said,
+    }
+
+
+def test_a_charts_decorative_mark_taken_off_by_hand_is_drafted_as_gone(tmp_path):
+    spec = tmp_path / "described.deck.yaml"
+    spec.write_text(DESCRIBED.replace("alt: Written", "decorative: true"))
+    built = build_deck(spec)
+    prs = Presentation(str(built.deck))
+    for frame in [s for s in prs.slides[0].shapes if s.has_chart]:
+        named = frame._element.nvGraphicFramePr.cNvPr
+        named.remove(named.find(qn("a:extLst")))
+    edited = built.deck.with_name("Described by hand.pptx")
+    prs.save(str(edited))
+
+    _, (slide,) = _drafted(edited)
+    assert [{"alt", "decorative"} & entry["chart"].keys() for entry in slide["place"]] == [
+        set()
+    ] * 2
+
+
+_BLUE = "card: {pair: accent-1, heading: Rope, body: Forty metres}"
+_MARK = "icon: {name: shield, ink: accent-1}"
+
+
+@pytest.mark.parametrize(
+    ("body", "fill", "words", "read", "said"),
+    [
+        (_BLUE, "12161B", None, {"pair": "inverse"}, None),
+        (_BLUE, None, "A8431C", {"pair": "accent-1"}, None),
+        (_BLUE, "ABCDEF", None, {}, "its plate was filled ABCDEF; name a pair"),
+        ("panel: {pair: accent-1}", "bg1", None, {"pair": "page"}, None),
+        ("panel: {pair: accent-1}", "tx1", None, {}, "its plate was filled 000000; name a pair"),
+        (_MARK, "0F6E63", None, {"ink": "accent-2"}, None),
+        (_MARK, "bg1", None, {"ink": "page"}, None),
+        (_MARK, "ABCDEF", None, {}, "it was filled ABCDEF; name an ink"),
+    ],
+    ids=[
+        "card",
+        "card-words-only",
+        "card-no-pair",
+        "panel-theme-colour",
+        "panel-no-pair",
+        "icon",
+        "icon-theme-colour",
+        "icon-no-role",
+    ],
+)
+def test_a_plate_or_an_icon_filled_by_hand_is_named_over_its_spec(
+    tmp_path, body, fill, words, read, said
+):
+    spec = f"theme: base\ntitle: T\nout: out/T.pptx\n---\ntitle: T\nplace:\n  - {body}\n"
+    deck = _built(tmp_path, spec + "    at: {cols: full, rows: top-half}\n")
+    prs, shapes = _shapes(deck, "s1.p1.")
+    if fill is not None:
+        paint(shapes[0]._element.spPr, fill)
+    for shape in shapes if words is not None else ():
+        paint_words(shape._element, words)
+    prs.save(str(deck))
+    text, (slide,) = _drafted(deck)
+    ((component, wrote),) = yaml.safe_load(body).items()
+    kept = {k: v for k, v in wrote.items() if k not in ("pair", "ink")}
+    assert _entry(slide, component)[component] == kept | read
+    remark = f"\n# s1.p1.{component}: {said}\n"
+    assert remark in text if said else "; name a" not in text
