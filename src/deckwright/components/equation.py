@@ -8,16 +8,17 @@ equation as a line of text, so LibreOffice, Keynote and every check read the sam
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 
 from lxml import etree
 
 from deckwright.components._omml import omml
-from deckwright.components._shape import anchored, figure_text, known_fields
+from deckwright.components._shape import anchored, figure_text, known_fields, rung_named
 from deckwright.components._mathtree import Node, rows
 from deckwright.components._tex import parse
 from deckwright.components._unicodemath import linear
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import BodyResult, component
+from deckwright.layouts.components import BodyResult, Measured, component
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import TypeStyle
 from deckwright.utils.a11y import describe
@@ -33,15 +34,47 @@ _ROW = 1.1
 _A14 = "http://schemas.microsoft.com/office/drawing/2010/main"
 
 
-@component("equation")
+@dataclass(frozen=True)
+class _Equation:
+    """The equation as it will be set, and how deep its stacked rows are."""
+
+    node: Node
+    line: str
+    rung: str
+    style: TypeStyle
+    stacked: int
+    height: float
+
+
+def _read(ctx: SlideCtx, where: str) -> _Equation:
+    node = parse(_tex(ctx, where), where=where)
+    line = linear(node)
+    rung = str(ctx.body.get("rung", _RUNG_DEFAULT))
+    style = rung_named(ctx, rung)
+    stacked = rows(node)
+    return _Equation(
+        node, line, rung, style, stacked, stacked * _ROW * style.size * LINE_HEIGHT / 72
+    )
+
+
+def _where(ctx: SlideCtx) -> str:
+    return f"slide {ctx.spec.index} (component 'equation')"
+
+
+def _measure(ctx: SlideCtx) -> Measured:
+    known_fields(ctx, _FIELDS)
+    figure_text(ctx)
+    return Measured(_read(ctx, _where(ctx)).height)
+
+
+@component("equation", measure=_measure)
 def equation(ctx: SlideCtx) -> BodyResult:
     """Set ``tex`` at ``rung``, sized for the rows it stacks and never wrapped."""
     known_fields(ctx, _FIELDS)
-    where = f"slide {ctx.spec.index} (component 'equation')"
+    where = _where(ctx)
     alt, decorative = figure_text(ctx)
-    node = parse(_tex(ctx, where), where=where)
-    line = linear(node)
-    rung, style = _rung(ctx, where)
+    read = _read(ctx, where)
+    line, rung, style, height = read.line, read.rung, read.style, read.height
     face = ctx.theme.font_for(style)
     rect = ctx.body_rect
 
@@ -52,11 +85,9 @@ def equation(ctx: SlideCtx) -> BodyResult:
             f"{rect.width:.2f}in wide — an equation does not wrap: widen the placement, set it "
             f"at a smaller 'rung', or split it in two{estimate_caveat(face)}"
         )
-    stacked = rows(node)
-    height = stacked * _ROW * style.size * LINE_HEIGHT / 72
     if height > rect.height:
         raise LayoutError(
-            f"{where}: the equation stacks {stacked} rows, {height:.2f}in tall at {rung!r}, but "
+            f"{where}: the equation stacks {read.stacked} rows, {height:.2f}in tall at {rung!r}, but "
             f"the placement is {rect.height:.2f}in — give it more rows, or a smaller 'rung'"
         )
 
@@ -81,7 +112,7 @@ def equation(ctx: SlideCtx) -> BodyResult:
     ctx.manifest.record(
         shape, text=line, lines=[line], font_pt=style.size, fg=ink, bg=paper, literal=True
     )
-    _set_maths(shape._element, node, size_pt=style.size, ink=ink, align=ctx.align)
+    _set_maths(shape._element, read.node, size_pt=style.size, ink=ink, align=ctx.align)
     return BodyResult(groups=[[(shape.shape_id, "text")]], height=height)
 
 
@@ -98,16 +129,6 @@ def _tex(ctx: SlideCtx, where: str) -> str:
             f"docs/components.md lists"
         )
     return text
-
-
-def _rung(ctx: SlideCtx, where: str) -> tuple[str, TypeStyle]:
-    rung = str(ctx.body.get("rung", _RUNG_DEFAULT))
-    if rung not in ctx.theme.ramp:
-        raise LayoutError(
-            f"{where}: 'rung' {rung!r} is not a type rung this theme has; it has "
-            f"{', '.join(sorted(ctx.theme.ramp))}"
-        )
-    return rung, ctx.style(rung)
 
 
 def _set_maths(sp, node: Node, *, size_pt: float, ink: str, align: str) -> None:

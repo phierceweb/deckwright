@@ -19,7 +19,7 @@ specifically.
 - [Running it](#running-it)
 - [The checks](#the-checks)
 - [What the manifest records](#what-the-manifest-records)
-- [Severity and `--fail-on`](#severity-and---fail-on)
+- [Severity, what to do, and `--fail-on`](#severity-what-to-do-and---fail-on)
 - [Reading `qa.md` and `qa.json`](#reading-qamd-and-qajson)
 - [Env knobs](#env-knobs)
 - [What this layer cannot catch](#what-this-layer-cannot-catch)
@@ -69,7 +69,7 @@ therefore converts the deck once. Any edit to the deck starts a fresh render.
 | `fill-ground` | manifest only | A shape filled to stand off what is behind it — an inverse or accent `panel`, `card` or `ellipse`, a `versus` plate, a `diverge` bar, a callout's dot, a `fanout` source — that neither luminance (under 3:1) nor colour (under 35 ΔE) separates from the ground it was laid on, so it all but vanishes: an `inverse` bound to the page's own colour, an accent the page already is. A `surface` fill is a recess by design and records no fill to judge. WARN. |
 | `chrome-overlap` | manifest + **the .pptx itself** | A chrome line whose words can land on a placement. Chrome that touches a placement is drawn over it, and the build does not refuse that, so a moved title can print straight through a row of cards. A line is measured where the build tries its ink: as wide as its words when it does not wrap, at its box's anchor — read from the file — when it has a box of its own, and from as high as a stacked line can rise down to its slot. A `panel`, `image` or `video` under the line, or a placement declaring `bleed: true`, is the backdrop it is meant to sit on and is not reported. A slide's number is measured the same way, as the line `'number'`. WARN. |
 | `chrome-plate` | manifest only | The plate of slide paper a chrome line gets where no ink reads across the art beneath it, covering part of a placement. The plate is the line's last resort and hides whatever it lands on. WARN. |
-| `placeholder` | manifest only | Recorded text that reads like copy nobody meant to ship — five phrases `deckwright new` seeds, plus `lorem`, `ipsum`, `TODO`, `FIXME`, `[insert`, and a run of three or more `x` in either case. Bare capitalised `TODO` fires unless whitespace and two more capitals follow it — the one exception, and what spares the Spanish *TODO EL MUNDO*; *TODO el mundo* and *TODO, EL MUNDO* are both reported, the second because a comma is not whitespace. `TODO:` fires unconditionally. Lowercase `todo` fires only as `todo:` opening a line, or as `@todo` anywhere. Every recorded row is read — its `lines`, or its `text` where it records none — and so are the slide's speaker notes. `TBD` is deliberately not matched: a deck may legitimately say it. WARN. |
+| `placeholder` | manifest only | Recorded text that reads like copy nobody meant to ship — nine phrases `deckwright new` seeds, plus `lorem`, `ipsum`, `TODO`, `FIXME`, `[insert`, and a run of three or more `x` in either case. Bare capitalised `TODO` fires unless whitespace and two more capitals follow it — the one exception, and what spares the Spanish *TODO EL MUNDO*; *TODO el mundo* and *TODO, EL MUNDO* are both reported, the second because a comma is not whitespace. `TODO:` fires unconditionally. Lowercase `todo` fires only as `todo:` opening a line, or as `@todo` anywhere. Every recorded row is read — its `lines`, or its `text` where it records none — and so are the slide's speaker notes. `TBD` is deliberately not matched: a deck may legitimately say it. WARN. |
 | `overflow` | manifest + render | A line of text the manifest says a shape contains is missing from the rendered PDF's extracted text for that slide. A line the whole page does not hold is asked for again inside the shape's own box, because pdftotext merges side-by-side placements row by row and splices one column's line into the other's. A line on a `plate` — a `code` listing — is asked for inside that plate only, since text run off its plate is still on the page. A slide's number is asked for inside its own frame only, since any page holds its digits somewhere. Every box is read from one `pdftotext -bbox` pass over the render, made the first time a box is needed; where that pass fails no box holds anything, and a plated line is asked for on the page like any other. |
 | `render-contrast` | **the render's pixels** | Text on a slide showing a picture — one this deck placed, or one the template paints behind every slide — whose *rendered* surroundings fall below WCAG AA. Measured in three horizontal bands per shape, so a gradient scrim is judged where it is weakest. |
 | `font-substituted` | **the render's PDF**, else this machine | A face the deck's runs name that the render did not embed, so it is set in something else and every finding drawn from it — `overflow`, `render-contrast` — judged type the deck does not carry. Read from the fonts the rendered PDF embeds (`pdffonts`), matched through the PostScript names fontconfig gives each family; where `pdffonts` cannot run, from `fc-list`'s installed families instead. The render hands LibreOffice every installed family the deck names (see [`cli.md`](cli.md#render--deck-to-images)), so on a machine with fontconfig a finding means the face is not installed there under that name. A run the render never draws — an equation's maths, set in the Choice branch PowerPoint reads — is not counted. One finding per face, on slide `0`. Runs only when `qa` renders. WARN. |
@@ -80,7 +80,7 @@ therefore converts the deck once. Any edit to the deck starts a fresh render.
 | `alt-text` | **the .pptx itself** | A picture, movie, chart or other graphic frame carrying neither alternative text nor Office's decorative flag, or whose only alternative text is an image file name such as `photo.png` or, for a movie, the movie's own name. A table's frame is text a screen reader reaches, and is not asked. Reads the package, so alt text added by hand in PowerPoint counts. WARN. |
 | `slide-title` | **the .pptx itself** | A slide with no title placeholder holding words, which PowerPoint's outline and link lists show untitled and a screen reader cannot name: WARN. `build` makes the frame holding `title:` that placeholder, so this is usually a slide with no `title:`, one whose title was deleted by hand, or any slide of a deck built before v0.15.0. A slide titled like an earlier one, spacing aside, is reported on the later slide, naming the first: INFO, since a morph run holds one title across slides on purpose. A title that shares its frame with a kicker or subtitle is compared as all of those lines. |
 | `link` | **the .pptx itself** | A click action or hyperlink that cannot reach its target: a jump to a slide the show no longer contains, or declared through a relationship nothing holds (ERROR); a relative jump no show knows (`first`, `previous`, `next`, `last`, PowerPoint's last-viewed and end-show are known), or a web link that is not an `http`, `https` or `mailto` address with a host (WARN). Reads the package, so a link added by hand in PowerPoint is checked too. |
-| `link-contrast` | **the .pptx itself** + manifest | A linked shape whose template `hlink` colour fails 4.5:1 on the shape's recorded ground. That colour is what Keynote draws a link in, whatever ink the build wrote; PowerPoint and LibreOffice draw the line's own ink. WARN. |
+| `link-contrast` | **the .pptx itself** + manifest | A linked shape that holds words, an equation's included, whose template `hlink` colour fails 4.5:1 on the shape's recorded ground. That colour is what Keynote draws a link in, whatever ink the build wrote; PowerPoint and LibreOffice draw the line's own ink. WARN. |
 | `rhythm` | manifest only | The run test from [`treatments.md`](treatments.md#the-run-test), counted: the longest run of four or more slides sharing a ground, a mass — plates, type, a figure, a table — and the title's place; how many slides end on a band of rows under their body; a title at the top of every slide with a body; and four or more slides in a row that each reveal one group per click. A hidden slide is left out: it neither breaks a run nor counts in one. Mass is measured from what each placement drew, so a list counts its rows, not the rectangle it was given. INFO: a count to decide on, never a failure. |
 | `beats` | manifest only | Reports each animated slide's rhythm — how many clicks the build spends and how many shapes each beat reveals — in the vocabulary the author wrote (`animate: together`, `animate: one_at_a_time`, `reveals:`, a chart's own build). INFO, so it never fails a run on its own; it is the only place a deck's reveal order surfaces beside `<deck>.beats.md`. |
 | `morph-unpaired` | manifest only | A `morph:` name new on a slide that arrives by morph while a name of the same component from the slide shown before it — a hidden slide is passed over, and is not checked itself — no longer appears — a shape renamed, which Morph fades out and in rather than gliding; or a morph slide on which no placement carries `morph:` at all. A new name with nothing of its component gone is a shape entering the sequence, and is not reported. WARN. |
@@ -353,23 +353,55 @@ want to change points at the placement to change it in.
 It is derived from the manifest and carries the same `build_id` — one writer, two
 renderings, so they cannot disagree. Regenerate it; never edit it.
 
-## Severity and `--fail-on`
+## Severity, what to do, and `--fail-on`
 
-`bounds`, `placement-fit`, `reserved`, and `overflow` (plus the `page-count`
-fallback overflow emits when the manifest's slide count doesn't match the render's
-page count) are `error`, and so is every package check — `shape-id`, `animation-target`,
-`relationship` and `package` — since a file PowerPoint will not open is not a
-matter of degree. `min-font`, `render-contrast`, `placeholder`, `font-substituted`,
-`fill-ground` and `canvas-size` are `warn`; `slide-title` is `warn` for a missing title and `info`
-for a repeated one; `contrast` is `warn` above a 3:1 ratio and `error` below it,
-as its row above says. `dead-trigger` is `error` for a reveal that can never fire and
-`warn` for one that reveals what is already on screen.
+Look at the slide before changing it: a finding names a place to look, and some are best left
+alone. Where the table says to build again and somebody has edited the file, carry the edits
+[back into the spec](pptx-deck-building.md#hand-editing-a-delivered-deck--carry-the-edits-back)
+first.
 
-`beats` and `rhythm` are `info`. `beats` is emitted for every animated slide rather
-than only when something is wrong — it is a report of the reveal order, not a fault.
-**So `--fail-on info` exits non-zero on any deck that animates.** That is what
-`--fail-on info` asks for; `--fail-on warn` is the threshold that treats findings as
-faults. Findings are data, not exceptions — a
+| Finding | Severity | What to do |
+|---|---|---|
+| `alt-text` | `warn` | Write `alt:` on the component that draws the figure, or `decorative: true` where it carries no meaning. |
+| `animation-target` | `error` | Build again. A build writes none, so the file was changed after it. |
+| `beat-size` | `warn` | Split the placement so each click brings one thing, or write `animate: together` if one click is what you want. |
+| `beats` | `info` | Nothing. It reports each slide's clicks; read them beside `<deck>.beats.md`. |
+| `bounds` | `error` | Move or narrow the placement. If it is meant to run off the slide, write `bleed: true` on it. |
+| `canvas-size` | `warn` | Build again: the manifest does not say how large the slide is, so no text on a picture was measured. |
+| `chart-datapoints` | `warn` | Use `stats`, or the shape [`choosing.md`](choosing.md) gives the claim. Leave it where comparing those two or three bars is the point. |
+| `chart-negative` | `warn` | Use `diverge`. The file is right and the render draws the chart wrong, so do not judge the chart by its picture. |
+| `chrome-overlap` | `warn` | Give the placement rows below the line, or move the line with `chrome:` `at:`. |
+| `chrome-plate` | `warn` | Move the placement clear of the line, or give the line an `ink:` that reads where it lands. |
+| `cjk-unrendered` | `error` | Install a Chinese, Japanese or Korean font on the machine that renders. The words are in the deck; only this render lacks them. |
+| `contrast` | `error` under 3:1, `warn` above it | Name a `pair:` or an ink that reads. If every slide has it, change the pair in the theme. |
+| `dead-trigger` | `error` where the shape can never show, `warn` where it is on screen already | Build again. A spec that asks for this is refused, so the timing was changed in the file. |
+| `empty-manifest` | `warn` | Build again. Nothing was checked. |
+| `fill-ground` | `warn` | Give the shape another `pair:`. If the theme's own colours are that close, bind the pair to one that stands off the page. |
+| `font-substituted` | `warn` | Install the face where the render runs. Until then, take `overflow` and `render-contrast` as approximate. |
+| `link` | `error` for a target that is not there, `warn` for an address nothing opens | Point the link at a slide the deck has, or write the whole address, `https://` included. |
+| `link-contrast` | `warn` | Leave it unless the deck will be shown in Keynote. For that, move the link onto a ground its colour reads on. |
+| `min-font` | `warn` | Shorten the words and set them at a larger rung or `size:`. If a whole rung is too small, raise it in the theme. |
+| `morph-unpaired` | `warn` | Give one shape one `morph:` name on both slides. Leave it where one shape leaves and a different one arrives. |
+| `overflow` | `error` | Open the slide's picture. If words are cut off or gone, shorten them or give the placement more room. If they are all there, the text was read in another order: leave it. |
+| `package` | `error` | Build again, or go back to the last version that opened. |
+| `page-count` | `error` | Build again, then render. The file and its manifest hold different numbers of slides. |
+| `placeholder` | `warn` | Replace the words. Leave it where the deck means them. |
+| `placement-fit` | `error` | Give the placement more room, or shorten what is in it. |
+| `relationship` | `error` | Build again, or go back to the last version that opened. |
+| `render-contrast` | `warn` | Add a `scrim:` or a heavier one, or move the line to a calmer part of the picture. Where the finding says nothing is showing through, change the ink. |
+| `reserved` | `error` | Move the shape off the region the theme keeps clear, usually with a narrower `cols:`. |
+| `rhythm` | `info` | Decide. Change a slide in the run with a lever from [`treatments.md`](treatments.md#the-run-test), or keep the run if it is meant. |
+| `series-colour` | `warn` | Drop a series or split the chart. A theme with few accents can bind more. |
+| `shape-id` | `error` | Build again, or go back to the last version that opened. |
+| `shape-name` | `warn` | Name the copy something else in the file, so `diff` can tell it from the shape it was copied from. |
+| `slide-title` | `warn` for a slide with none, `info` for one repeated | Write a `title:`. Leave a title repeated across a morph run; tell any other two apart. |
+| `stale-manifest` | `warn` | Carry the hand-edits back with `diff`, then build the next version. Until then every other finding is about the deck as it was built. |
+| `text-fit` | `warn` | Shorten the words, or give the placement more rows. |
+| `theme-substituted` | `warn` | Run again with `--theme` naming the theme the deck was built with. |
+
+**`--fail-on info` exits non-zero on any deck that animates**, because `beats` is emitted for
+every animated slide rather than only when something is wrong. `--fail-on warn` is the
+threshold that treats findings as faults. Findings are data, not exceptions — a
 deck with findings still builds and `qa` still exits 0 unless you pass `--fail-on`:
 
 ```bash
@@ -475,13 +507,11 @@ as a strong signal on a narrow slice of "is this deck okay," not a guarantee.
   blind spot `contrast` and `overflow` have there. Nor does the check read intent:
   it matches literal phrases, so a real sentence that happens to contain one is
   reported, and copy that is placeholder in every sense but its wording is not.
-- **`placeholder` names five scaffold phrases.**
-  Only copy no ordinary deck would write is on the list: `A KICKER`, `Three lines and
-  a chrome block make a cover`, `The one line the room should keep`, `Three things are
-  broken` and `questions@example.com`. An unedited scaffold therefore draws five findings,
-  on four of its eight slides, and its other seeded lines — *Three moves, in order*, *The
-  first thing*, *What we chose.*, *Adoption climbs every quarter* — pass, as the same words
-  would in a deck someone wrote.
+- **`placeholder` knows nine phrases of the deck `new` writes, and no more of it.**
+  They are the title of each slide after the cover, the cover's subtitle, and the chart's
+  source line, *Source: made-up counts*, so an unedited deck draws a finding on every slide.
+  Its other words and all its figures pass, as they would in a deck someone wrote: a slide
+  with a new title and the old chart is not reported.
 - **The x-run is matched in either case, and asks nothing about what it stands for.**
   A masked identifier (*Card ending XXXX 4242*), a Roman numeral (*Section XXX*) and a
   front-matter page reference all report alongside a real `xxx` placeholder. Three or
@@ -615,5 +645,5 @@ reveal that cannot fire. Wire it into
 `run_qa` (`src/deckwright/qa/runner.py`) — inside the `if render:` block if it needs one —
 and give every `Finding` a `severity` that matches the table above: `error` for a
 placement/content defect the audience will notice, `warn` for a quality issue worth a
-human decision. Add its row to "The checks" table and, if it has a blind spot, a
-bullet in "What this layer cannot catch."
+human decision. Add its row to "The checks" table, its severity and what to do about it to the
+table under "Severity", and, if it has a blind spot, a bullet in "What this layer cannot catch."

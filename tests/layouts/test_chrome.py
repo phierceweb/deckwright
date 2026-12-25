@@ -1,8 +1,12 @@
 import pytest
+from pw_foundation.exceptions import FlowException
 
+import deckwright.components  # noqa: F401 — registers the built-in components
 from deckwright.errors import LayoutError
 from deckwright.layouts.chrome import CHROME_ORDER, ChromeField, chrome_bands, chrome_field
 from deckwright.layouts.place import content_rect
+from deckwright.spec import parse_deck
+from deckwright.theme.load import load_theme
 from deckwright.theme.scale import Grid, Scale
 from deckwright.utils.text import LINE_HEIGHT
 
@@ -184,6 +188,35 @@ def test_an_unknown_key_in_a_chrome_at_is_named_with_the_field():
         match=r"^chrome field 'title': unknown 'at' key 'col'; known keys: cols, rows, box$",
     ):
         chrome_field({"at": {"col": "full"}}, name="title")
+
+
+def test_a_chrome_line_that_hangs_is_pointed_at_the_placement_that_can():
+    with pytest.raises(LayoutError) as refused:
+        chrome_field({"at": {"below": "slots"}}, name="subtitle")
+    assert str(refused.value) == (
+        "chrome field 'subtitle': unknown 'at' key 'below'; known keys: cols, rows, box — "
+        "a line under the body is 'prose' with a 'rung:'"
+    )
+
+
+def test_a_slides_own_line_and_a_themes_are_both_refused_below_and_pointed_on(
+    tmp_path, monkeypatch
+):
+    said = "chrome field 'subtitle': unknown 'at' key 'below'; .* is 'prose' with a 'rung:'"
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: T\nout: out/S.pptx\n---\ntitle: T\nsubtitle: S\n"
+        "chrome: {subtitle: {at: {below: slots}}}\n"
+        "place:\n  - {at: {cols: full}, id: slots, table: {rows: [[a]]}}\n"
+    )
+    with pytest.raises(FlowException, match=rf"slide 1: {said}"):
+        parse_deck(spec)
+    (tmp_path / "mine.theme.yaml").write_text(
+        "name: mine\nchrome: {subtitle: {at: {below: slots}}}\n"
+    )
+    monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path))
+    with pytest.raises(FlowException, match=said):
+        load_theme("mine")
 
 
 def test_a_chrome_anchor_outside_the_vocabulary_is_rejected():

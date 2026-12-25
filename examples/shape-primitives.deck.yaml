@@ -40,32 +40,30 @@ title: A join names the two ends, not a coordinate
 subtitle: Move either placement and the line follows it
 notes: 'The connector attaches to the edge of each placement that faces the other, so
 
-  nothing in the spec repeats a coordinate. The gap between two cards is a placement
-  of its own, which is where the line lives.
+  nothing in the spec repeats a coordinate. It has no position of its own: the gap the
+  two cards leave is where the line runs.
 
   '
 place:
 - at: {cols: {from: 0, to: 3}, rows: {from: 2, to: 6}}
   id: discover
   card: {heading: Discover, body: Read the corpus., pair: accent-3}
-- at: {cols: {from: 3, to: 4}, rows: {from: 2, to: 6}}
-  connector: {from: discover, to: design, arrow: end}
+- connector: {from: discover, to: design, arrow: end}
 - at: {cols: {from: 4, to: 7}, rows: {from: 2, to: 6}}
   id: design
   card: {heading: Design, body: Name the vocabulary., pair: accent-3}
-- at: {cols: {from: 7, to: 8}, rows: {from: 2, to: 6}}
-  connector: {from: design, to: ship, arrow: end}
+- connector: {from: design, to: ship, arrow: end}
 - at: {cols: {from: 8, to: 11}, rows: {from: 2, to: 6}}
   id: ship
   card: {heading: Ship, body: Register the component., pair: accent-3}
 ---
 kicker: CONNECTOR
 title: An elbow, where the two ends do not line up
-subtitle: PowerPoint routes the bend; the spec names only the two placements
-notes: 'A connector draws between rectangles rather than inside its own, so a line that
+subtitle: The build routes the bend; the spec names only the two placements
+notes: 'Each line is written by its two ends alone, so moving a card moves its bends. The
 
-  has to cross the space the two ends occupy declares bleed: true. The elbow is one
-  native shape, not two, so PowerPoint reroutes it if the deck is hand-edited later.
+  elbow is one shape with the bends drawn in, and nothing checks what a line crosses on
+  its way.
 
   '
 place:
@@ -78,12 +76,8 @@ place:
 - at: {cols: right-third, rows: bottom-third}
   id: draw
   card: {heading: Draw it, body: Sized off the placement and the ramp.}
-- at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}
-  bleed: true
-  connector: {from: read, to: name, kind: elbow, arrow: end, color: accent-1}
-- at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}
-  bleed: true
-  connector: {from: name, to: draw, kind: elbow, arrow: end, color: accent-1}
+- connector: {from: read, to: name, kind: elbow, arrow: end, color: accent-1}
+- connector: {from: name, to: draw, kind: elbow, arrow: end, color: accent-1}
 ---
 kicker: ELLIPSE
 title: The commonest mark in the corpus
@@ -146,8 +140,7 @@ place:
   id: badge
   ellipse: {label: '5'}
   anchor: middle
-- at: {cols: {from: 1, to: 6}, rows: {from: 9, to: 12}}
-  connector: {from: badge, to: closing, arrow: end}
+- connector: {from: badge, to: closing, arrow: end}
 - at: {cols: right-half, rows: {from: 9, to: 12}}
   id: closing
   card: {heading: A join across the divider, body: A disc that fills its placement joins exactly.}

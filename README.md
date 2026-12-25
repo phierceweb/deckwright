@@ -31,7 +31,7 @@ spec re-solves into that brand.
 
 ## Built for AI agents
 
-deckwright ships three reference docs the agent reads while it builds your deck. They cover the
+deckwright ships four reference docs the agent reads while it builds your deck. They cover the
 design decisions it would otherwise guess at, so you get a deck that makes sensible choices
 without you having to specify them:
 
@@ -51,6 +51,11 @@ without you having to specify them:
   — steps, branches, cycles, timelines. `flows.md` says which diagram fits, and it starts by
   asking whether the arrows are making a claim at all. If they aren't, the content is a list
   and should look like one.
+- **[What is each click for?](https://github.com/phierceweb/deckwright/blob/main/docs/lessons.md)**
+  — a deck you present spends clicks. `lessons.md` starts with what to settle before the plan:
+  who is in the room, what they should be able to do afterwards, how long it runs, and whether
+  it is presented or read. Then it gives the moves a live deck makes, such as having the room
+  guess before the chart answers, and how to write each one.
 
 Whatever the agent still gets wrong, the compiler catches before it writes the file.
 
@@ -108,7 +113,7 @@ Two limits worth knowing going in:
 
 - **A build that passes is not a finished deck.** The checks confirm a slide is inside its
   bounds, legible, and contrast-safe. A slide can pass all of them and still be one nobody
-  would show. Render it and look at it. The three docs above are the closest thing here to a
+  would show. Render it and look at it. The four docs above are the closest thing here to a
   designer; the automated checks only keep a slide legal.
 - **It builds `.pptx`, and only that.** Rendering runs through LibreOffice to produce slide
   images for review. There is no HTML export, no Google Slides target, and no
@@ -200,7 +205,7 @@ for catching. Details:
 - HTML panels rendered through headless Chrome
 - Animation: builds, click-to-reveal, and slide transitions including morph
 
-123 capability exercises cover them, and the test suite drives all of them against every brand
+127 capability exercises cover them, and the test suite drives all of them against every brand
 template present, so "it works under your brand" is something the suite checks. `conform`
 reuses the same set to report on a template it has just met.
 
@@ -244,11 +249,14 @@ same index, maintained in the docs directory itself.
 
 **Writing a deck**
 
+- [start.md](https://github.com/phierceweb/deckwright/blob/main/docs/start.md) — a first deck, on one page: the shape of the file, every component in a line, what fits, and the traps
 - [authoring.md](https://github.com/phierceweb/deckwright/blob/main/docs/authoring.md) — the `.deck.yaml` format end to end: the two-document structure, every slide field, `place:`, the chart block and every chart kind, `animate:`. Read this before writing or editing any spec
 - [components.md](https://github.com/phierceweb/deckwright/blob/main/docs/components.md) — every component, its fields and defaults, with a worked example each. Load the one you're writing, not the whole file
 - [choosing.md](https://github.com/phierceweb/deckwright/blob/main/docs/choosing.md) — you have data and a claim: which chart kind, or a table, or a single stat, or no graphic at all
 - [treatments.md](https://github.com/phierceweb/deckwright/blob/main/docs/treatments.md) — you have no data: what shape the slide earns, what it costs, and whether the deck already looks like that
+- [changing.md](https://github.com/phierceweb/deckwright/blob/main/docs/changing.md) — a deck that exists: shorter, reordered, on another theme, edited by hand, reworked or sent to be read
 - [flows.md](https://github.com/phierceweb/deckwright/blob/main/docs/flows.md) — processes, steps, branches, anything with arrows — and when a flow is a bulleted list in a costume
+- [lessons.md](https://github.com/phierceweb/deckwright/blob/main/docs/lessons.md) — a deck to teach or to present live: what to settle before the plan, presented against read, and what each click is for
 - [glyphs.md](https://github.com/phierceweb/deckwright/blob/main/docs/glyphs.md) — which `icon:` name to reach for, grouped by what the slide is about
 - [errors.md](https://github.com/phierceweb/deckwright/blob/main/docs/errors.md) — every build error beside its fix. Arrive with the message in hand
 - [extending.md](https://github.com/phierceweb/deckwright/blob/main/docs/extending.md) — writing your own component, and when a deck-local one should move into the library
@@ -261,7 +269,7 @@ same index, maintained in the docs directory itself.
 **Commands and workflow**
 
 - [cli.md](https://github.com/phierceweb/deckwright/blob/main/docs/cli.md) — every command, flag and `DECKWRIGHT_*` variable, and which external tool each needs
-- [pptx-deck-building.md](https://github.com/phierceweb/deckwright/blob/main/docs/pptx-deck-building.md) — the build → render → QA loop, animation injection, versioned output, and the rule against rebuilding after a hand-edit
+- [pptx-deck-building.md](https://github.com/phierceweb/deckwright/blob/main/docs/pptx-deck-building.md) — the build → render → QA loop, animation injection, versioned output, and how a hand-edit gets back into the spec
 - [qa.md](https://github.com/phierceweb/deckwright/blob/main/docs/qa.md) — the automated checks and severities, and what this layer structurally cannot catch
 - [compile.md](https://github.com/phierceweb/deckwright/blob/main/docs/compile.md) — calling the compiler from Python, the order the build runs in, and what the manifest records
 

@@ -378,11 +378,18 @@ def test_a_scaffold_deck_is_reported_as_placeholder_copy(tmp_path):
     report = run_qa(built.deck, manifest=built.manifest, render=False, outdir=tmp_path)
     placeholder = [f for f in report.findings if f.check == "placeholder"]
     assert {(f.slide, f.detail) for f in placeholder} == {
-        (1, "'A KICKER' reads like copy nobody meant to ship"),
-        (1, "'Three lines and a chrome block make a cover' reads like copy nobody meant to ship"),
-        (3, "'The one line the room should keep' reads like copy nobody meant to ship"),
-        (4, "'Three things are broken' reads like copy nobody meant to ship"),
-        (8, "'questions@example.com' reads like copy nobody meant to ship"),
+        (slide, f"{words!r} reads like copy nobody meant to ship")
+        for slide, words in (
+            (1, "Ten weeks would tell us whether it works"),
+            (2, "How much of the week is Saturday?"),
+            (3, "One visit in three is on a Saturday"),
+            (3, "Source: made-up counts"),
+            (4, "We shut on the day people are free"),
+            (5, "Opening takes three people and a key"),
+            (6, "Ten Sundays answer three questions"),
+            (7, "Vote for ten Sundays, from March"),
+            (8, "Saturday beats any two weekdays together"),
+        )
     }
     assert all(f.severity is Severity.WARN for f in placeholder)
 

@@ -13,15 +13,15 @@ checklist for promoting a component into the library.
 
 ## Table of Contents
 
-- [The seven that bite](#the-seven-that-bite)
+- [The eight that bite](#the-eight-that-bite)
 - [Promoting a deck-local component to a built-in](#promoting-a-deck-local-component-to-a-built-in)
 - [What the gates check](#what-the-gates-check)
 
 ---
 
-## The seven that bite
+## The eight that bite
 
-Every one of these is a real failure from writing five components in an afternoon, not a
+The first seven are real failures from writing five components in an afternoon, not a
 list of things that could theoretically go wrong.
 
 ### 1. A shape you do not return is on screen from the first beat
@@ -120,6 +120,26 @@ changes a role. [`theme.md`](theme.md#motion-roles) has the table.
 
 Raise `LayoutError` from `deckwright.errors` for content you cannot place, with a message that starts `slide N (component 'name'):`. It reaches the author as that one line. Any other exception from your code keeps its traceback and gets a final line naming the slide and component. That is right for a bug and wrong for a refusal, so do not let a `KeyError` stand in for "this field is required".
 
+### 8. Say how deep it is, if it should hang
+
+A placement written `at: {below: …}` has a left and a width before it has a depth. Give the depth
+with a `measure`:
+
+```python
+from deckwright.layouts.components import Measured, component
+
+
+@component("banner", measure=lambda ctx: Measured(depth=1.0))
+def banner(ctx: SlideCtx): ...
+```
+
+It takes the same `ctx` as the component, with `ctx.body_rect` the rectangle the placement would have if
+it took all the room there is, and returns inches. **Do** compute it with the code that draws, so the two
+cannot disagree, and check the fields first, so a mistyped one is refused in the words it is refused in anywhere else.
+Draw nothing in it. A depth over `ctx.body_rect.height` is not yours to refuse: the build does, naming what it hangs from.
+
+A component with no `measure` works and hangs. It takes the rest of the slide, and nothing hangs below it.
+
 ---
 
 ## Promoting a deck-local component to a built-in
@@ -155,12 +175,12 @@ gate's regex looks ahead for the next heading and raises rather than failing rea
 gated too — those rows are transcripts a reader compares against character by character,
 and they had lost two components before anyone noticed.
 
-Then the ungated ones, which nothing will catch:
+The component **count in prose** is gated wherever a page states one, in words or in
+figures: the suite names each sentence the new component made wrong.
 
-- The component **count in prose** — `docs/components.md`, `docs/authoring.md`,
-  `docs/README.md`, `CLAUDE.md` and `docs/errors.md` each spell it out in words.
-- A row per error the component raises, under `## Components`. Every message on that page
-  is real output — generate it, do not transcribe it from the source.
+Then the ungated one, which nothing will catch: a row per error the component raises, under
+`## Components`. Every message on that page is real output — generate it, do not transcribe
+it from the source.
 
 ---
 

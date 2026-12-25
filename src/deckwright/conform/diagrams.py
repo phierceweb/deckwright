@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from deckwright.conform.charts import CATEGORY_ROWS, CHART_ALT
+
 
 def diagram_slides() -> dict[str, dict[str, Any]]:
     """Every exercise in this family, keyed by name."""
@@ -20,8 +22,18 @@ def diagram_slides() -> dict[str, dict[str, Any]]:
                     "ellipse": {"label": "2"},
                 },
                 {
+                    "id": "third",
                     "at": {"cols": {"from": 4, "to": 6}, "rows": {"from": 0, "to": 3}},
                     "ellipse": {"label": "3"},
+                },
+                {
+                    "at": {"cols": {"from": 6, "to": 8}, "rows": {"from": 0, "to": 3}},
+                    "connector": {"from": "third", "to": "last", "arrow": "end"},
+                },
+                {
+                    "id": "last",
+                    "at": {"cols": {"from": 8, "to": 11}, "rows": {"from": 0, "to": 3}},
+                    "card": {"heading": "Third", "body": "Where it ends."},
                 },
             ],
         },
@@ -43,13 +55,96 @@ def diagram_slides() -> dict[str, dict[str, Any]]:
                     "at": {"cols": {"from": 8, "to": 11}, "rows": {"from": 1, "to": 4}},
                     "card": {"heading": "Last", "body": "Where it ends."},
                 },
+                {"connector": {"from": "a", "to": "b"}},
+                {"connector": {"from": "b", "to": "c", "kind": "elbow"}},
+            ],
+        },
+        "hung-columns": {
+            "title": "What hangs under a table's columns",
+            "place": [
                 {
-                    "at": {"cols": {"from": 3, "to": 4}, "rows": {"from": 2, "to": 3}},
-                    "connector": {"from": "a", "to": "b"},
+                    "id": "slots",
+                    "at": {"cols": "full"},
+                    "align": "center",
+                    "table": {"rows": [list(range(9))], "rules": "grid"},
+                },
+                {"at": {"below": "slots", "column": 0}, "card": {"heading": "a"}},
+                {
+                    "at": {"below": "slots", "column": 1},
+                    "card": {"heading": "b", "body": "1 + 1", "pair": "surface"},
                 },
                 {
-                    "at": {"cols": {"from": 7, "to": 8}, "rows": {"from": 2, "to": 3}},
-                    "connector": {"from": "b", "to": "c", "kind": "elbow"},
+                    "id": "c",
+                    "at": {"below": "slots", "column": 4},
+                    "ellipse": {"label": "c", "rung": "body"},
+                },
+                {
+                    "id": "d",
+                    "at": {"below": "c"},
+                    "ellipse": {"label": "d", "rung": "body"},
+                },
+                {"connector": {"from": "c", "to": "d", "arrow": "end"}},
+                {
+                    "id": "why",
+                    "at": {"below": "d", "cols": "full"},
+                    "callouts": {"items": [{"head": "Two keys, one slot"}]},
+                },
+                {
+                    "at": {"below": "why", "cols": "full"},
+                    "align": "center",
+                    "prose": {"paragraphs": ["The line under them."], "rung": "subtitle"},
+                },
+            ],
+        },
+        "hung-settled": {
+            "title": "A group settled in its rows",
+            "place": [
+                {
+                    "id": "sum",
+                    "at": {"cols": "full"},
+                    "anchor": "middle",
+                    "align": "center",
+                    "equation": {"tex": r"\alpha = \frac{n}{m}", "rung": "title"},
+                },
+                {
+                    "at": {"below": "sum", "cols": "left-half"},
+                    "card": {"heading": "n", "body": "Keys held."},
+                },
+                {
+                    "at": {"below": "sum", "cols": "right-half"},
+                    "card": {"heading": "m", "body": "Slots there are."},
+                },
+            ],
+        },
+        "hung-rows": {
+            "title": "Uneven cards under a chart",
+            "place": [
+                {
+                    "id": "trend",
+                    "at": {"cols": "full", "rows": {"from": 0, "to": 6}},
+                    "chart": {
+                        "kind": "column",
+                        "alt": CHART_ALT,
+                        "data": [dict(r) for r in CATEGORY_ROWS],
+                    },
+                },
+                {
+                    "id": "wide",
+                    "at": {"below": "trend", "cols": "left-two-thirds"},
+                    "card": {"heading": "Up", "body": "Every quarter, and by more each time."},
+                },
+                {
+                    "id": "narrow",
+                    "at": {"below": "trend", "cols": "right-third"},
+                    "card": {"heading": "91"},
+                },
+                {
+                    "at": {"below": "wide", "cols": "left-third"},
+                    "card": {"heading": "Next"},
+                },
+                {
+                    "at": {"below": "narrow", "cols": "right-two-thirds"},
+                    "card": {"heading": "And then"},
                 },
             ],
         },

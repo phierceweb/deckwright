@@ -25,7 +25,7 @@ says how, and the built deck lands in [`out/`](../out/README.md).
 
 `out:` resolves against the spec file, so point it into `out/` under a directory of its
 own — `render` and `qa` both write beside the `.pptx`, and two decks sharing a directory
-overwrite each other's slides.
+mix their files in it.
 
 ```yaml
 theme: base
@@ -46,11 +46,14 @@ is unconvincing. Never overwrite a deck you have sent someone — bump `v1` to `
 | You have | Read |
 |---|---|
 | A story and some data, no idea what to draw | [`docs/choosing.md`](../docs/choosing.md) |
+| A story and no data, or a deck of one shape repeated | [`docs/treatments.md`](../docs/treatments.md) |
 | A process, steps, or anything with arrows | [`docs/flows.md`](../docs/flows.md) |
+| A deck to teach, or to present live | [`docs/lessons.md`](../docs/lessons.md) |
 | A shape in mind, and you need the syntax | [`docs/authoring.md`](../docs/authoring.md) |
 | A component to place | [`docs/components.md`](../docs/components.md) |
 | An error message | [`docs/errors.md`](../docs/errors.md) |
 | A brand template nobody has onboarded | [`docs/conform.md`](../docs/conform.md) |
+| Somebody else's `.pptx`, or one edited by hand | [`extract`](../docs/cli.md#extract--a-draft-spec-out-of-any-deck) |
 
 You do not have to work here. A spec can live anywhere — `bin/run build
 ~/work/pitch.deck.yaml` is fine. This is the documented place *inside* the repo where a

@@ -131,7 +131,7 @@ def resolve_at(at: dict, *, grid: Grid, area: Rect, where: str) -> Rect:
         return Rect(0.0, 0.0, grid.slide_w, grid.slide_h)
     if "cols" not in at:
         raise LayoutError(f"{where}: 'at' needs 'cols' or 'box'")
-    left, width = _col_span(at["cols"], grid=grid, where=where)
+    left, width = resolve_cols(at["cols"], grid=grid, where=where)
     top, height = _row_span(at.get("rows"), area=area, grid=grid, where=where)
     return Rect(left, top, width, height)
 
@@ -176,6 +176,8 @@ class Placed:
     rect: Rect
     bleed: bool = False
     exact: bool = False  # written as a box:, so measured against the canvas
+    hangs: bool = False  # placed `below:` another
+    rest: bool = False  # hung, and took the rest of the slide
 
 
 def check_placements(
@@ -212,7 +214,15 @@ def check_placements(
             if a.bleed or b.bleed:
                 continue
             if _overlaps(a.rect, b.rect):
-                raise LayoutError(f"{a.where} overlaps {b.where}")
+                raise LayoutError(f"{a.where} overlaps {b.where}{_apart(a, b)}")
+
+
+def _apart(a: Placed, b: Placed) -> str:
+    """What to write when one of two that overlap hangs, so has no rows of its own to move."""
+    if a.rest or b.rest:
+        taker = "first" if a.rest else "second"
+        return f" — the {taker} takes the rest of the slide; place it with 'rows:' instead"
+    return " — hang one below the other" if a.hangs or b.hangs else ""
 
 
 def _overlaps(a: Rect, b: Rect) -> bool:
@@ -228,7 +238,8 @@ def _fmt(r: Rect) -> str:
     return f"[{r.left:.2f}, {r.top:.2f}, {r.width:.2f}, {r.height:.2f}]in"
 
 
-def _col_span(value: Any, *, grid: Grid, where: str) -> tuple[float, float]:
+def resolve_cols(value: Any, *, grid: Grid, where: str) -> tuple[float, float]:
+    """The left edge and the width of a ``cols:`` span, in inches."""
     if isinstance(value, Share):
         return _share(value, grid=grid, where=where)
     start, end = _indices(value, "cols", grid.columns, where=where)

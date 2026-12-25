@@ -14,14 +14,14 @@ out/
     My Deck v1.manifest.json   what `qa` reads; it pairs with the deck by name
     My Deck v1.content.md      the same build as words, for a human to read
     My Deck v1.beats.md        the same build as its reveal order, click by click
-    render/                    slide-NNN.jpg, the PDF, qa.md, qa.json, contact sheets
+    render/My Deck v1/         slide-NNN.jpg, the PDF, qa.md, qa.json, contact sheets
     .build/                    generated inputs and intermediates, hidden on purpose
   conform/<template>/          a derived theme, the exercise deck, and its .build/
 ```
 
 **One directory per deck, not one directory of decks.** `render` and `qa` write beside
-the `.pptx` they are given, so two decks in one directory render into the same `render/`
-and overwrite each other's slides — silently, leaving only the last one built.
+the `.pptx` they are given, each deck into its own `render/<deck>/`, so the versions of one
+deck keep their slides apart. Two different decks sharing a directory mix their files in it.
 
 **`.build/` is why the rest is readable.** A `.pptx` embeds every picture it places, so
 once a deck exists the sources that fed it are scratch. The assembled spec and any

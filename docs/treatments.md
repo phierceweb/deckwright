@@ -29,6 +29,7 @@ before it already showed.
 - [Varying inside a run you cannot break](#varying-inside-a-run-you-cannot-break)
 - [Section openers](#section-openers)
 - [Looking at it](#looking-at-it)
+- [Drawing what no component draws](#drawing-what-no-component-draws)
 - [When none of these is the shape](#when-none-of-these-is-the-shape)
 - [Sources](#sources)
 
@@ -58,6 +59,18 @@ arrive together — a chart that appears with its own headline competes with it.
 
 One beat of separation is usually enough, and a deck built to be read rather than presented
 has none to spend.
+
+**Some shapes fit any content, so they get chosen without a reason.** Before the plan is final,
+find these in it and ask:
+
+| In the plan | Ask first |
+|---|---|
+| Discs, cards and rules on slide after slide | What does this look like in the world? [Draw that](#drawing-what-no-component-draws). |
+| A `flow` | Is the order the point? If it is not, it is a list, and [a list costs less room](flows.md). |
+| A `callouts` | Does every item need its second line? If not, `bullets`. |
+| No photograph anywhere | Would one picture do more than three cards? |
+| A `column` chart | Is the claim a ranking, a trend or one number? [Each has its own answer](choosing.md#the-intent-table). |
+| A click for every item | What does the room do on this click? [Reading the next item is not enough](lessons.md#choosing-between-them). |
 
 ## The intent table
 
@@ -111,7 +124,8 @@ changing, and repeating the composition is what lets Morph pair it.
 | A new act, a change of subject | The title on a field of colour | `background:` an accent the theme reads on, chrome only — or a half-screen `panel` with the title reversed onto it ([`authoring.md`](authoring.md#moving-the-chrome)) |
 | A figure and what it means, side by side | Mirrored | the figure at `left-two-thirds`, the meaning at `right-third`; swap them on the next slide |
 | Evidence the room should see before the claim | Evidence slide, then claim slide | a question title and `morph:` names; the next slide `transition: morph`, `carry: previous`, the claim as its title — a chart is repeated, since it takes no `morph:` |
-| A shape and the one line it means | A shape over a short band | `at: {cols: full, rows: {from: 0, to: 9}}` over `rows: {from: 9, to: 12}` — at most one slide in four |
+| Things that belong to a table's columns: keys to slots, tasks to weeks, people to shifts | The table, with each thing under its own column | the `table` with an `id:`, and `at: {below: <id>, column: <words>}` on each thing ([`authoring.md`](authoring.md#below--one-thing-below-another)) |
+| A shape and the one line it means | A shape, and the line under it | the shape with an `id:`, and `at: {below: <id>}` on a `prose:` with `rung: subtitle` — at most one slide in four. Unless the shape is a `table`, an `equation` or `callouts`, give it `rows:` too, to leave room for the line |
 
 **The last row is the one that runs away.** A heavy shape over a two- or three-row `callouts`
 is a strong slide and a weak habit: because a slide's title is on screen from the start, a
@@ -128,7 +142,7 @@ single word is set. It is why a slide that "has room for one more point" often d
 |---|---|---|
 | `rule`, `connector`, `icon`, `ellipse`, `nav` | Almost nothing | Marks and furniture. They compose with anything. |
 | `swatches`, `grid` | Half a band, or most of one | Both draw the theme rather than content: a palette wraps to as many rows as it has roles, and a grid needs depth to read as one. |
-| `bullets`, `callouts`, `card`, `prose`, `equation` | Half a band | Two fit on one slide, one over the other. `prose` caps its measure, so more copy costs depth, never width; an `equation` costs the rows it stacks and never wraps. |
+| `bullets`, `callouts`, `card`, `prose`, `equation` | Half a band | Two fit on one slide, one over the other. `prose` caps its measure unless it has a `rung:`, so more copy costs depth, never width; an `equation` costs the rows it stacks and never wraps. |
 | `stats`, `table`, `versus`, `panel`, `chart`, `code` | Most of a band | Pair one with a lighter band rather than another of these. |
 | `diverge` | Most of a band, or half of one | The exception to the row above: two blocks stack on one slide, and `peak:` exists to make them share a scale. |
 | `flow`, `fanout`, `image`, `video`, `document` | The slide | A second component under one of these is a footer strip, not a peer. |
@@ -137,8 +151,9 @@ single word is set. It is why a slide that "has room for one more point" often d
 
 **A treatment also decides how large its words are.** The theme sets one size per rung and a
 component sets each of its lines at a fixed size, so a spec picks a size by picking the line
-the words go in. For a deck shown in a room, plan each slide around the line that carries its
-claim to the farthest seat.
+the words go in. A sentence of its own is `prose`, and its `rung:` sets it at any of these
+sizes. For a deck shown in a room, plan each slide around the line that carries its claim to the
+farthest seat.
 
 How far a line carries is the height of its letters against the height of the slide. Count
 the farthest seat in screen heights, its distance divided by the height of the picture, and
@@ -154,7 +169,7 @@ A laptop on a desk is about 3 screen heights away; a 65in display seen from 15ft
 | The title under `chrome: statement` | `display` | 46pt | 11.5 screen heights |
 | A slide's title; a `stats` value | `title`, `stat` | 34pt | 8.5 |
 | A component's `heading`; the head of a `callouts` row, a `card` or a `flow` step | `head` | 22pt | 5.5 |
-| The subtitle | `subtitle` | 18pt | 4.5 |
+| The subtitle; a line under the body, as `prose` with `rung: subtitle` | `subtitle` | 18pt | 4.5 |
 | A bullet, a body, a table cell, a `versus` label | `body` | 16pt | 4 |
 | A caption, a `stats` label, a `code` listing, a chart's axis | `caption` | 14pt | 3.5 |
 | The kicker | `kicker` | 13pt | 3 |
@@ -177,8 +192,8 @@ Another theme writes other sizes: read them from its
   `head` or above. That is a default, not a measurement.
 
 **Do not** reach for a size to fix one slide. A component takes none of its own, apart from
-the few with a `rung:` (a line in a `chrome:` block, `ellipse`, `equation`, an image's `over:`
-lines) and `code`'s `size:`. A deck for a deep room is a theme matter: raise `body` in the
+the few with a `rung:` (a line in a `chrome:` block, `prose`, `ellipse`, `equation`, an image's
+`over:` lines) and `code`'s `size:`. A deck for a deep room is a theme matter: raise `body` in the
 theme's `type.ramp` and every slide follows, and the build or `qa` names what no longer fits.
 
 A deck that is sent and read at a desk sits within 3 screen heights, where every rung carries,
@@ -215,14 +230,15 @@ is. Around the content it reads as space; under it, as a slide nobody finished.
 
 | Lever, cheapest first | Write | Reach for it when |
 |---|---|---|
-| **Settle it** | `anchor: middle` on the placement | The content is right and only sits high. A `bullets` with a `heading:` keeps the heading at the top and moves only the list. |
+| **Settle it** | `anchor: middle` on the placement | The content is right and only sits high. A `bullets` with a `heading:` keeps the heading at the top and moves only the list. On a `table`, an `equation`, `callouts` or `prose` that other things [hang from](authoring.md#below--one-thing-below-another), it moves them all. |
 | **Set it larger** | The same lines in a shape with a larger rung: `bullets` as `callouts` with a head per row, a number as `stats`, one sentence as `chrome: statement` | The lines are the slide's content, not support for a figure. Three `callouts` rows spend about three times the depth of three bullets, and their heads [carry further](#what-the-room-can-read). |
 | **Put the evidence beside it** | A second placement in the other half, or a `split:` | The claim has a figure, a picture or a number that would otherwise wait for the next slide. |
 | **Merge it with its neighbour** | One slide, the two shapes one over the other | Two thin slides make one point, and both fit on one. |
 
 **Do not fill the band with a bigger box.** A `card` or `panel` on `{cols: full}` with no
 `rows:` runs to the bottom margin with its lines at the top: the plate grew and the content
-did not. Bound it with `rows:`, or use a lever above. **Do not add a row that repeats the
+did not. Bound it with `rows:`, hang it below what it belongs to, which makes a `card` as deep as
+its words, or use a lever above. **Do not add a row that repeats the
 title**, the last line of the table in
 [When the treatment is more than the content earns](#when-the-treatment-is-more-than-the-content-earns).
 
@@ -284,7 +300,8 @@ next run. **Use a lever the previous three slides did not.**
 1. **`background:` on one slide.** One field, no layout change. As mid-run relief it costs
    nothing and resets the eye. For a section opener,
    [`authoring.md`](authoring.md#background) is prescriptive about which surface, and says
-   why.
+   why. A deck in acts might let the ground mark them: one for the setup, another through the
+   problem, and the first again for the resolution.
 2. **A component's own `pair:`.** A `panel`, a `diverge` block or a `card` painted on its own
    ground while its neighbours stay on the page. It is a field on those components, not a key
    beside `at:`. This is the most under-used lever in the repo and it buys more contrast per
@@ -310,12 +327,22 @@ contrast against what it actually lands on.
 
 ## Varying inside a run you cannot break
 
-Sometimes seven slides really are seven rules and the treatment is right for all seven. Two
-devices work without changing it.
+Sometimes seven slides really are seven rules and the treatment is right for all seven. These
+work without changing it.
 
 **Mirror the composition.** Alternate which side the heavy component sits on —
 `{cols: {from: 0, to: 7}}` then `{cols: {from: 5, to: 12}}` and back. The reader sees the same treatment; the
 page does not look like the previous page.
+
+**Drop the plate.** A row of cards might become the same words on the page itself, each a
+`bullets` with a `heading:` and a vertical `rule` down its left. It does not read as the same
+slide.
+
+**Tell like cards apart by their marks.** Four plates of one size and colour are easier to
+find again when each carries a glyph: `icon:` where it fits, or `ghost:`, drawn large and faint
+behind the words. An `icon` with an `opacity:` below 1 does the same behind any component, given
+`bleed: true` so the two may overlap. Look at the render, since `qa` does not measure words
+against either.
 
 **Foot two or three of them.** Drop a strip into `at: {cols: full, rows: {from: 10, to: 12}}`
 on a couple of slides in the run. It shortens the main component, re-proportions the page, and gives those
@@ -324,7 +351,9 @@ slides a beat the others do not have.
 **Never repeat the same headings verbatim down a run.** Nine slides whose `callouts` all read
 *What it is / Why / Receipt* teach the audience the shape and then give them nothing new to
 read. Numbered kickers do it from the other end — `RULE 3 OF 7` tells the room how much is
-left, which is the tell that the treatment is pacing the deck instead of the content.
+left, which is the tell that the treatment is pacing the deck instead of the content. Where the
+room should know how far along it is, a `rule` or a `panel` that grows from slide to slide can
+show it without a number. Nothing computes it: each slide states its own length.
 
 ## Section openers
 
@@ -352,8 +381,40 @@ rather than one at a time — the run you cannot see while authoring is obvious 
 thumbnails. The loop is
 [`pptx-deck-building.md`](pptx-deck-building.md#the-build--render--qa-loop).
 
-It also shows a slide whose lower half is blank, which `qa` passes because every box on it
-is legal: [When the content ends above the middle](#when-the-content-ends-above-the-middle).
+Look for these, in this order:
+
+1. **The titles, read alone.** They should make the argument, and no two should say the same.
+2. **Blank lower halves.** `qa` passes them, because every box on them is legal:
+   [When the content ends above the middle](#when-the-content-ends-above-the-middle).
+3. **Words too small for the room**, by [the table above](#what-the-room-can-read).
+4. **Anything touching**: a line and a disc, a source line and the slide number, a heading and
+   the edge of its plate.
+
+Then open each slide you are unsure of at full size, `render/<deck>/slide-NN.jpg`. In a long
+deck's sheet the slides are too small to judge type or spacing by.
+
+## Drawing what no component draws
+
+**The subject itself, in one colour: draw a glyph.** Write an `.svg` with a `viewBox` and
+filled `<path>` elements into `authoring/<deck>/glyphs/`
+([what the file must be](icons.md#what-an-svg-file-must-be)), and place it by its file name:
+`icon: {name: night-train, ink: accent-3, alt: A night train}`. It is a native shape. It stays
+sharp at any size, takes the theme's colours, and can be edited in the deck. Every build of that
+deck then needs the folder named in front of it:
+
+```bash
+DECKWRIGHT_ICON_DIR=authoring/night-trains/glyphs bin/run build authoring/night-trains/night-trains.deck.yaml
+```
+
+**Anything else, such as a Sankey or a cutaway: place a picture.** Write it as HTML or SVG, run
+[`bin/run shot`](cli.md#shot--screenshot-an-html-file) on it with `--out` beside the spec, and
+place the file: `image: {src: art.png, fit: contain, alt: …}`. Its words cannot be edited,
+searched or checked by `qa`, and it keeps its colours when the theme changes. Set its type as
+large as the slide's own.
+
+**A photograph comes from the person**: a file they give you, or one the project already holds.
+Where there is neither, ask for one, and say what it should show. Fitting it, and setting words
+on it, is [`image`](components.md#image--a-photograph-and-any-text-reversed-out-of-it).
 
 ## When none of these is the shape
 
@@ -362,7 +423,8 @@ writing one:
 
 1. Check the two catalogues that route by information shape rather than by name —
    [`choosing.md`](choosing.md#the-intent-table) and [`flows.md`](flows.md#the-six-shapes).
-   Both also name what deckwright cannot draw, and what to build instead.
+   Both also name what deckwright cannot draw, and what to build instead; to draw it anyway,
+   [see above](#drawing-what-no-component-draws).
 2. Try the composition. Levers 3 and 5 above cover most of what looks like a missing
    component.
 3. If it is genuinely new, the API is

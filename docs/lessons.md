@@ -20,18 +20,18 @@ rests on.
 ## Before the plan
 
 Four facts decide most of what follows, and none of them is in the story. Settle them before
-the plan's first row, and write them as the spec's first comment line, so the next edit starts
-from them.
+the plan's first row, and write them at the top of the spec with the plan under them, as the
+deck `bin/run new` writes does, so the next edit starts from them.
 
 | Settle | It decides |
 |---|---|
 | **Who is in the room, and what they already know** | Where the deck starts, and which terms need a slide of their own. |
 | **What they should be able to say or do afterwards** | The deck's own claim, as one sentence. Every row of the plan supports it or goes. |
-| **How long it runs** | How many slides and clicks the plan may spend: [clicks cost time](#clicks-cost-time). |
+| **How long it runs** | How many slides and clicks the plan may spend. About one slide a minute is a place to start, and [clicks cost time](#clicks-cost-time). |
 | **Presented or read**, and if presented, how far back the farthest seat is | The table below, and [which lines the room can read](treatments.md#what-the-room-can-read). |
 
 **Ask once for any the request does not give. If nobody answers, assume, and say what you
-assumed** in that comment line and in your reply. A guess that is written down gets corrected;
+assumed** in that comment and in your reply. A guess that is written down gets corrected;
 one that is not becomes the deck.
 
 **Presented and read are two decks.** A presenter says what the slide leaves out, and a reader
@@ -50,6 +50,14 @@ A deck that has to do both is written for the room and sent with its words:
 `<deck>.content.md`, which every build writes beside the deck, is each slide's text with its
 speaker notes.
 
+**Two fields in the deck document depend on the same facts.** Set `numbers: true` on a deck
+people will read, review or ask questions about, so they can name a slide. Set `lang:` on every
+deck: it marks the words with [the language they are in](authoring.md#language).
+
+**Plan the close as you plan the opening.** End on what you want from the room: the ask, who
+does it, and by when. That slide stays up through the questions, so it should not be
+"Thank you".
+
 **Then read the plan's claims top to bottom, with nothing else.** They should make the
 argument on their own. A claim that needs the one after it is in the wrong place, and two that
 say the same thing are one slide.
@@ -66,7 +74,7 @@ say the same thing are one slide.
 | **Fill in a scaffold** | A worked example: the structure first, then what goes in it | The structure `animate: none`, each entry a placement after it, `animate: one_at_a_time` | one per entry |
 | **Hold the answer back** | Recall: the room answers before the slide does | Question and answer placements in that order under `one_at_a_time`; `reveals:` instead when presenting with a mouse or handing the deck out | one per answer |
 | **Bars, then the claim** | A chart's categories are the argument and the room should see them land | `animate: by_category` and the claim in a placement after the chart | one per category, one for the axes, one for the claim |
-| **Show it happening** | The motion is the lesson: a tool in use, a mechanism turning | A `video` beside the words that say what to look for. Say them first, then click the movie: it is written with a click action of its own, and nothing starts it with the slide unless `play: auto` does | none in the slide's build; the click is on the movie |
+| **Show it happening** | The motion is the lesson: a tool in use, a mechanism turning | A `video` beside the words that say what to look for. A film the room must watch waits for a click on the movie, so say the words first. A silent loop that only shows the thing working can start itself: `play: auto`, `loop: true` | none in the slide's build; the click is on the movie |
 
 **A list whose order is not the lesson needs no build.** Five reasons that are all true at
 once arrive together, or with `together` after the title; a click per reason teaches the room

@@ -17,13 +17,8 @@ from deckwright.layouts.chrome import (
     statement_fields,
 )
 from deckwright.layouts.chrome_ink import SLACK_IN, overlaps, write_chrome
-from deckwright.layouts.place import (
-    Placed,
-    check_placements,
-    clear_reserved,
-    content_rect,
-    resolve_at,
-)
+from deckwright.layouts.hang import place_all
+from deckwright.layouts.place import content_rect, resolve_at
 from deckwright.layouts.registry import SlideCtx
 from deckwright.spec._origin import token_of
 from deckwright.spec.model import Placement
@@ -58,29 +53,20 @@ def render_slide(ctx: SlideCtx) -> None:
         area = Rect(start, area.top, area.right - start, area.height)
     else:
         area = content_rect(grid=ctx.grid, chrome=bands, reserved=ctx.theme.reserve)
-    placed: list[Placed] = []
-    for i, placement in enumerate(ctx.spec.place, start=1):
-        where = f"slide {ctx.spec.index} placement {i} ({placement.component})"
-        rect = resolve_at(placement.at, grid=ctx.grid, area=area, where=where)
-        if ctx.spec.chrome_preset == "side" and placement.at and "box" not in placement.at:
-            rect = _beside(rect, grid=ctx.grid, area=area)
-        # A box: is exact geometry the author wrote, so it is never narrowed — it
-        # meets the reserved regions in check_placements instead.
-        if "box" not in placement.at and not placement.bleed:
-            rect = clear_reserved(rect, reserved=ctx.theme.reserve, grid=ctx.grid, where=where)
-        placed.append(Placed(where, rect, bleed=placement.bleed, exact="box" in placement.at))
-        if placement.id is not None:
-            ctx.placements[placement.id] = rect
-    check_placements(placed, area=area, grid=ctx.grid, reserved=ctx.theme.reserve)
+    placed = place_all(ctx, area)
+    for placement, item in zip(ctx.spec.place, placed, strict=True):
+        if placement.id is not None and item is not None:
+            ctx.placements[placement.id] = item.rect
     groups: list[list[RevealItem]] = []
     drawn: list[tuple[Placement, list[list[RevealItem]]]] = []
     for i, (placement, item) in enumerate(zip(ctx.spec.place, placed, strict=True), start=1):
-        made = _draw(ctx, placement, item.rect, origin=token_of(ctx.spec.index, i, placement))
+        origin = token_of(ctx.spec.index, i, placement)
+        made = _draw(ctx, placement, item.rect if item is not None else None, origin=origin)
         drawn.append((placement, made))
         if not placement.still:
             groups.extend(made)
     before = {s.shape_id for s in ctx.slide.shapes}
-    taken = [item.rect for item in placed]
+    taken = [item.rect for item in placed if item is not None]
     # A placement can draw past its box: a `grid` starts at the theme's first column.
     taken += [_extent(s) for s in ctx.slide.shapes if s.shape_id not in backdrop]
     chrome = write_chrome(ctx, bands)
@@ -143,15 +129,6 @@ def _chrome(ctx: SlideCtx) -> tuple[ChromeBand, ...]:
     return bands
 
 
-def _beside(rect: Rect, *, grid, area: Rect) -> Rect:
-    """``rect``'s columns, read as fractions of the band beside a side rail rather than of
-    the whole content width: ``cols: full`` is the rest of the slide."""
-    scale = area.width / grid.content_w
-    return Rect(
-        area.left + (rect.left - grid.left) * scale, rect.top, rect.width * scale, rect.height
-    )
-
-
 def _rail(ctx: SlideCtx) -> Rect:
     """``chrome: side``'s column: the left third, from where the body starts to the bottom."""
     grid = ctx.grid
@@ -212,18 +189,20 @@ def _settle(ctx: SlideCtx, rect: Rect, anchor: str, drawn: list) -> None:
 
 
 def _draw(
-    ctx: SlideCtx, placement: Placement, rect: Rect, *, origin: str
+    ctx: SlideCtx, placement: Placement, rect: Rect | None, *, origin: str
 ) -> list[list[RevealItem]]:
+    """Draw one placement in ``rect``, or, with none, record it by the box of what it drew."""
     ctx.component = placement.component
     ctx.body = placement.body
-    ctx.rect = rect
+    ctx.rect = rect or Rect(0.0, 0.0, ctx.grid.slide_w, ctx.grid.slide_h)
     ctx.align = placement.align
     ctx.anchor = placement.anchor
     ctx.still = placement.still
     ctx.manifest.bleeding = placement.bleed
     ctx.manifest.goto = placement.goto
     ctx.manifest.origin = origin
-    ctx.manifest.record_placement(origin, placement.component, rect, bleed=placement.bleed)
+    if rect is not None:
+        ctx.manifest.record_placement(origin, placement.component, rect, bleed=placement.bleed)
     # Shape ids, not object ids: lxml frees element proxies and hands their addresses
     # to later shapes, so an identity test reads old shapes as new.
     before = {s.shape_id for s in ctx.slide.shapes}
@@ -242,8 +221,13 @@ def _draw(
         ctx.manifest.goto = None
         ctx.manifest.origin = None
     drawn = [s for s in ctx.slide.shapes if s.shape_id not in before]
+    if rect is None:
+        (line,) = drawn
+        ctx.manifest.record_placement(origin, placement.component, _extent(line))
+        if placement.id is not None:
+            ctx.placements[placement.id] = _extent(line)
     # A bleed is a declared overrun; settling it would undo what the author asked for.
-    if placement.anchor != "top" and not placement.bleed:
+    elif placement.anchor != "top" and not placement.bleed:
         _settle(ctx, rect, placement.anchor, drawn)
     if placement.goto is not None:
         ctx.gotos.extend((shape, placement.goto) for shape in drawn)

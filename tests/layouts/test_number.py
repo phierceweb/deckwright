@@ -60,6 +60,7 @@ def test_a_box_too_shallow_for_the_number_is_refused(theme):
         ({"pair": "inverse"}, r"chrome field 'number': unknown key 'pair'"),
         ({"build": "last"}, r"chrome field 'number': unknown key 'build'"),
         ({"align": "middle"}, r"chrome field 'number': align must be one of left, center"),
+        ({"at": {"below": "a"}}, r"chrome field 'number': unknown 'at' key 'below'.*, box$"),
     ],
 )
 def test_what_a_theme_may_not_say_about_the_number(cfg, message):

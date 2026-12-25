@@ -6,12 +6,13 @@ fill rather than against the slide's.
 
 from __future__ import annotations
 
+from typing import Any
 
 from pptx.util import Inches
 
 from deckwright.errors import LayoutError
 from deckwright.icons.draw import place_icon
-from deckwright.layouts.components import BodyResult, RevealItem, component
+from deckwright.layouts.components import BodyResult, Measured, RevealItem, component
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.media import resolve_media
 from deckwright.theme.model import Rect
@@ -34,6 +35,7 @@ from deckwright.components._cardgeom import (
     copy_height,
     corner_reach,
     icon_side,
+    plate_height,
 )
 from deckwright.components._shared import HEAD_SPACE_AFTER_PT, mark_colour
 
@@ -45,9 +47,8 @@ _GHOST_SIZE = 0.8
 GHOST_OPACITY = 0.22
 
 
-@component("card")
-def card(ctx: SlideCtx) -> BodyResult:
-    """Paint the placement as a plate and set the card's contents on it."""
+def _contents(ctx: SlideCtx) -> tuple[str, str, Any]:
+    """The card's heading, body and icon, each empty where the author left it out."""
     known_fields(ctx, _FIELDS)
     heading = _text(ctx, "heading")
     copy = _text(ctx, "body")
@@ -57,6 +58,29 @@ def card(ctx: SlideCtx) -> BodyResult:
             f"slide {ctx.spec.index} (component 'card'): a card needs a 'heading', a "
             f"'body' or an 'icon' — an empty plate is the 'panel' component"
         )
+    return heading, copy, icon
+
+
+def _measure(ctx: SlideCtx) -> Measured:
+    heading, copy, icon = _contents(ctx)
+    pair_named(ctx, _PAIR_DEFAULT)
+    depth = plate_height(
+        ctx.theme,
+        width=ctx.body_rect.width,
+        heading=heading,
+        copy=copy,
+        icon=bool(icon),
+        radius=_radius(ctx),
+    )
+    if icon and not (heading or copy):
+        depth -= ctx.grid.gutter  # the gap between the icon and words this card has none of
+    return Measured(depth)
+
+
+@component("card", measure=_measure)
+def card(ctx: SlideCtx) -> BodyResult:
+    """Paint the placement as a plate and set the card's contents on it."""
+    heading, copy, icon = _contents(ctx)
     pair = pair_named(ctx, _PAIR_DEFAULT)
     rect = ctx.body_rect
     radius = _radius(ctx)

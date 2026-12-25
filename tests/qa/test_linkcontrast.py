@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zipfile
 
 import pytest
 
@@ -41,6 +42,51 @@ def test_a_link_on_a_ground_the_templates_link_colour_fails_on_is_reported(linke
         "Keynote draws links in the template's hlink colour 0000FF, 2.4:1 on this shape's "
         "ground 000000"
     )
+
+
+@pytest.mark.parametrize(
+    ("component", "named"),
+    [
+        ("icon: {name: check, alt: Go on}", []),
+        ("card: {heading: Go on, pair: inverse}", ["s1.p1.card#2"]),
+    ],
+)
+def test_only_a_linked_shape_that_holds_words_is_reported(tmp_path, theme_file, component, named):
+    """A card is two shapes, its plate and its words."""
+    from deckwright.compile import build_deck
+
+    spec = tmp_path / "s.deck.yaml"
+    spec.write_text(
+        "theme: testtheme\ntitle: T\nout: out/S.pptx\n"
+        "---\ntitle: One\nbackground: inverse\nplace:\n"
+        f"  - at: {{cols: left-half}}\n    goto: next\n    {component}\n---\ntitle: Two\n"
+    )
+    built = build_deck(spec, theme_path=theme_file)
+    found = check_link_contrast(built.deck, json.loads(built.manifest.read_text()))
+    assert [f.shape for f in found] == named
+
+
+def test_an_equation_somebody_linked_counts_as_words(tmp_path, theme_file):
+    from deckwright.compile import build_deck
+
+    spec = tmp_path / "e.deck.yaml"
+    spec.write_text(
+        "theme: testtheme\ntitle: T\nout: out/E.pptx\n---\ntitle: One\nbackground: inverse\n"
+        "place:\n  - at: {cols: full}\n    equation: {tex: 'a = b'}\n"
+    )
+    built = build_deck(spec, theme_path=theme_file)
+    linked = tmp_path / "linked.pptx"
+    plain = '<p:cNvPr id="3" name="s1.p1.equation#1" descr="a = b"/>'
+    link = plain.replace("/>", '><a:hlinkClick action="ppaction://noaction"/></p:cNvPr>')
+    with zipfile.ZipFile(built.deck) as src, zipfile.ZipFile(linked, "w") as out:
+        for name in src.namelist():
+            part = src.read(name)
+            if name == "ppt/slides/slide1.xml":
+                assert plain.encode() in part
+                part = part.replace(plain.encode(), link.encode(), 1)
+            out.writestr(name, part)
+    found = check_link_contrast(linked, json.loads(built.manifest.read_text()))
+    assert [f.shape for f in found] == ["s1.p1.equation#1"]
 
 
 def test_an_unreadable_deck_is_not_this_checks_finding(tmp_path):

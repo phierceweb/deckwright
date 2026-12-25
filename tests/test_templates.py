@@ -8,9 +8,10 @@ CI."""
 
 from __future__ import annotations
 
-import yaml
-
+import json
 import pathlib
+
+import yaml
 
 import pytest
 
@@ -122,6 +123,20 @@ def _bound_accents(built) -> dict[str, str]:
         for role, slot in sorted(bind.items())
         if role.startswith("accent-") and slot in scheme
     }
+
+
+def test_the_deck_new_writes_builds(built, tmp_path):
+    """It is the first deck anybody sees on their template, and its lines were fitted to none."""
+    from deckwright.compile import build_deck
+    from deckwright.compile.scaffold import new_deck
+
+    made = new_deck("Open On Sundays", root=tmp_path / "authoring", build=False)
+    deck = build_deck(made.spec, theme_path=built.theme)
+    manifest, theme = json.loads(deck.manifest.read_text()), load_theme(built.theme)
+    assert deck.slides == 8
+    assert check_bounds(manifest, theme) == []
+    assert check_reserved(manifest, theme) == []
+    assert check_placement_fit(manifest, theme) == []
 
 
 @pytest.mark.parametrize(

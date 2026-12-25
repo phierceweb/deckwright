@@ -101,7 +101,7 @@ def test_the_tour_counts_the_library_as_it_stands(tmp_path, monkeypatch):
     monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path / "themes"))
     theme = load_theme("base")
     sources = [p.read_text() for p in sorted(COMPONENTS.glob("[!_]*.py"))]
-    shipped = sum(len(re.findall(r'@component\("[\w-]+"\)', text)) for text in sources)
+    shipped = sum(len(re.findall(r'@component\("[\w-]+"', text)) for text in sources)
     reporting = sum(
         any(
             isinstance(node, ast.Call)

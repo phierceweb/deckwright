@@ -25,6 +25,7 @@ that *did* build comes from `deckwright qa` instead: [`docs/qa.md`](qa.md).
 - [Placement geometry](#placement-geometry)
 - [The chart block](#the-chart-block)
 - [Components](#components)
+- [Themes written before the cutover](#themes-written-before-the-cutover)
 - [Images, themes and templates](#images-themes-and-templates)
 - [Too much content](#too-much-content)
 - [External tools](#external-tools)
@@ -40,7 +41,7 @@ Every deleted construct fails with a message naming its replacement.
 | Message | Fix |
 |---|---|
 | `bad.deck.yaml: slide 1: 'layout' is gone — a slide has no layout; put components under 'place:' and pick a backdrop with 'background:'` | Delete `layout:`. Add `background: inverse` if the slide was a `title`, `divider` or `close`; put its component in a `place:` entry. |
-| `bad.deck.yaml: slide 1: 'body' is gone — a component's name is its own key inside a 'place:' entry, e.g. place: [{at: {cols: [0, 12]}, bullets: {items: [...]}}]` | Delete the `body:` wrapper and put the component in a placement, keyed by its own name. |
+| `bad.deck.yaml: slide 1: 'body' is gone — a component's name is its own key inside a 'place:' entry, e.g. place: [{at: {cols: full}, bullets: {items: [...]}}]` | Delete the `body:` wrapper and put the component in a placement, keyed by its own name. |
 | `slide 1 (component 'chart'): chart kind 'pie' takes one series, got 2 ('Ours', 'Theirs') — a pie is one whole cut into named parts, so a second series has nowhere to go. Chart the one that matters, or use 'column-stacked-100' to compare both` | A pie or doughnut colours one series per point; a second has nowhere to go, and python-pptx keeps only the first. |
 | `slide 1 (component 'chart'): 'type' is gone — a chart's type is now 'kind', e.g. kind: column-stacked` | Rename `type:` to `kind:`. |
 | `slide 1 (component 'chart'): 'categories' is gone — each category is a row in 'data', e.g. data: [{category: Q1, values: {Ads: 20, Organic: 15}}, ...]` | Replace the `categories` list with one `data:` row per category. |
@@ -56,7 +57,7 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 |---|---|
 | `bad.deck.yaml: deck config: missing required field 'theme'` | Add `theme: base` to the first document. |
 | `bad.deck.yaml: no slides — a deck needs at least one slide document` | Add a `---` and a slide document after the deck document. |
-| `bad.deck.yaml: no output path — set 'out:' in the deck config or pass --out` | Add `out: ../out/name/Name v1.pptx` — its own directory, because `render` and `qa` both write beside the deck and two decks sharing a directory overwrite each other's slides. |
+| `bad.deck.yaml: no output path — set 'out:' in the deck config or pass --out` | Add `out: ../out/name/Name v1.pptx` — its own directory, because `render` and `qa` both write beside the deck and two decks sharing a directory mix their files in it. |
 | `bad.deck.yaml: deck config: 'sections' must be a list, got str` | Use YAML list syntax: `sections: [One, Two]`, not `sections: One, Two`. |
 | `bad.deck.yaml: deck config: unknown field 'section'; did you mean 'sections'?` | The deck document's chapter list is plural. `section:` is a *slide* field. |
 | `bad.deck.yaml: deck config: 'numbers' must be true or false, got 'all'` | `numbers:` takes `true` or `false`, or a word such as `yes` or `off`; leave it out for a deck without slide numbers. |
@@ -132,7 +133,7 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | `slide 1 (component 'video'): 'reveals: demo' makes a movie the thing to click, and a movie is written with a click action of its own — name another placement` | Give the `id:` to a card or a glyph beside the movie, and name that. A `reveals:` may show a movie; it cannot be triggered by one. |
 | `slide 1: 'reveals:' and 'animate: one_at_a_time' cannot share a slide…` | A slide carries one animation timeline. Interactive reveals and a click build are different kinds — drop one. |
 | `slide 1: transition 'push' — a slide may only say 'none', for a deliberate hard cut, or 'morph'…` | Which transition a deck uses is the theme's `motion.transition`. A slide may refuse it, or ask to morph. |
-| `d.deck.yaml: slide 1: placement 1: 'morph' on a chart — deckwright pairs no chart across slides; morph a card, panel, image, video or icon` | `morph:` names a card, panel, image, video or icon so Morph can pair it with its namesake; a chart is never given the name. Drop `morph:` from the chart. |
+| `d.deck.yaml: slide 1: placement 1: 'morph' on a chart — deckwright pairs no chart across slides; morph a card, panel, image, video or icon` | Any component but a `chart` takes `morph:`, which pairs it with its namesake on the next slide. Drop it from the chart. |
 | `d.deck.yaml: slide 1: placement 2: 'morph: hero' is already placement 1 — a name pairs one placement with its namesake on the next slide` | Two placements on one slide share a `morph:` name, on a `carry:` slide as on any other. Give each its own. |
 | `d.deck.yaml: slide 2: placement 1: 'morph: hero' is a card on slide 1 and a panel here — PowerPoint pairs shapes in the order they were drawn, so the two must be the same component` | The namesakes on consecutive slides are different components. Use the same component on both, or a different name. |
 | `theme t.yaml: transition 'strips' has no direction 'l'; it accepts: lu, ru, ld, rd` | Each effect has its own direction vocabulary. `strips` takes corners only. |
@@ -147,7 +148,7 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | Message | Fix |
 |---|---|
 | `bad.deck.yaml: slide 1: 'place' must be a list, got dict` | `place:` is a list of placements — each entry starts with `- at:`. |
-| `bad.deck.yaml: slide 1: placement 1: missing required field 'at'` | Every placement says where it goes. `at: {cols: [0, 12]}` is the full width. |
+| `bad.deck.yaml: slide 1: placement 1: missing required field 'at'` | Every placement but a `connector` says where it goes. `at: {cols: full}` is the full width. |
 | `bad.deck.yaml: slide 1: placement 1: no component — a placement needs exactly one component key; known components: bullets, callouts, card, chart, code, connector, diverge, document, ellipse, equation, fanout, flow, grid, icon, image, nav, panel, prose, rule, stats, swatches, table, versus, video` | Add one of those keys beside the `at:`. |
 | `bad.deck.yaml: slide 1: placement 1: more than one component — found 'bullets' and 'stats'; give each its own placement` | Split them into two entries under `place:`. |
 | `bad.deck.yaml: slide 1: placement 1: unknown field 'bulets'; did you mean 'bullets'?` | A typo. Take the suggestion. |
@@ -155,7 +156,7 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | `bad.deck.yaml: slide 1: placement 1: 'align' must be one of left, center, right, got 'justify'` | Those are the three. `justify` is not offered. |
 | `bad.deck.yaml: slide 1: placement 1: 'anchor' must be one of top, middle, bottom, got 'baseline'` | Those are the three. |
 | `bad.deck.yaml: slide 1: placement 1: component 'bullets' must be a mapping, got str` | Components take a block. `bullets:` then `items:`, not `bullets: a`. |
-| `bad.deck.yaml: slide 1: placement 1: 'at' needs 'cols' or 'box'` | `rows:` bounds a column span; it cannot stand alone. |
+| `bad.deck.yaml: slide 1: placement 1: 'at' needs 'cols', 'box' or 'below'` | `rows:` bounds a column span; it cannot stand alone. A chrome line or a slide number, which do not hang, is told `needs 'cols' or 'box'`. |
 | `bad.deck.yaml: slide 1: placement 1: 'at.box' cannot be combined with 'cols' or 'rows'` | A `box:` is the escape hatch from the grid. Pick one or the other. |
 | `bad.deck.yaml: slide 1: placement 1: 'at': cols is a name or a mapping, not a list — write {from: 6, to: 12}, or one of: full, left-half, …` | A span is a named fraction or `{from:, to:}`. A positional list is the form this replaced. |
 | `bad.deck.yaml: slide 1: placement 1: 'at': cols 'left-quarter' names no fraction; one of: full, left-half, right-half, left-third, mid-third, right-third, left-two-thirds, right-two-thirds` | Quarters have no name — say `{from:, to:}`, or use the thirds and halves that do. |
@@ -166,6 +167,18 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | `bad.deck.yaml: slide 1: placement 1: 'at.cols' start 6 must be less than end 6` | The span is half-open, so the end is one past the last column. |
 | `bad.deck.yaml: slide 1: placement 1: 'at': box is keyed, not a list — write {x: 0%, y: 0%, w: 100%, h: 100%}, in percents of the canvas` | A box names its four sides and states them in percents. |
 | `bad.deck.yaml: slide 1: placement 1: 'at': box.x is a percent of the canvas, got 0.5 — write '50%' for half of it` | A bare number is refused rather than guessed at: `0.5` and `0.5in` look alike and only one is meant. `nan%`, `inf%` and a percent too large to be a number give the same message. |
+| `bad.deck.yaml: slide 1: placement 2: 'below' is the id: of one other placement, got None` | Name the placement above: `below: slots`. One id, not a list. |
+| `bad.deck.yaml: slide 1: placement 2: 'below' names the id 'slot', which this slide does not declare; ids here: slots` | The `id:` has to be on this slide. On a slide with `carry:` or `drop:`, the placement it hung from may be the one that stayed behind. |
+| `bad.deck.yaml: slide 1: placement 2: 'below' names 'j', a connector, and nothing hangs from a line; name one of the placements it joins` | A line has no foot to hang from. Name the card at its lower end. |
+| `bad.deck.yaml: slide 1: placement 1: this hangs below itself; name the placement above it` | Its `below:` is its own `id:`. |
+| `bad.deck.yaml: slide 1: placement 1: this hangs below itself, through 'b'; hang one of them from something else` | Two or more placements hang from each other, so none has a top. Give one of them `cols:`. |
+| `bad.deck.yaml: slide 1: placement 2: 'below' sets the top; bound the placement above it with 'rows:' instead` | `below:` takes `column:` or `cols:` beside it, and neither `rows:` nor `box:`. |
+| `bad.deck.yaml: slide 1: placement 2: 'column' and 'cols' both set the width; keep 'column' to sit under that column, or 'cols' to span the grid` | Keep one. |
+| `bad.deck.yaml: slide 1: placement 2: 'column' is one of a table's, and nothing here says which table; add 'below' with the table's id:, or give 'cols' in its place` | `column:` never stands alone. For the slide's own columns, write `cols:`. |
+| `bad.deck.yaml: slide 1: placement 2: 'column' is the words of one cell in the table's first row, got None` | Write the words as the table does: `column: Owner`. |
+| `bad.deck.yaml: slide 1: placement 2: a placement that bleeds is put where it says; give it a 'box:' in place of 'below'` | `bleed: true` lets a placement leave the slide or lie over another, and what hangs does neither. |
+| `bad.deck.yaml: slide 1: placement 2: a connector is drawn between the placements it joins; leave 'at' out` | The connector's `at:` says `below:`, and a line hangs from nothing: it goes where its two ends are. Delete the `at:`. |
+| `bad.deck.yaml: slide 1: placement 2: a 'split' has no depth of its own to hang; hang each of these below 'slots' with an 'at' of its own` | Write the children as placements, each `at: {below: slots, cols: …}` or `column:`. |
 | `bad.deck.yaml: slide 1: placement 2: duplicate id 'x'` | An `id:` names one rectangle on the slide. Rename one of them. |
 | `bad.deck.yaml: slide 1: placement 1: 'goto: apendix' names no slide. Slide ids in this deck: appendix, intro; or jump with first, previous, next, last` | Give the target slide an `id:`, fix the spelling, or use a relative jump. |
 | `bad.deck.yaml: slide 1: placement 1: 'goto: here' is the slide it is on, so the click goes nowhere` | Point it at another slide. |
@@ -185,6 +198,7 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | `slide 1: chrome field 'title' wraps to 1.12in but its box is only 0.60in tall — it would be drawn through the line below; deepen the box, shorten the text, or drop to a smaller rung` | Deepen the box, shorten the text, or drop to a smaller rung; the estimate is the same wrap measure the stacked chrome uses. Better, write `h: auto` in that box and the depth follows the text — a title that changes between builds then cannot leave a hand-measured height behind. |
 | `slide 1: chrome field 'title' wraps to 6.13in but its box is only 2.55in tall — it would be drawn through the line below; shorten it, or drop 'chrome: statement'` | A statement slide sets its own boxes and takes no per-field keys, so the line is what changes. A title that long is a claim with its evidence attached: move the evidence to the slide after. |
 | `bad.deck.yaml: slide 1: chrome field 'title': align must be one of left, center, right, got 'justify'` | Those are the three. |
+| `bad.deck.yaml: slide 1: chrome field 'subtitle': unknown 'at' key 'below'; known keys: cols, rows, box — a line under the body is 'prose' with a 'rung:'` | A slide's own lines do not hang. Write the line as a placement: `prose: {paragraphs: [...], rung: subtitle}`. |
 | `chrome field 'title' sets anchor 'bottom' but no 'at:' — a stacked line shares the stack's frame, so it has no frame of its own to anchor in; give it an 'at:'` | Add an `at:` to the same field. |
 | `slide 1: chrome field 'title' sets build 'last' but sits in the stack, whose lines share one frame, so it cannot arrive on its own; give it an 'at:' with 'rows:' or a 'box:'` | `cols:` alone keeps the line in the stack. Add `rows:`, or write a `box:`. |
 | `d.deck.yaml: slide 1: 'chrome' is a mapping of field to treatment, or one of side, statement; got 'sideways'` | The two one-word treatments are `side` and `statement`. |
@@ -200,10 +214,19 @@ Shape errors above come from the parser, before any inch exists. These come from
 | Message | Fix |
 |---|---|
 | `slide 1 placement 1 (bullets) overlaps slide 1 placement 2 (stats)` | Two placements claim the same space. Make the spans disjoint — `cols: {from: 0, to: 6}` and `cols: {from: 6, to: 12}`, not `{from: 0, to: 7}` and `{from: 6, to: 12}`. A placement meant to sit on a `panel` is the other case: give the panel `bleed: true`. |
+| `… overlaps slide 1 placement 3 (card) — hang one below the other` | One of the two hangs, usually because both name the same thing above them. Name the upper one in the lower one's `below:`, or put them side by side with `column:` or `cols:`. |
+| `… overlaps slide 1 placement 3 (chart) — the second takes the rest of the slide; place it with 'rows:' instead` | A component with no depth of its own fills the slide to its foot. Give it `cols:` and `rows:`, or take what is under it away. |
+| `slide 1 placement 2 (card): no column of 'slots' is headed '9'; its first row reads: 0, 1, 2, 3` | Copy the words from the list. `2 columns of 'slots' are headed 'x'` is the same refusal for words that name two: reword one, or use `cols:`. |
+| `slide 1 placement 2 (card): 'a' is a card, and only a table has columns; leave 'column' out to take its width` | Drop the `column:`. |
+| `slide 1 placement 2 (card): 'a' runs to the bottom of the slide, so nothing fits below it; bound 'a' with 'rows:'` | A placement with no `rows:` runs to the bottom margin. Give the one above `rows:`, or, where it has a `box:`, a shallower one. A `table`, an `equation`, `callouts` and `prose` need neither: they end at their content. |
+| `slide 1 placement 3 (card): 'b' takes the rest of the slide, so nothing fits below it; hang 'b' last` | `b` has no depth of its own. Hang the card above it, or place `b` with `rows:`. |
+| `slide 1 placement 3 (card): needs 1.09in below 'c2' and 0.89in is left above the bottom margin; shorten what is above it, or split the slide` | Cut copy, take a row out of the chain, or move part of it to another slide. `callouts` with something below them keep their widest spacing: give them `rows:` to set them closer. In a chain from a `box:` the message says `the foot of the slide`. |
+| `slide 1 placement 2 (ellipse): needs 5.77in below 'a', as deep as it is wide, and 3.85in is left above the bottom margin; give it fewer 'cols:', …` | A disc is as deep as its placement is wide. Narrow it with `cols:` or `column:`. |
+| `slide 1 placement 3 (chart): nothing is left below 'b' above the bottom margin; shorten what is above it, or split the slide` | What takes the rest of the slide needs some of it left. |
 | `slide 1 (component 'panel'): align 'center' has nothing to act on — 'panel' sets no text of its own; drop the align` | `align`/`anchor` set type. `panel`, `chart`, `connector` and `document` draw no type of their own. |
 | `slide 1 (component 'callouts'): align 'center' would pull each row's text away from its dot; 'callouts' sets text flush to the dot rail` | Drop the `align`. `anchor` still works. |
-| `slide 1 placement 1 (bullets): [0.00, 0.00, 6.67, 3.75]in falls outside the content area [0.73, 1.65, 11.87, 5.40]in` | A `box:` that leaves the content band. Move it inside, or add `bleed: true` if running off the edge is the point. |
-| `slide 1 placement 1 (bullets): overlaps the reserved region 'logo-wedge'` | A `box:` landing on a region the theme keeps for the brand. Move it, or switch to `cols:`/`rows:`, which the compiler narrows for you. |
+| `slide 1 placement 1 (bullets): [0.00, 0.00, 6.67, 3.75]in falls outside the content area [0.73, 1.65, 11.87, 5.40]in` | The placement is past the slide's margins. Narrow it or move it. `cols:` and `rows:` cannot leave the content band, and a `box:` may. |
+| `slide 1 placement 1 (bullets): overlaps the reserved region 'logo-wedge'` | A region the theme keeps for the brand. Move a `box:` that lands on it, or switch to `cols:`/`rows:`, which the compiler narrows for you. What hangs `below:` something needs a `cols:` of its own to be narrowed. |
 | `slide 1 placement 1 (bullets): cols [0, 13] out of range — a span runs 0..12 with start < end` | The end is one past the last column, so 12 is the maximum. |
 | `slide 1 placement 1 (bullets): rows [6, 13] out of range — the content band has 12 rows and a span runs 0..12 with start < end` | Rows are 12 divisions of the content band, indexed the same half-open way. |
 
@@ -246,7 +269,7 @@ Shape errors above come from the parser, before any inch exists. These come from
 
 | Message | Fix |
 |---|---|
-| `slide 1 (component 'card'): the word 'Counterrevolutionaries' needs 3.36in at 22.0pt but the card leaves 2.38in, so it would break mid-word — widen the placement, or use a shorter word` | A run with nowhere to break cannot wrap, so the renderer breaks it inside the word. A line may break at a space, after a hyphen or dash, and between CJK ideographs and kana — not after a slash, so a long URL is refused, so only the piece between two of those is measured. Widen the placement, shorten the word, or hyphenate it yourself. A `flow` step names its plate: `component 'flow' (step plate)`. |
+| `slide 1 (component 'card'): the word 'Counterrevolutionaries' needs 3.36in at 22.0pt but the card leaves 2.38in, so it would break mid-word — widen the placement, or use a shorter word` | A run with nowhere to break cannot wrap, so the renderer breaks it inside the word. A line may break at a space, after a hyphen or dash, and between CJK ideographs and kana — not after a slash, so a long URL is refused, so only the piece between two of those is measured. Widen the placement, shorten the word, or hyphenate it yourself. Under a table's `column:`, what widens the placement is that column's share of the table's `widths:`. A `flow` step names its plate: `component 'flow' (step plate)`. |
 | `slide 1 (component 'stats'): '1,284,097,556' needs 3.02in at 34.0pt but a tile leaves 2.42in, so it would break mid-word — use fewer tiles per row, widen the placement, or shorten it` | A stat value or label too wide for its tile. `columns:` fewer, a wider placement, or `1.28B` for `1,284,097,556`. |
 | `slide 1 (component 'nav'): no 'items' and the deck declares no 'sections:' to take them from — list the sections in the deck document, or give 'items'` | A `nav` with no `items:` takes the deck's `sections:`. Declare them in the deck document, or list `items:` yourself. |
 | `slide 1 (component 'image'): 'alt' is the text a screen reader reads in place of the figure, so it must be words; got ''. A figure that carries no meaning takes 'decorative: true' instead` | `alt:` on `image`, `video`, `icon`, `document` or `chart` is text. Write what the figure shows, or mark it `decorative: true`. |
@@ -266,7 +289,7 @@ Shape errors above come from the parser, before any inch exists. These come from
 | `slide 1 (component 'stats'): item 1 needs a 'value'` | Every stat tile needs `value:`. |
 | `slide 1 (component 'stats'): item 1 has the unknown field 'and the critical path'; an item reads: icon, label, value — a key that reads like prose is an unquoted comma; quote the value` | YAML read `label: of a run, and the critical path` as *two* keys, so the label is truncated as well. Quote it. Every unknown-field message says this when the key holds a space, which is the only way one can. |
 | `slide 1 (component 'callouts'): item 1 has the unknown field 'note'; an item reads: body, head, icon` | A callout row carries those three. Same unquoted-comma trap as above. |
-| `slide 1 (component 'card'): unknown field 'agree'; known fields: pair, heading, body, icon, alt, decorative, radius, shadow, ghost` | A key that reads like a fragment of your copy is the same trap with a one-word tail: `{head: Ask, agree, check back}` is three keys. Quote the copy. |
+| `slide 1 (component 'card'): unknown field 'cut'; known fields: pair, heading, body, icon, alt, decorative, radius, shadow, ghost` | A key that reads like a fragment of your copy is the same trap with a one-word tail: `{heading: Measure, cut, sand}` is three keys. Quote the copy. |
 | `slide 1 (component 'card'): a card needs a 'heading', a 'body' or an 'icon' — an empty plate is the 'panel' component` | Give it one of the three, or use `panel`. |
 | `slide 1 (component 'card'): 'radius' is a fraction of the plate's short side, 0..0.5 (0.5 is a stadium); got 0.75` | Radius is a fraction, not inches. |
 | `slide 1 (component 'card'): 'ghost' names the glyph to draw behind the type` | `ghost:` is empty. Give it a glyph name, or `{name, opacity}`. |
@@ -315,6 +338,7 @@ Shape errors above come from the parser, before any inch exists. These come from
 | `slide 1 (component 'fanout'): item 1 has the unknown field 'colour'; an item reads: icon, text` | A branch carries those two. |
 | `slide 1 (component 'prose'): 'paragraphs' is a non-empty list of strings, one per paragraph` | Give it a YAML list. A single string is one paragraph in a one-item list. |
 | `slide 1 (component 'prose'): 3 paragraph(s) need 6.10in at this measure but the body rect is only 5.30in — split the slide or shorten the copy` | The measure is capped for readability, so more copy means more depth, not a wider line. |
+| `slide 1 (component 'prose'): 'rung' 'sub' is not a type rung this theme has; it has body, caption, display, head, hero, kicker, lead, stat, subtitle, title` | Name one of the theme's rungs, or leave `rung:` out for body size. |
 | `slide 1 (component 'fanout'): 'weight' scales the bus stroke, 0.5 to 4.0; got 99` | It is a multiple of the default stroke, not a point size. |
 | `slide 1 (component 'fanout'): the source plate and the bus leave 0.62in for the consequences — widen the placement` | The placement is too narrow to carry both halves. |
 | `slide 1 (component 'versus'): anchor 'middle' has nothing to act on — a versus fills its placement and sets its own type; drop the anchor, or bound the placement with 'rows:'` | It stretches to whatever rectangle it is given, so drop the anchor or bound the placement with `rows:`. Same message for `align`. |
@@ -354,7 +378,7 @@ Shape errors above come from the parser, before any inch exists. These come from
 | `slide 2 (component 'video'): 'play: auto' starts a movie as its slide arrives, and a click brings this one in — keep it out of the slide's build with 'animate: none' on its placement, or drop the 'reveals:' it waits on, or drop 'play: auto'` | A movie starts with its slide or arrives on a click, not both. |
 | ``slide 1 (component 'video'): 'poster' must name the picture the slide shows in the clip's place — take a frame from the clip with `ffmpeg -i /decks/launch/demo.mp4 -frames:v 1 /decks/launch/demo-poster.png` `` | Run the command from any folder: it names the clip in full and writes the still beside the spec. Then add `poster: demo-poster.png`, or name a still of your own. |
 | `slide 1 (component 'video'): 'poster': 'frame.svg' is not a PNG or JPEG picture — a poster is a still frame, saved as .png, .jpg or .jpeg` | The file is another type, or its contents are not what its suffix says. Save the frame again as PNG or JPEG. |
-| `slide 1 (component 'ellipse'): the label 'Discovery phase' needs more than the 0.48in across the middle of a 0.68in disc at 12.0pt — grow the placement, raise 'size', or name a smaller 'rung'` | A label is refused rather than clipped, and it is measured across the *inscribed* width, not the diameter. Widen the placement, raise `size:`, or name a smaller `rung:`. |
+| `slide 1 (component 'ellipse'): the label 'Discovery phase' needs more than the 0.48in across the middle of a 0.68in disc at 12.0pt — grow the placement, raise 'size', or name a smaller 'rung'` | A label is refused rather than clipped, and it is measured across the *inscribed* width, not the diameter. Widen the placement, raise `size:`, or name a smaller `rung:`. Under a table's `column:`, widen the column with the table's `widths:`. |
 | `slide 1 (component 'connector'): 'from' is required — give it a placement id, or two numbers, x then y, as fractions of the canvas` | Both ends are required. Same message for a missing `to:`, and for either one misspelled. In the spec the pair is a list: `from: [0.5, 0.5]`. |
 | `slide 1 (component 'connector'): 'to' names the placement id 'summary', which this slide does not declare; ids here: discover` | The end names an `id:` that no placement **on this slide** carries. The message lists the ids that exist; a connector cannot reach onto another slide. |
 | `slide 1 (component 'connector'): 'from' must be a placement id, or two numbers, x then y, as fractions of the canvas; got [0.5]` | An end given as a list must hold exactly two numbers, each a fraction of the canvas. A bare string is read as a placement id instead. |

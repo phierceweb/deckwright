@@ -38,7 +38,7 @@ or body and no `alt:` of its own.
 - [`card` — a rounded plate with a heading, a line of copy and an icon](#card--a-rounded-plate-with-a-heading-a-line-of-copy-and-an-icon)
 - [`flow` — a run of steps, joined in order](#flow--a-run-of-steps-joined-in-order)
 - [`connector` — a line joining two placements](#connector--a-line-joining-two-placements)
-- [`prose` — paragraphs at a readable measure](#prose--paragraphs-at-a-readable-measure)
+- [`prose` — paragraphs, or a line under the body](#prose--paragraphs-or-a-line-under-the-body)
 - [`equation` — one display equation](#equation--one-display-equation)
 - [`rule` — a divider](#rule--a-divider)
 - [`nav` — the deck's sections, with the one you are in marked](#nav--the-decks-sections-with-the-one-you-are-in-marked)
@@ -166,7 +166,7 @@ rather than one grey rectangle.
 | `total` | no | — | A final row set bold and ruled *above* itself at twice the weight — the summary line under a column of figures. |
 | `align` | no | the placement's `align` | One of `left`/`center`/`right` **per column** — so a price column can be right-aligned while its labels are not. |
 | `valign` | no | `middle` | `top`, `middle` or `bottom` for every cell in the table. Reach for `top` when one column carries prose and the rest carry labels. |
-| `widths` | no | an even split | Relative column widths. `[3, 2, 2, 1]` and `[0.375, 0.25, 0.25, 0.125]` give the same table. |
+| `widths` | no | an even split | Relative column widths. `[3, 2, 2, 1]` and `[0.375, 0.25, 0.25, 0.125]` give the same table. What hangs under a column is as wide as this makes it. |
 | `head_pair` | no | `surface` | The palette pair the header band is painted in; its ink is that pair's foreground. |
 | `body_pair` | no | — | A pair for the body cells. Left out, they are unfilled and the slide's own surface shows through — which is what makes one declaration read on `page` and on `inverse`. |
 | `banding` | no | `false` | Fill every other body row. The alternate colour is the body's own surface nudged toward its ink, so it works on a light table and a dark one. |
@@ -175,6 +175,10 @@ rather than one grey rectangle.
 | `weight` | no | `1.0` | Rule weight as a multiple of the theme's line weight. A hairline is about `0.3`. |
 | `density` | no | `1.0` | Multiplies the padding inside every cell. `0.6` is dense, `1.4` airy. It is a multiplier and not a measurement because nothing else in a spec is one. |
 | `caption` | no | — | A line set under the table in the caption rung and the muted ink: where the figures came from, or what they leave out. It takes its height from the placement, so the rows get what is left. |
+
+**Things can hang under its columns.** `at: {below: <the table's id:>, column: Owner}` puts a placement
+under the column headed Owner, however deep the table is:
+[One thing below another](authoring.md#below--one-thing-below-another).
 
 **A cell is a string, or a mapping when a string cannot say enough.** Any cell in
 `rows:`, `header:` or `total:` may be written as a mapping instead:
@@ -483,6 +487,9 @@ place:
     shadow: true
 ```
 
+A card fills its placement, except one placed with `below:`, which is as deep as its words and
+icon need and as deep as any hung card beside it.
+
 The type is inset from the plate by the theme's gutter on every side, and `align`/
 `anchor` set it inside that area; an icon moves with the type, so a centred card centres
 its icon too. The gutter is measured from the plate's painted
@@ -573,19 +580,18 @@ place:
 - at: {cols: {from: 0, to: 3}, rows: {from: 2, to: 6}}
   id: discover
   card: {heading: Discover, body: Read the corpus.}
-- at: {cols: {from: 3, to: 4}, rows: {from: 2, to: 6}}
-  connector: {from: discover, to: design, arrow: end}
 - at: {cols: {from: 4, to: 7}, rows: {from: 2, to: 6}}
   id: design
   card: {heading: Design, body: Name the vocabulary.}
+- connector: {from: discover, to: design, arrow: end}
 ```
 
 Two things follow from "it joins **placements**":
 
-- A connector draws *between* rectangles, not inside its own, so its own `at:` still
-  has to clear the placements it joins. The gap between two cards is the natural home,
-  as above; a line that must cross either end declares `bleed: true` and takes a
-  full-canvas `box:`.
+- A connector needs no `at:`. It goes where its two ends are, and nothing checks what lies
+  between them: a line that crosses a third card is drawn across it, and only the render
+  shows it. With an `at:`, that rectangle is checked against the other placements like any
+  other, and the line is still drawn from end to end.
 - The join lands on the placement's edge, not on the shape drawn inside it. A disc at
   `size: 0.5` leaves a visible gap; give it a placement it fills and the join is exact.
 
@@ -593,7 +599,7 @@ An id no placement on the slide declares is an error listing the ids that exist.
 `from` and `to` that resolve to the same point is an error too — the line has no
 direction to draw in.
 
-### `prose` — paragraphs at a readable measure
+### `prose` — paragraphs, or a line under the body
 
 Dense copy that is neither a list nor a chart: an argument, a letter, a quotation. The
 frame is capped near the classic 66-character measure rather than the placement's full
@@ -601,9 +607,13 @@ width — a 16:9 band sets a line nobody can track back to its successor. A cont
 component: give the placement `anchor: middle` to settle it, and `align:` to place the
 capped frame inside a wider placement.
 
+With a `rung:` it is a line set at that size, such as the one sentence a slide leaves under
+its table: the words run the whole width of the placement and `align:` sets them there.
+
 | Field | Required | Default | What it does |
 |---|---|---|---|
 | `paragraphs` | **yes** | — | A list of strings, one per paragraph. |
+| `rung` | no | — | The type rung the words are set at, in the weight the theme gives it. Left out, they are body size on the capped measure. |
 | `cite` | no | — | An attribution. Its presence sets the paragraphs as a quotation — italic, with `— cite` beneath in the caption style. |
 
 ```yaml
@@ -615,6 +625,16 @@ place:
       paragraphs:
       - The night network is not a luxury service.
       - Cutting it saves four percent and strands the late shift.
+---
+title: Nights carry the late shift
+place:
+  - at: {cols: full}
+    id: riders
+    table:
+      header: [Line, Day, Night]
+      rows: [[North, 410, 96], [South, 380, 88]]
+  - at: {below: riders}
+    prose: {paragraphs: [One rider in five travels after ten.], rung: subtitle}
 ```
 
 ### `equation` — one display equation
@@ -680,7 +700,7 @@ place:
   rule: {color: accent-1, weight: 1.5}
 - at: {cols: {from: 5, to: 6}, rows: {from: 1, to: 10}}
   align: center
-  rule: {}
+  rule: {orient: vertical}
 ```
 
 A rule spans its placement outright, so the key that would move it *along* that axis is
@@ -936,7 +956,7 @@ place:
       source: ../docs/qa.md
       lines: '1-9'
       side: right
-      max_width: 760
+      max_width: 860
 ```
 
 This one needs a Chromium-family browser on the machine; the others do not.

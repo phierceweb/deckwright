@@ -341,8 +341,8 @@ One function, and every `lxml` parse in the package goes through it. `lxml`'s de
 parser expands entities declared in an inline DTD; this one refuses them, refuses
 network access, and refuses the huge-tree relaxation.
 
-That matters because a `.pptx` is usually **not ours**: `conform`, `qa`, `inspect` and
-`diff` all read a package the user was handed. With expansion on, a file that merely
+That matters because a `.pptx` is usually **not ours**: `conform`, `qa`, `inspect`,
+`diff` and `extract` all read a package the user was handed. With expansion on, a file that merely
 *declares* deckwright's own sample marker as an entity is accepted as one of ours, and a
 DTD a few lines long expands to whatever size it likes.
 

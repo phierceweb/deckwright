@@ -6,8 +6,10 @@ it is that glyph — the rail is the same either way, so a list can mix them.
 
 from __future__ import annotations
 
+from typing import Any
+
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import BodyResult, RevealItem, component
+from deckwright.layouts.components import BodyResult, Measured, RevealItem, component
 from deckwright.layouts.registry import Disc, SlideCtx
 from deckwright.spec._scalars import has_text
 from deckwright.theme.model import Rect
@@ -45,9 +47,8 @@ _FIELDS = ("items", "heading")
 _ITEM_FIELDS = frozenset({"head", "body", "icon"})
 
 
-@component("callouts")
-def callouts(ctx: SlideCtx) -> BodyResult:
-    """One dot-plus-text row per item; one reveal group each.
+def _items(ctx: SlideCtx) -> list[dict[str, Any]]:
+    """The rows as written, each checked.
 
     Text is set flush against the dot rail, so ``align`` is refused: centred or
     right-set copy would drift away from the marker it belongs to.
@@ -60,32 +61,58 @@ def callouts(ctx: SlideCtx) -> BodyResult:
         )
     known_fields(ctx, _FIELDS)
     items = require_list(ctx, "items")
-    rect = ctx.body_rect
     for index, item in enumerate(items, start=1):
         if not isinstance(item, dict) or "head" not in item:
             raise LayoutError(
                 f"slide {ctx.spec.index} (component 'callouts'): item {index} needs a 'head'"
             )
         known_item_fields(ctx, item, _ITEM_FIELDS, index=index)
+    return items
 
-    heading = str(ctx.body.get("heading", "")) or None
-    rect = _below_heading(ctx, rect, heading)
 
-    # Each row is as deep as its own copy at its own measure: a dot and a glyph indent
-    # differently, so equal lanes would let a long body run into the row beneath it.
-    indents = [mark_side(ctx) + ctx.grid.gutter if i.get("icon") else _TEXT_INDENT for i in items]
-    heights = [
+def _indent(ctx: SlideCtx, item: dict[str, Any]) -> float:
+    return mark_side(ctx) + ctx.grid.gutter if item.get("icon") else _TEXT_INDENT
+
+
+def _heights(ctx: SlideCtx, items: list[dict[str, Any]]) -> list[float]:
+    """Each row as deep as its own copy at its own measure: a dot and a glyph indent
+    differently, so equal lanes would let a long body run into the row beneath it."""
+    return [
         max(
             copy_height(
                 ctx.theme,
-                width=rect.width - indent,
+                width=ctx.body_rect.width - _indent(ctx, i),
                 heading=str(i["head"]),
                 copy=str(i.get("body", "")),
             ),
             _min_row(ctx),
         )
-        for i, indent in zip(items, indents, strict=True)
+        for i in items
     ]
+
+
+def _lead(ctx: SlideCtx, slack: float, rows: int) -> float:
+    """The space between two rows: what is left over shared out, up to a ceiling."""
+    if rows < 2:
+        return 0.0
+    return min(slack / (rows - 1), _MAX_LEAD * ctx.style("body").size / 72)
+
+
+def _measure(ctx: SlideCtx) -> Measured:
+    items = _items(ctx)
+    above = _HEADING_H if str(ctx.body.get("heading", "")) else 0.0
+    needed = sum(_heights(ctx, items))
+    slack = max(ctx.body_rect.height - above - needed, 0.0)
+    return Measured(above + needed + _lead(ctx, slack, len(items)) * (len(items) - 1))
+
+
+@component("callouts", measure=_measure)
+def callouts(ctx: SlideCtx) -> BodyResult:
+    """One dot-plus-text row per item; one reveal group each."""
+    items = _items(ctx)
+    heading = str(ctx.body.get("heading", "")) or None
+    rect = _below_heading(ctx, ctx.body_rect, heading)
+    heights = _heights(ctx, items)
     needed = sum(heights)
     if needed > rect.height:
         raise LayoutError(
@@ -93,26 +120,20 @@ def callouts(ctx: SlideCtx) -> BodyResult:
             f"{needed:.2f}in of height but the body rect is only {rect.height:.2f}in "
             f"— split the slide or shorten the copy"
         )
-    slack = rect.height - needed
-    lead = (
-        min(slack / (len(items) - 1), _MAX_LEAD * ctx.style("body").size / 72)
-        if len(items) > 1
-        else 0.0
-    )
+    lead = _lead(ctx, rect.height - needed, len(items))
     groups: list[list[RevealItem]] = []
     if heading is not None:
         groups.append([(_heading(ctx, heading, rect.top - _HEADING_H), "text")])
     top = rect.top
 
     for index, item in enumerate(items):
-        indent, frame_h = indents[index], heights[index]
+        indent, frame_h = _indent(ctx, item), heights[index]
         if item.get("icon"):
             side = mark_side(ctx)
             marker: RevealItem = (
                 place_mark(ctx, str(item["icon"]), Rect(rect.left, top, side, side)),
                 "figure",
             )
-            indent = side + ctx.grid.gutter
         else:
             box = Rect(rect.left, top + 0.06, _DOT, _DOT)
             accent = _dot_colour(ctx, box)
@@ -120,7 +141,6 @@ def callouts(ctx: SlideCtx) -> BodyResult:
             ctx.manifest.record(dot, fill=accent, ground=ctx.behind(box, ink=accent))
             ctx.painted.append((box, Disc(accent)))
             marker = (dot.shape_id, "surface")
-            indent = _TEXT_INDENT
 
         tf = textbox(
             ctx.slide,

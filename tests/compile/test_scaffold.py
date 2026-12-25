@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 import yaml
 from pptx import Presentation
 
+from deckwright.compile import build_deck
 from deckwright.compile.scaffold import SCAFFOLD_WORDS, _spec_text, new_deck, slug_and_title
 from deckwright.errors import SpecError, ThemeError
 from deckwright.qa.placeholder import _hit
@@ -113,7 +115,7 @@ def test_the_scaffold_says_what_to_change_on_every_slide(elsewhere):
     text = made.spec.read_text()
     slides = text.split("\n---\n")[1:]
     assert len(slides) == 8
-    assert sum(1 for s in slides if s.lstrip().startswith("#")) >= 7
+    assert [s[:1] for s in slides] == ["#"] * 8
 
 
 @pytest.mark.parametrize(
@@ -137,12 +139,17 @@ def test_a_nameless_deck_is_refused(name):
         slug_and_title(name)
 
 
-def test_every_scaffold_word_actually_appears_in_the_scaffold():
-    """`SCAFFOLD_WORDS` is a QA needle list; a phrase the scaffold stopped writing is a
-    needle that can never match, and nothing else would notice."""
-    spec = _spec_text("demo-deck", "Demo Deck", "base")
-    missing = [word for word in SCAFFOLD_WORDS if word not in spec]
-    assert not missing, f"SCAFFOLD_WORDS names copy the scaffold no longer writes: {missing}"
+def test_every_slide_of_the_scaffold_holds_a_phrase_qa_looks_for(elsewhere):
+    """A slide left as it was has to be named, and a phrase no slide holds can never match.
+    Read off the slides: the header above them repeats every title."""
+    built = new_deck("Demo Deck", root=elsewhere / "authoring").built
+    said = [_words(slide) for slide in Presentation(str(built.deck)).slides]
+    assert [n for n, text in enumerate(said, 1) if not any(w in text for w in SCAFFOLD_WORDS)] == []
+    assert [w for w in SCAFFOLD_WORDS if not any(w in text for text in said)] == []
+
+
+def _words(slide) -> str:
+    return "\n".join(shape.text_frame.text for shape in slide.shapes if shape.has_text_frame)
 
 
 def test_no_placeholder_needle_appears_in_copy_this_repo_itself_writes():
@@ -158,6 +165,47 @@ def test_no_placeholder_needle_appears_in_copy_this_repo_itself_writes():
         (source.name, hit) for source in examples + exercises if (hit := _hit(source.read_text()))
     ]
     assert not collisions, f"a placeholder needle collides with the repo's own copy: {collisions}"
+
+
+def test_the_header_asks_the_four_facts_and_lists_the_slides_it_wrote(elsewhere):
+    """The plan above the deck is what an author copies, so it has to be this deck's."""
+    made = new_deck("Open On Sundays", root=elsewhere / "authoring", build=False)
+    header, *slides = made.spec.read_text().split("\n---\n")
+    for fact in ("In the room:", "Afterwards they:", "It runs:", "Presented or read:"):
+        assert header.count(f"#   {fact}") == 1
+    titles = [yaml.safe_load(s)["title"] for s in slides]
+    rows = [line for line in header.splitlines() if re.match(r"#   \d  ", line)]
+    assert [row[7:50].rstrip() for row in rows] == titles
+
+
+@pytest.mark.parametrize(
+    ("chrome", "title", "statement"),
+    [("", 50, 35), ("chrome:\n  title: {at: {cols: left-half}}\n", 24, 35)],
+)
+def test_the_header_says_how_long_a_line_the_theme_holds(elsewhere, chrome, title, statement):
+    theme = elsewhere / "narrow.theme.yaml"
+    theme.write_text((_THEMES / "base.yaml").read_text() + chrome)
+    assert (
+        f"# A line on {theme} holds about {title} characters as a title and {statement} as a "
+        f"statement."
+    ) in _spec_text("q", "Q", str(theme)).splitlines()
+
+
+def test_the_docs_print_the_deck_new_writes():
+    authoring = (Path(__file__).resolve().parents[2] / "docs" / "authoring.md").read_text()
+    printed = authoring.split("## A complete deck, start to finish")[1].split("```yaml\n")[1]
+    assert printed.split("```")[0] == _spec_text("open-on-sundays", "Open On Sundays", "base")
+
+
+def test_the_two_slides_that_link_to_each_other_are_cut_together(elsewhere):
+    """The comment on the third slide says so; the build is what holds it."""
+    made = new_deck("Demo Deck", root=elsewhere / "authoring", build=False)
+    header, *slides = made.spec.read_text().split("\n---\n")
+    made.spec.write_text("\n---\n".join([header, *slides[:7]]))
+    with pytest.raises(SpecError, match="'goto: counts' names no slide"):
+        build_deck(made.spec)
+    made.spec.write_text("\n---\n".join([header, *slides[:2], *slides[3:7]]))
+    assert build_deck(made.spec).slides == 6
 
 
 def test_the_header_names_the_theme_s_grounds_and_canvas(elsewhere):

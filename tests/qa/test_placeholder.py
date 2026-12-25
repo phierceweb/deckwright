@@ -20,12 +20,12 @@ def _manifest(*, lines=(), text=None, notes=None):
 
 def test_scaffold_copy_that_survived_the_build_is_reported():
     findings = check_placeholder(
-        _manifest(lines=["Three things are broken", "Revenue grew 12%"]), None
+        _manifest(lines=["How much of the week is Saturday?", "Revenue grew 12%"]), None
     )
     assert [f.check for f in findings] == ["placeholder"]
     assert findings[0].severity is Severity.WARN
     assert findings[0].slide == 1
-    assert "Three things are broken" in findings[0].detail
+    assert "How much of the week is Saturday?" in findings[0].detail
     assert findings[0].shape == "s1.p1.bullets"
     assert findings[0].box == (1.0, 2.0, 3.0, 4.0)
 
@@ -81,11 +81,13 @@ def test_a_lowercase_todo_opening_a_later_notes_line_is_reported():
 
 def test_a_shape_that_recorded_only_text_is_reported():
     """Every chrome kicker, title and subtitle records `text` and no `lines`."""
-    assert len(check_placeholder(_manifest(text="A KICKER"), None)) == 1
+    assert len(check_placeholder(_manifest(text="We shut on the day people are free"), None)) == 1
 
 
 def test_a_shape_recording_both_lines_and_text_reports_once():
-    manifest = _manifest(lines=["A KICKER"], text="A KICKER")
+    manifest = _manifest(
+        lines=["We shut on the day people are free"], text="We shut on the day people are free"
+    )
     assert len(check_placeholder(manifest, None)) == 1
 
 
@@ -93,16 +95,14 @@ def test_a_shape_recording_both_lines_and_text_reports_once():
     "line",
     [
         "Thank you",
-        "Problem",
-        "Solution",
-        "Adoption climbs every quarter",
+        "One at the door",
+        "Do new people come?",
+        "We were shut on Saturday",
         "The first thing we noticed was the churn",
         "Three moves that changed the quarter",
         "What we learned. What we changed.",
-        "The first thing",
-        "The second thing",
-        "The third thing",
-        "What is going wrong",
+        "Sunday is missing",
+        "Source: the annual count",
         "Date: TBD",
         "Venue: TBD",
     ],

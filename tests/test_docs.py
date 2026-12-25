@@ -24,7 +24,7 @@ def _shipped() -> dict[str, str]:
     out = {}
     for path in COMPONENTS.glob("*.py"):
         text = path.read_text()
-        for name in re.findall(r'@component\("([\w-]+)"\)', text):
+        for name in re.findall(r'@component\("([\w-]+)"', text):
             out[name] = text
     return out
 
@@ -264,9 +264,11 @@ def test_every_chrome_field_and_key_is_documented():
 
 
 def test_every_at_form_is_documented():
-    from deckwright.layouts.place import AT_KEYS
+    from deckwright.spec._place import AT_FIELDS
 
-    assert _missing(AT_KEYS, _doc("placement.md")) == []
+    forms = _doc("authoring.md").split("`at:` takes one of:")[1].split("\n\n")[1]
+    assert _missing(AT_FIELDS, forms, "{}: ") == []
+    assert _missing(AT_FIELDS, _doc("placement.md"), "`{}: ") == []
 
 
 def test_every_table_cell_key_is_documented():

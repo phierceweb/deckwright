@@ -15,7 +15,7 @@ from deckwright.errors import LayoutError
 from deckwright.layouts.place import AT_KEYS, resolve_at
 from deckwright.theme.model import Rect
 from deckwright.theme.scale import Grid
-from deckwright.utils.keys import refuse_unknown
+from deckwright.utils.keys import refuse_unknown, unknown_field
 from deckwright.utils.shapes import ALIGNS, ANCHORS
 from deckwright.utils.spans import parse_box, parse_span
 from deckwright.utils.text import LINE_HEIGHT, estimate_caveat, wrapped_lines
@@ -140,6 +140,13 @@ def _chrome_at(value: Any, *, name: str) -> tuple[dict[str, Any] | None, bool]:
     if not isinstance(value, dict):
         raise LayoutError(
             f"{where}: 'at' must be a mapping with 'cols' or 'box', got {type(value).__name__}"
+        )
+    if "below" in value and name in CHROME_ORDER:
+        raise LayoutError(
+            unknown_field(
+                "below", AT_KEYS, where=where, lead="unknown 'at' key", label="known keys"
+            )
+            + " — a line under the body is 'prose' with a 'rung:'"
         )
     refuse_unknown(
         value, AT_KEYS, error=LayoutError, where=where, lead="unknown 'at' key", label="known keys"

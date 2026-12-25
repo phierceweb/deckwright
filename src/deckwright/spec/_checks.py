@@ -104,6 +104,44 @@ def _check_gotos(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
                 )
 
 
+def _check_below(slide: SlideSpec, *, where: str) -> None:
+    """Refuse a ``below:`` that names nothing a placement could hang from.
+
+    Raises:
+        SpecError: an id no placement here has, a connector's, or a chain that comes back to
+            where it began.
+    """
+    ids = {p.id: p for p in slide.place if p.id is not None}
+    for n, placement in enumerate(slide.place, start=1):
+        if "below" not in placement.at:
+            continue
+        spot = placement.where or f"{where}: placement {n}"
+        name = placement.at["below"]
+        if name not in ids:
+            known = ", ".join(sorted(ids)) or "no placement on this slide has one"
+            raise SpecError(
+                f"{spot}: 'below' names the id {name!r}, which this slide does not declare; "
+                f"ids here: {known}"
+            )
+        if ids[name].component == "connector":
+            raise SpecError(
+                f"{spot}: 'below' names {name!r}, a connector, and nothing hangs from a line; "
+                f"name one of the placements it joins"
+            )
+        through: list[str] = []
+        while name in ids and name not in through and ids[name] is not placement:
+            through.append(name)
+            name = ids[name].at.get("below")
+        if ids.get(name) is not placement:
+            continue
+        if not through:
+            raise SpecError(f"{spot}: this hangs below itself; name the placement above it")
+        raise SpecError(
+            f"{spot}: this hangs below itself, through "
+            f"{' and '.join(repr(t) for t in through)}; hang one of them from something else"
+        )
+
+
 # A listing shows markup as written; a chart's labels are not runs a link can sit on.
 _LITERAL_COMPONENTS = frozenset({"code"})
 _UNLINKABLE_COMPONENTS = frozenset({"chart"})

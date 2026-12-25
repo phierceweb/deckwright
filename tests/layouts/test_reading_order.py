@@ -90,6 +90,27 @@ def test_a_title_a_straight_connector_crosses_stays_above_it(tmp_path, ends, abo
     assert names.index("s1.chrome.title") == (3 if above else 0)
 
 
+_JOINED = (
+    "place:\n  - {at: {box: {x: 6%, y: START%, w: 20%, h: 20%}}, id: a, panel: {}}\n"
+    "  - {at: {box: {x: 60%, y: END%, w: 20%, h: 20%}}, id: b, panel: {}}\n"
+    "  - {id: join, connector: {from: a, to: b, kind: KIND}}\n"
+)
+
+
+@pytest.mark.parametrize("kind", ["straight", "elbow"])
+def test_a_title_is_read_before_an_arrow_with_no_position(tmp_path, kind):
+    joined = _JOINED.replace("START", "40").replace("END", "60").replace("KIND", kind)
+    names = _names(tmp_path, f"title: T\n{joined}")
+    assert names[0] == "s1.chrome.title"
+    assert names[-1].startswith("s1.join.connector")
+
+
+def test_a_title_an_arrow_with_no_position_crosses_stays_above_it(tmp_path):
+    joined = _JOINED.replace("START", "24").replace("END", "24").replace("KIND", "straight")
+    title = "chrome:\n  title: {at: {box: {x: 30%, y: 30%, w: 25%, h: 10%}}}\n"
+    assert _names(tmp_path, f"title: T\n{title}{joined}")[-1] == "s1.chrome.title"
+
+
 def test_one_line_on_a_placement_keeps_every_line_above_it(tmp_path):
     """Lines kept in their own order say which comes first; split, the subtitle would be read
     before the title it follows."""

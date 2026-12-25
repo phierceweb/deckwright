@@ -56,9 +56,10 @@ to keep a copy anywhere.
 
 ## The test suite drives what is here
 
-`tests/test_templates.py` builds every capability in `src/deckwright/conform/exercise.py`
-against each brand template in this directory, then checks bounds, reserved regions,
-contrast, readback and package structure. It is the suite's primary guard.
+`tests/test_templates.py` builds every capability in the family modules under
+`src/deckwright/conform/` against each brand template in this directory, then checks
+bounds, reserved regions, contrast, readback and package structure. It is the suite's
+primary guard.
 
 - **Any diverse set works** — different palettes, fonts, master backgrounds, reserved
   logo regions. Marketplace templates are fine.

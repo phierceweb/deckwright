@@ -129,13 +129,11 @@ place:
   - at: {cols: {from: 0, to: 3}}
     id: intake
     card: {heading: Request arrives, body: "One queue, no triage yet."}
-  - at: {cols: {from: 3, to: 5}, rows: {from: 0, to: 5}}
-    connector: {from: intake, to: fast, kind: elbow, arrow: end}
-  - at: {cols: {from: 3, to: 5}, rows: {from: 7, to: 12}}
-    connector: {from: intake, to: full, kind: elbow, arrow: end}
+  - connector: {from: intake, to: fast, kind: elbow, arrow: end}
   - at: {cols: {from: 5, to: 12}, rows: {from: 0, to: 5}}
     id: fast
     card: {heading: Under a day, body: Straight to the owner.}
+  - connector: {from: intake, to: full, kind: elbow, arrow: end}
   - at: {cols: {from: 5, to: 12}, rows: {from: 7, to: 12}}
     id: full
     card: {heading: Anything longer, body: "Scoped, then scheduled."}
@@ -143,9 +141,9 @@ place:
 
 Two things make this work, and both come from how a connector attaches:
 
-- **A connector joins placements, not shapes, and needs its own rect clear of both
-  ends.** The two connector placements above sit in the same column gap but different
-  rows, so they do not collide with each other or with the cards.
+- **A connector joins placements by their `id:` and needs no `at:`.** Leave a column or two
+  between the cards for the lines to run in, as above: nothing refuses a line that crosses a
+  card on its way.
 - **Both branches leave the source at the same point.** The line attaches to the edge
   midpoint nearest the other end's centre, so two connectors from one full-height source
   both start at its right-middle — which is exactly what a fork should look like.
@@ -170,8 +168,7 @@ itself a step — feedback that changes the next pass.
 
 Place three or four `card`s around the content band and join them with `connector`s,
 including the return. Keep the middle of the slide empty so the return join has a lane
-to run down; a connector that must cross a placement declares `bleed: true` and takes a
-full-canvas `box:`.
+to run down: a line is drawn straight across any card between its two ends.
 
 ## Before-and-after
 
@@ -186,8 +183,9 @@ holding one card in memory while reading the other.
 
 ## Hierarchy
 
-deckwright has no tree layout. Every box is a `card` you place by hand and every edge is a
-`connector` you declare, which means an org chart costs a coordinate per box.
+deckwright has no tree layout. Every box is a `card` you place, by its columns or
+[below the one above it](authoring.md#below--one-thing-below-another), and every edge is a
+`connector` you declare, so an org chart costs two placements a box.
 
 **Past about seven boxes or three levels, stop and write a `table`.** Use a `down:` cell
 for the parent so it spans its children's rows — the merge *is* the containment, it needs
@@ -243,15 +241,17 @@ not just fail to help; it takes the room the words needed.
 
 ## Assembling a shape by hand
 
-Everything except a linear run is `card` + `connector` on the grid. Three rules govern it:
+Everything except a linear run is `card` + `connector`, on the grid or
+[one below another](authoring.md#below--one-thing-below-another). A chain that goes down the
+slide, or cards under a table's columns, need no positions at all: hang each from the one above
+it, and the gap an arrow needs is there. Three rules govern the rest:
 
 1. **Give every joined placement an `id:`.** A connector's `from`/`to` names an id, and an
    id no placement declares is a build error listing the ids that do exist. Bare `[x, y]`
    canvas fractions are also accepted, but a coordinate is the thing the grid exists to
    avoid — move a card and a coordinate join goes stale where an id join follows it.
-2. **Give the connector its own placement, clear of both ends.** It draws *between*
-   rectangles, not inside its own rect, but that rect still has to clear the cards it
-   joins. The gap between them is its natural home.
+2. **Leave a gap for the line, and give the connector no `at:`.** It goes where its two ends
+   are. The gap is what makes it readable; the build does not check what the line crosses.
 3. **Join to the placement, not to the shape inside it.** A disc at `size: 0.5` leaves a
    visible gap between the line and the drawing; give it a placement it fills and the join
    is exact.
@@ -261,14 +261,15 @@ Everything except a linear run is `card` + `connector` on the grid. Three rules 
 Named here so you do not spend a slide discovering it. None of these has a component or a
 chart kind, and none can be faked: series colour is the theme's business, so the
 invisible-spacer-series trick that fakes a waterfall or a Gantt in Excel has nothing to
-set.
+set. Where the nearest thing below will not carry the story, draw the shape as a picture:
+[Drawing what no component draws](treatments.md#drawing-what-no-component-draws).
 
 | Shape | Nearest thing deckwright builds |
 |---|---|
 | Sankey, chord, alluvial | A `table` of source → target → volume |
 | Waterfall | `column` with signed values; the running total goes in the title |
 | Gantt | A `table` with a phase column and a date-range column |
-| Org tree with automatic layout | Hand-placed `card` + `connector`, or a `table` with `down:` |
+| Org tree with automatic layout | `card`s and `connector`s you place, or a `table` with `down:` |
 | Venn, matrix quadrants | `ellipse` and `panel` placed by `box:` |
 | Proportional timeline | `flow` with even spacing, or a `table` |
 

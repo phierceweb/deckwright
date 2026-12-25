@@ -9,8 +9,10 @@ from __future__ import annotations
 from pptx.util import Inches
 
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import BodyResult, component
+from deckwright.layouts.components import BodyResult, Measured, component
 from deckwright.layouts.registry import Disc, SlideCtx
+from deckwright.theme.model import TypeStyle
+from deckwright.theme.palette import Pair
 from deckwright.utils.shapes import ALIGN, ANCHOR, para
 from deckwright.utils.text import LINE_HEIGHT, estimate_caveat, wrapped_lines
 
@@ -32,23 +34,33 @@ _RUNG_DEFAULT = "caption"
 _INSCRIBED = 0.7071
 
 
-@component("ellipse")
-def ellipse(ctx: SlideCtx) -> BodyResult:
-    """Draw a disc in the background of a declared pair, with an optional label on it."""
+def _look(ctx: SlideCtx) -> tuple[Pair, float, TypeStyle]:
+    """The disc's pair, its share of the placement's short side, and its label's style."""
     known_fields(ctx, _FIELDS)
     pair = pair_named(ctx, _PAIR_DEFAULT)
-    rect = ctx.body_rect
     size = fraction(
         ctx, "size", default=1.0, what="the diameter as a fraction of the placement's short side"
     )
+    return pair, size, ctx.style(str(ctx.body.get("rung", _RUNG_DEFAULT)))
+
+
+def _measure(ctx: SlideCtx) -> Measured:
+    _look(ctx)
+    return Measured(ctx.body_rect.width)
+
+
+@component("ellipse", measure=_measure)
+def ellipse(ctx: SlideCtx) -> BodyResult:
+    """Draw a disc in the background of a declared pair, with an optional label on it."""
+    pair, size, style = _look(ctx)
+    rect = ctx.body_rect
     diameter = min(rect.width, rect.height) * size
     disc = anchored(rect, diameter, diameter, align=ctx.align, anchor=ctx.anchor)
     shape = oval(ctx, disc, ctx.rgb(pair.bg), line=visible_edge(ctx, pair))
     label = None if ctx.body.get("label") is None else str(ctx.body["label"])
     if label:
-        _label(ctx, shape, label, diameter=diameter, ink=pair.fg)
+        _label(ctx, shape, label, diameter=diameter, ink=pair.fg, style=style)
     shadow(ctx, shape)
-    style = ctx.style(str(ctx.body.get("rung", _RUNG_DEFAULT)))
     ctx.manifest.record(
         shape,
         text=label,
@@ -62,9 +74,8 @@ def ellipse(ctx: SlideCtx) -> BodyResult:
     return BodyResult(groups=[[(shape.shape_id, "surface")]], height=diameter)
 
 
-def _label(ctx: SlideCtx, shape, text: str, *, diameter: float, ink: str) -> None:
+def _label(ctx: SlideCtx, shape, text: str, *, diameter: float, ink: str, style: TypeStyle) -> None:
     """Centre a label in the disc, refusing a disc the label does not fit inside."""
-    style = ctx.style(str(ctx.body.get("rung", _RUNG_DEFAULT)))
     measure = diameter * _INSCRIBED
     line_h = style.size * LINE_HEIGHT / 72
     if (

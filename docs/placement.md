@@ -2,8 +2,8 @@
 
 How `layouts/place.py` turns a placement's `at:` mapping into an inch rectangle,
 and what it refuses; and how `layouts/chrome.py` places a slide's chrome lines.
-This doc covers the **engine's internals**: the three `at:` forms, the
-reserved-region edge rule, and the chrome bands.
+This doc covers the **engine's internals**: the `at:` forms, how what hangs below something
+else is placed (`layouts/hang.py`), the reserved-region edge rule, and the chrome bands.
 
 **To write `at:` in a deck spec, read [`docs/authoring.md`](authoring.md)
 instead** — it owns the wire format and the error messages an author sees.
@@ -12,14 +12,15 @@ instead** — it owns the wire format and the error messages an author sees.
 
 ## Table of Contents
 
-- [The three forms](#the-three-forms)
+- [The forms](#the-forms)
+- [What hangs](#what-hangs)
 - [`align` and `anchor`](#align-and-anchor)
 - [The content band](#the-content-band)
 - [Clearing a corner wedge, per placement](#clearing-a-corner-wedge-per-placement)
 - [Chrome bands](#chrome-bands)
 - [What is rejected](#what-is-rejected)
 
-## The three forms
+## The forms
 
 | Form | Units | Resolves against |
 |---|---|---|
@@ -27,10 +28,14 @@ instead** — it owns the wire format and the error messages an author sees.
 | `cols: {from, to}` | whole column indices, half-open | `Grid.col_x` / `Grid.span_w` |
 | `rows: <name>` \| `{from, to}` | the same over `Grid.rows` | the content band passed in as `area` |
 | `box: {x, y, w, h}` | percents of the whole canvas | `Scale.x` / `Scale.y` |
+| `below: <id>`, alone or with `column: <words>` or `cols:` | another placement | [what hangs](#what-hangs) |
+
+The first four are `resolve_at()`, which needs nothing but the theme and the content band. A chrome line, a
+theme's `chrome:` and its slide number read those four and refuse `below`.
 
 A placement carrying `split:` is expanded by the spec layer into one placement per
 child, each holding a `Share` — the band, its index in it, how many shares it takes,
-and how many there are. The band stays unresolved until `_col_span` meets the grid,
+and how many there are. The band stays unresolved until `resolve_cols` meets the grid,
 because whether the shares are whole column spans or an even division of inches
 depends on the theme's `columns:`. `_share` takes the first branch whenever the band
 divides, so a four-way split is bit for bit the `cols:` spans it replaces.
@@ -49,6 +54,35 @@ band and is checked against it; a `box` is coordinates the author wrote, and hol
 those to the band meant no box could reach the top fifth of a slide even when its
 title had been moved away.
 
+## What hangs
+
+`place_all()` gives every placement on a slide its rectangle before any of them is drawn. What has a
+place of its own goes first. The rest is laid from the top of the slide down, whatever order the spec lists it in, because
+a top is known only once what is above it has a depth. The list's order still decides what draws
+over what and which click comes first.
+
+**Left and width** come from `cols:`, from the table's column, or from what it hangs below. A
+column is found by comparing `column:` with the first row's words as the spec writes them, and gives up one
+gutter or `_COLUMN_AIR` of its width, whichever is less, half on each side.
+
+**Depth** comes from the component's `measure` ([`extending.md`](extending.md#8-say-how-deep-it-is-if-it-should-hang)),
+called with all the room there is: down to the bottom margin, or to the foot of the canvas in a chain that starts
+from a `box:`. A component without a `measure` takes the rest of the content band. Cards that
+start at one height share the deepest one's depth, whichever things they hang from.
+
+**What something hangs from** ends at its content when it is one of `_HUGS`, and at the foot of its rectangle otherwise.
+One that ends at its content and has an `anchor` moves the whole group by the slack left under it, or half of it. A
+group with something in it that takes the rest of the slide stays put, and so does one deeper than the rows it was given.
+
+**The gap** is a gutter under a table and two under anything else. When this step refuses the slide, it is laid
+once more with one gutter throughout, and the author sees that second refusal. What a component refuses
+later, as it draws, is not tried again.
+
+**Reserved regions.** What was given columns steps aside where it finally lands and is measured again
+at the width that leaves. A `column:` or an inherited width does not step aside: `check_placements` refuses it, naming the region.
+
+An arrow with no `at:` has no rectangle here. It gets the box of its line once it is drawn.
+
 ## `align` and `anchor`
 
 A placement also carries `align` (`left` | `center` | `right`) and `anchor`
@@ -56,7 +90,8 @@ A placement also carries `align` (`left` | `center` | `right`) and `anchor`
 as `ctx.text_align()` and `ctx.text_anchor()`, describing how it sets its text inside
 the rect.
 
-**`anchor` also moves what the placement drew.** The rect never moves, but a component
+**`anchor` also moves what the placement drew.** The rect does not move, unless other placements
+[hang](#what-hangs) from it, but a component
 whose content is shorter than its rect leaves slack, and `compose._settle` translates
 every shape it drew so that extent sits where `anchor` says in the rect — then patches
 the manifest boxes to follow. So a one-line `prose` in a band from 2.1in to 5.7in on a
@@ -106,6 +141,8 @@ This is what keeps `at: {cols: full}` — the commonest placement there is —
 usable under a brand that reserves a logo corner: every full-height placement
 reaches into a brand's logo wedge, so rejecting rather than narrowing would make the
 theme unusable.
+
+[What hangs](#what-hangs) says when a hung placement is narrowed.
 
 A `box:` is never narrowed. It is exact geometry the author stated outright, so
 moving it would be a lie about what was asked for; it meets the reserved regions
@@ -228,6 +265,13 @@ Comparisons carry a 0.007in epsilon, so placements that merely share an edge are
 a touch, not a collision. A placement declaring `bleed: true` is exempt from all
 three — that is how a full-canvas image is expressed.
 
+An overlap where one of the two hangs also says what to do about it: hang one below the other, or, where one takes the rest
+of the slide, place that one with `rows:`.
+
+`below:` naming no placement, a connector, or a placement that hangs from this one in turn is a `SpecError` from
+`spec/_checks.py`, raised once `carry:` has been applied. A column nobody headed that way, a target that leaves no room and a chain too deep for the
+slide are `LayoutError`s from `hang.py`.
+
 The label in every message is the `where` string the caller passed in;
-`place.py` builds none of it, so `layouts/compose.py` owns slide and component
+`place.py` builds none of it, so `layouts/hang.py` owns slide and component
 naming.

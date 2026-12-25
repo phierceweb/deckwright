@@ -110,13 +110,15 @@ def _isolated_registries():
     from deckwright.layouts import components as components_mod
     from deckwright.layouts import registry as registry_mod
 
-    saved = dict(components_mod._REGISTRY)
+    saved, measures = dict(components_mod._REGISTRY), dict(components_mod._MEASURES)
     loaded = set(registry_mod._LOADED_EXTENSIONS)
     try:
         yield
     finally:
         components_mod._REGISTRY.clear()
         components_mod._REGISTRY.update(saved)
+        components_mod._MEASURES.clear()
+        components_mod._MEASURES.update(measures)
         registry_mod._LOADED_EXTENSIONS.clear()
         registry_mod._LOADED_EXTENSIONS.update(loaded)
 

@@ -9,8 +9,8 @@ welcome.
 deckwright compiles a **declarative spec** into a deck. That shapes what belongs here:
 
 - **A new capability is a slide the compiler can build**, and it lands as an exercise
-  in `src/deckwright/conform/exercise.py` — which is what drives it against every brand
-  template. A component that only one deck needs belongs in that deck's `extends:`
+  in the family module under `src/deckwright/conform/` that owns its shape — which is what
+  drives it against every brand template. A component that only one deck needs belongs in that deck's `extends:`
   module, not the library.
 - **Design decisions live in the theme**, never in a component. If a change makes a
   component name a colour, a font or an inch, it is in the wrong place.
@@ -48,14 +48,17 @@ corpus is run against a release before it ships. Don't try to check templates in
 
 And hold the change to these standards:
 
-- **Tests travel with code.** New capability belongs in
-  `src/deckwright/conform/exercise.py` (driven by the corpus), not a new unit
-  test file; error paths and defaults get unit tests. See
+- **Tests travel with code.** New capability belongs in its
+  [family module](docs/conform.md#adding-an-exercise) under `src/deckwright/conform/`
+  (driven by the corpus), not a new unit test file; error paths and defaults get unit tests. See
   [`docs/testing.md`](docs/testing.md) for what makes a test worth
   keeping.
 - **Docs travel with code.** Components, chart kinds, theme keys, CLI flags,
   and glyph names are all documented; `tests/test_docs.py` fails if you add
   one without writing it up.
+- **A YAML example builds as printed.** `tests/test_doc_examples.py` builds every one in the
+  docs. An example that is a fragment says so with `...`; a picture, clip or theme an example
+  names needs a stand-in there.
 - **Framework first.** deckwright builds on [pw-foundation](https://pypi.org/project/pw-foundation/)
   for logging, config, errors, atomic writes and content hashing —
   `bin/check-framework` refuses hand-rolled equivalents and names the

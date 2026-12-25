@@ -5,6 +5,10 @@ presentation**. A template is an explicit override surface, never the source of 
 theme — nothing is inferred at build time. Everything below lives in
 `src/deckwright/theme/defaults.py` and is reachable as `from deckwright.theme import ...`.
 
+**These figures are what a theme falls back to for a key it leaves out.** The packaged `base`
+theme leaves few out: it states its own margins, gutter, type sizes and pacing, so a deck with
+`theme: base` is set at those. Where the two differ, this page prints both.
+
 To write a deck spec, read [`docs/authoring.md`](authoring.md); this doc is the
 reference for what a spec gets *for free* when it names no template.
 
@@ -16,6 +20,7 @@ reference for what a spec gets *for free* when it names no template.
 - [What a theme file may contain](#what-a-theme-file-may-contain)
 - [Colour: roles and pairs](#colour-roles-and-pairs)
 - [Type: points at a reference height](#type-points-at-a-reference-height)
+- [Where the built-in theme lives](#where-the-built-in-theme-lives)
 - [The face, and whether deckwright can measure it](#the-face-and-whether-deckwright-can-measure-it)
 - [Geometry: fractions, not inches](#geometry-fractions-not-inches)
 - [Chrome: the theme's title treatment](#chrome-the-themes-title-treatment)
@@ -275,18 +280,18 @@ rung a chart's axis, a code listing, a stat's label and a citation are set at �
 so one size for both left the caption the smaller of the two to read.
 `TypeStyle.rung` holds the rung; `TypeStyle.size` returns resolved points.
 
-| Rung | Value | at 7.5in | at 15in |
-|---|---|---|---|
-| `kicker` | 1.704 | 12.8pt | 25.6pt |
-| `caption` | 1.9051 | 14.3pt | 28.6pt |
-| `body` | 2.13 | 16.0pt | 31.9pt |
-| `lead` | 2.6625 | 20.0pt | 39.9pt |
-| `subtitle` | 2.6625 | 20.0pt | 39.9pt |
-| `head` | 3.3281 | 25.0pt | 49.9pt |
-| `title` | 4.1602 | 31.2pt | 62.4pt |
-| `stat` | 4.6512 | 34.9pt | 69.8pt |
-| `display` | 5.2002 | 39.0pt | 78.0pt |
-| `hero` | 6.5002 | 48.8pt | 97.5pt |
+| Rung | Fallback | at 7.5in | at 15in | `base`, at 7.5in |
+|---|---|---|---|---|
+| `kicker` | 1.704 | 12.8pt | 25.6pt | 13pt |
+| `caption` | 1.9051 | 14.3pt | 28.6pt | 14pt |
+| `body` | 2.13 | 16.0pt | 31.9pt | 16pt |
+| `lead` | 2.6625 | 20.0pt | 39.9pt | 20pt |
+| `subtitle` | 2.6625 | 20.0pt | 39.9pt | 18pt |
+| `head` | 3.3281 | 25.0pt | 49.9pt | 22pt |
+| `title` | 4.1602 | 31.2pt | 62.4pt | 34pt |
+| `stat` | 4.6512 | 34.9pt | 69.8pt | 34pt |
+| `display` | 5.2002 | 39.0pt | 78.0pt | 46pt |
+| `hero` | 6.5002 | 48.8pt | 97.5pt | 54pt |
 
 These ten names are the complete vocabulary; a spec may not name a rung outside it.
 `kicker`, `head`, `title`, `stat`, `display` and `hero` are bold; `subtitle`, `title`,
@@ -453,15 +458,16 @@ neither, whatever the template's own `fontScheme` says.
 `default_grid(scale)` returns a `Grid` whose fields are fractions and whose
 read-backs are inches. Horizontal fractions are of the width, vertical of the height.
 
-| Fraction | Value | at 13.333x7.5in |
-|---|---|---|
-| left / right margin | 0.055 of width | 0.733in |
-| top / bottom margin | 0.060 of height | 0.450in |
-| gutter | 0.014 of width | 0.187in |
-| `body_top` | 0.22 of height | 1.650in |
-| columns | 12 | `col_w` 0.818in |
+| Fraction | Fallback | at 13.333x7.5in | `base`, at 13.333x7.5in |
+|---|---|---|---|
+| left / right margin | 0.055 of width | 0.733in | 6%, 0.800in |
+| top margin | 0.060 of height | 0.450in | 5%, 0.375in |
+| bottom margin | 0.060 of height | 0.450in | 6%, 0.450in |
+| gutter | 0.014 of width | 0.187in | 1.5%, 0.200in |
+| `body_top` | 0.22 of height | 1.650in | 22%, 1.650in |
+| columns | 12 | `col_w` 0.818in | 12, `col_w` 0.794in |
 
-The inch column is the built-in canvas. A theme's canvas is its template's slide size —
+The inch columns are the built-in canvas. A theme's canvas is its template's slide size —
 `chalkboard` is 10 x 5.625in — and `deckwright new` writes it into the scaffold's header,
 so read a theme's inches there, not here.
 
@@ -496,6 +502,14 @@ takes the same keys and merges over the theme's, key by key. A slide's block als
 theme declaring inches is a transcription of one deck at one canvas size, which is
 exactly what a fraction-based system exists to stop. `align`/`anchor` are the only
 non-geometric values, and neither has a size.
+
+**`cols:` narrows the measure and keeps the stack.** Templates put artwork in a
+corner and expect the title beside it, so all three fields commonly take the same
+column range; they stack down the page rather than piling at the top margin. Lines
+sharing a measure share one frame, which is what lets a title that wraps wider than
+estimated push its subtitle down instead of drawing through it — so a field given
+its own columns starts a new frame. `deckwright conform` writes this block when the
+template's background leaves a wide enough clear run to aim at.
 
 ### The slide number
 
@@ -541,14 +555,6 @@ non-text floor (1.4.11) — falling back to the surface's ink. Every accent is t
 not only `accent-1`: a lime brand has nothing that reads on a near-white plate, and
 stopping at the first would black out a violet one too.
 
-**`cols:` narrows the measure and keeps the stack.** Templates put artwork in a
-corner and expect the title beside it, so all three fields commonly take the same
-column range; they stack down the page rather than piling at the top margin. Lines
-sharing a measure share one frame, which is what lets a title that wraps wider than
-estimated push its subtitle down instead of drawing through it — so a field given
-its own columns starts a new frame. `deckwright conform` writes this block when the
-template's background leaves a wide enough clear run to aim at.
-
 ## Motion
 
 A deck spec says how many beats an argument has — `animate: one_at_a_time` versus
@@ -558,7 +564,7 @@ and a deck cannot drift off-brand one hardcoded timing at a time.
 
 | Key | What it does |
 |---|---|
-| `stagger_ms` | Offsets each shape after the first *within one click*, so what that click reveals cascades. `0` (the default) keeps it simultaneous. |
+| `stagger_ms` | Offsets each shape after the first *within one click*, so what that click reveals cascades. `0`, the value where a theme leaves it out, keeps it simultaneous; `base` sets `80`. |
 | `advance` | `on_click` (default) spends a click per reveal group. `after_previous` chains them onto **one** click. |
 | `beat_ms` | The pause under `after_previous` after one group finishes before the next starts, so groups start the entrance's duration plus `beat_ms` apart — 500 + 400 ms for a `fade` at the default. Default `400`. |
 | `roles` | Binds each semantic motion role to an entrance kind. See [Motion roles](#motion-roles). |
@@ -615,7 +621,7 @@ wants its rule to wipe needs `one_at_a_time`.
 
 ```yaml
 motion:
-  stagger_ms: 80        # 0 (the default) reveals a group's items simultaneously
+  stagger_ms: 80        # as `base` sets it; left out it is 0, and a group's items arrive together
 ```
 
 `stagger_ms` offsets each shape after the first *within one click* by `i * stagger_ms`

@@ -19,12 +19,14 @@ from deckwright.utils.xml import fromstring as parse_xml
 
 _A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 _P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+_M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 _SLIDE = re.compile(r"ppt/slides/slide(\d+)\.xml$")
 _THEME = "ppt/theme/theme1.xml"
 
 
 def check_link_contrast(deck: str | Path, data: dict[str, Any]) -> list[Finding]:
-    """A finding per linked shape whose template link colour fails AA on the shape's ground."""
+    """A finding per linked shape that holds words, an equation's included, and whose ground the
+    template's link colour fails AA on."""
     try:
         archive = zipfile.ZipFile(deck)
     except (OSError, zipfile.BadZipFile):
@@ -47,7 +49,7 @@ def check_link_contrast(deck: str | Path, data: dict[str, Any]) -> list[Finding]
             except etree.XMLSyntaxError:
                 continue
             for sp in root.iter(f"{{{_P}}}sp"):
-                if sp.find(f".//{{{_A}}}hlinkClick") is None:
+                if sp.find(f".//{{{_A}}}hlinkClick") is None or not _has_words(sp):
                     continue
                 name = str(sp.find(f".//{{{_P}}}cNvPr").get("name", ""))
                 ground = grounds.get((index, name))
@@ -71,3 +73,7 @@ def check_link_contrast(deck: str | Path, data: dict[str, Any]) -> list[Finding]
                         )
                     )
     return findings
+
+
+def _has_words(shape: Any) -> bool:
+    return any((t.text or "").strip() for t in shape.iter(f"{{{_A}}}t", f"{{{_M}}}t"))

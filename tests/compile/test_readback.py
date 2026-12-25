@@ -191,6 +191,72 @@ def test_one_frame_answers_for_every_line_it_carries(project):
     assert drift.of("added") == []
 
 
+_LOW = "chrome: {subtitle: {at: {box: {x: 5%, y: 85%, w: 90%, h: 8%}}}}\n"
+_ASIDE = "chrome: {kicker: {at: {cols: right-third}}}\n"
+
+
+def _three_lines(project, chrome):
+    from deckwright.compile import build_deck
+
+    (project / "l.deck.yaml").write_text(
+        "theme: testtheme\nout: out/L.pptx\n---\nkicker: K\ntitle: T\nsubtitle: S\n"
+        f"{chrome}place:\n  - at: {{cols: left-half, rows: {{from: 0, to: 6}}}}\n"
+        "    card: {heading: H}\n"
+    )
+    return build_deck(project / "l.deck.yaml", theme_path=project / "testtheme.yaml")
+
+
+@pytest.mark.parametrize(
+    ("chrome", "alone"), [(_LOW, "s1.chrome.subtitle"), (_ASIDE, "s1.chrome.kicker")]
+)
+def test_the_stacked_frame_does_not_answer_for_a_line_set_apart(project, chrome, alone):
+    made = _three_lines(project, chrome)
+    assert read_back(made.deck).changes == ()
+
+    def shift(slide):
+        shape = _named(slide, "s1.chrome")
+        shape.left = shape.left + Inches(1)
+
+    _edit(made.deck, shift)
+    assert [(c.kind, c.shape) for c in read_back(made.deck).changes] == [("moved", "s1.chrome")]
+
+    def drop(slide):
+        element = _named(slide, alone)._element
+        element.getparent().remove(element)
+
+    _edit(made.deck, drop)
+    assert [(c.kind, c.shape) for c in read_back(made.deck).changes] == [
+        ("moved", "s1.chrome"),
+        ("gone", alone),
+    ]
+
+
+def test_a_line_set_apart_is_retyped_once_and_under_its_own_name(project):
+    made = _three_lines(project, _LOW)
+
+    def retype(slide):
+        _named(slide, "s1.chrome.subtitle").text_frame.paragraphs[0].runs[0].text = "Other"
+
+    _edit(made.deck, retype)
+    assert [(c.kind, c.shape, c.detail) for c in read_back(made.deck).changes] == [
+        ("retyped", "s1.chrome.subtitle", "'S' → 'Other'")
+    ]
+
+
+def test_a_manifest_recording_no_shape_ids_still_reads_every_stacked_line(project):
+    from deckwright.compile import build_deck
+
+    (project / "c.deck.yaml").write_text(
+        "theme: testtheme\nout: out/C.pptx\n---\nkicker: K\ntitle: T\nsubtitle: S\n"
+    )
+    made = build_deck(project / "c.deck.yaml", theme_path=project / "testtheme.yaml")
+    data = json.loads(made.manifest.read_text())
+    for record in data["slides"][0]["shapes"]:
+        del record["shape_id"]
+    made.manifest.write_text(json.dumps(data))
+    assert read_back(made.deck).changes == ()
+
+
 def test_a_deck_with_no_manifest_says_how_to_get_one(built):
     built.manifest.unlink()
     with pytest.raises(SpecError, match="manifest not found"):

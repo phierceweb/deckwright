@@ -68,6 +68,26 @@ def block_slides() -> dict[str, dict[str, Any]]:
                 },
             ],
         },
+        "prose-rung": {
+            "kicker": "COPY",
+            "title": "A line under the body",
+            "subtitle": "Set at a rung, across the whole placement",
+            "place": [
+                {
+                    "at": {"cols": "full", "rows": {"from": 0, "to": 6}},
+                    "table": {"header": ["Line", "Day", "Night"], "rows": [["North", 410, 96]]},
+                },
+                {
+                    "at": {"cols": "full", "rows": {"from": 7, "to": 9}},
+                    "prose": {"paragraphs": ["One line, one claim."], "rung": "subtitle"},
+                },
+                {
+                    "at": {"cols": "full", "rows": {"from": 9, "to": 12}},
+                    "align": "center",
+                    "prose": {"paragraphs": ["And a source."], "rung": "lead", "cite": "Us"},
+                },
+            ],
+        },
         "code": {
             "kicker": "SPEC",
             "title": "A listing, drawn rather than screenshotted",

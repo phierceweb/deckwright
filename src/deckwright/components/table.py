@@ -17,14 +17,14 @@ from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Inches, Pt
 
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import BodyResult, RevealItem, component
+from deckwright.layouts.components import BodyResult, Measured, RevealItem, component
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import Rect, TypeStyle
 from deckwright.theme.palette import Pair, lum
 from deckwright.utils.color import relative_luminance
 from deckwright.utils.shapes import ALIGN, ANCHOR, ANCHORS, para
 
-from deckwright.components._caption import caption_of, place_caption
+from deckwright.components._caption import Caption, caption_of, place_caption
 from deckwright.components._shape import flag, known_fields, stroke, weight_pt
 from deckwright.components._tablegeom import aligns, heights, widths
 from deckwright.components._tablespec import Cell, Placed, Row, read_rows
@@ -96,9 +96,32 @@ class _CellBox:
     height: int
 
 
-@component("table")
-def table(ctx: SlideCtx) -> BodyResult:
-    """Draw the placement as a table and record every cell it sets."""
+@dataclass(frozen=True)
+class _Layout:
+    """A table's cells and every size it is drawn at."""
+
+    rows: list[Row]
+    placed: list[Placed]
+    columns_in: list[float]
+    columns_align: list[str]
+    rows_in: list[float]
+    caption: Caption | None
+    valign: str
+    ruling: str
+    pad_x: float
+    pad_y: float
+
+    @property
+    def extent(self) -> float:
+        return sum(self.rows_in)
+
+    @property
+    def needed(self) -> float:
+        return self.extent + (self.caption.extent if self.caption is not None else 0.0)
+
+
+def _lay_out(ctx: SlideCtx) -> _Layout:
+    """Read and check the table, and size it to the placement's width."""
     known_fields(ctx, _FIELDS)
     rows, columns, placed = read_rows(ctx)
     columns_align = aligns(ctx, columns)
@@ -129,46 +152,80 @@ def table(ctx: SlideCtx) -> BodyResult:
         limit=rect.height - under,
         face=ctx.theme.font_for(style),
     )
-    extent = sum(rows_in)
-    needed = extent + under
-    if needed > rect.height:
+    return _Layout(
+        rows, placed, columns_in, columns_align, rows_in, caption, valign, ruling, pad_x, pad_y
+    )
+
+
+def _measure(ctx: SlideCtx) -> Measured:
+    laid, left = _lay_out(ctx), ctx.body_rect.left
+    return Measured(
+        laid.needed,
+        tuple(
+            (
+                spot.cell.text,
+                left + sum(laid.columns_in[: spot.col]),
+                sum(laid.columns_in[spot.col : spot.col + spot.cell.across]),
+            )
+            for spot in laid.placed
+            if spot.row == 0
+        ),
+    )
+
+
+@component("table", measure=_measure)
+def table(ctx: SlideCtx) -> BodyResult:
+    """Draw the placement as a table and record every cell it sets."""
+    laid = _lay_out(ctx)
+    rows, caption, extent, rect = laid.rows, laid.caption, laid.extent, ctx.body_rect
+    if laid.needed > rect.height:
         counted = f"{len(rows)} rows" + (" and the caption" if caption is not None else "")
         raise LayoutError(
             f"slide {ctx.spec.index} (component 'table'): {counted} need "
-            f"{needed:.2f}in of height but the placement is only {rect.height:.2f}in — "
+            f"{laid.needed:.2f}in of height but the placement is only {rect.height:.2f}in — "
             f"split the table or shorten the cells"
         )
 
     frame = ctx.slide.shapes.add_table(
         len(rows),
-        columns,
+        len(laid.columns_in),
         Inches(rect.left),
         Inches(rect.top),
         Inches(rect.width),
         Inches(extent),
     )
     _unstyle(frame.table)
-    for index, width in enumerate(columns_in):
+    for index, width in enumerate(laid.columns_in):
         frame.table.columns[index].width = Inches(width)
-    for index, depth in enumerate(rows_in):
+    for index, depth in enumerate(laid.rows_in):
         frame.table.rows[index].height = Inches(depth)
     ctx.manifest.record(frame)
 
     look = _Look(
-        style=style,
-        pad_x=pad_x,
-        pad_y=pad_y,
-        valign=valign,
-        rules=ruling,
+        style=ctx.style("body"),
+        pad_x=laid.pad_x,
+        pad_y=laid.pad_y,
+        valign=laid.valign,
+        rules=laid.ruling,
         rule=stroke(ctx, _RULE_ROLE_DEFAULT),
         rule_pt=weight_pt(ctx),
     )
-    _draw(ctx, frame, rows, placed, rows_in, columns_in, columns_align, look, rect)
+    _draw(
+        ctx,
+        frame,
+        rows,
+        laid.placed,
+        laid.rows_in,
+        laid.columns_in,
+        laid.columns_align,
+        look,
+        rect,
+    )
     group: list[RevealItem] = [(frame.shape_id, "text")]
     if caption is not None:
         drawn = place_caption(ctx, caption, left=rect.left, top=rect.top + extent, width=rect.width)
         group.append((drawn.shape_id, "text"))
-    return BodyResult(groups=[group], height=needed)
+    return BodyResult(groups=[group], height=laid.needed)
 
 
 def _draw(

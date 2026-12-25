@@ -45,6 +45,11 @@ This is also the test for whether the chart is working: if a reader can see your
 true without reading the axis labels, it is. If they have to hunt, you picked the wrong
 encoding or too much data.
 
+**Name the source under any figure whose numbers someone could question**, with
+`caption:` on the `chart` or `table`: who measured it, when, and how many. On a deck with
+`numbers: true`, end that placement at row 11, `rows: {from: 0, to: 11}`. On the full band the
+source line sits against the slide number.
+
 **A question is the other title worth writing**, when the room should look before it is
 told — "Did the water company predict who died?" over the bars, and the claim as the title of
 the slide after it, over the same chart. A chart takes no `morph:`, so it is repeated rather
@@ -141,7 +146,8 @@ trying to encode the fourth dimension as colour or size loses the reader.
 
 **In a live talk, put the table on the slide only if you will walk the audience through
 it.** Otherwise pull the one row that matters into a `stats` tile or a `column` chart and
-send the table to an appendix slide.
+send the table to a slide kept out of the show, `hide: true`, which a card on this slide
+opens with `goto:` when somebody asks ([`authoring.md`](authoring.md#hide)).
 
 **A total row is a conclusion, not a heading.** When you are walking the room through the
 table, consider giving the total its own beat: they read the split, then the sum arrives. Put
@@ -167,12 +173,17 @@ family, so long labels do not run off the slide in Keynote.
 ranking that is not sorted is a ranking the reader has to do themselves. deckwright draws
 rows in the order you write them, so sorting is your job in the `data:` list.
 
+**Numbers that come from a file are written by a script, not retyped.** Have it print the
+`data:` rows, paste them into the spec, and check the figures on the render: `.content.md`
+leaves a chart's numbers out.
+
 **Two to four series: `column` with a legend**, which appears automatically past one
 series. Past four series a clustered column becomes a picket fence — split it into two
 charts on the grid, or drop to the two series your claim actually needs.
 
 **To draw the eye to one bar, set `highlight: true` on that row.** That row keeps its
-colour and every other bar recedes. At most one row per chart may set it.
+colour and every other bar recedes. At most one row per chart may set it. When the claim is
+about two bars, put them next to each other and name both in the title.
 
 ## Part-to-whole
 
@@ -327,7 +338,7 @@ per-category build would emit a click per category with nothing moving.
 | Auto-scaled axis on a comparison | A small move fills the plot and reads as a large one | `y_min: 0` |
 | Long labels under columns | They wrap, shrink or run off in Keynote | `bar` |
 | `highlight:` on a line/area/radar/scatter chart | Refused with a `LayoutError` — those points have no fill | Use the title, `animate:`, or switch to `bubble` |
-| A table nobody will read aloud | The audience reads instead of listening | Pull the one row into `stats`; table to an appendix |
+| A table nobody will read aloud | The audience reads instead of listening | Pull the one row into `stats`; the table to a `hide: true` slide reached by a `goto:` |
 
 **deckwright cannot build a second y-axis at all**, so that row is a trap you cannot fall
 into here — but it is also why "just put it on a secondary axis" is never an available
@@ -347,7 +358,8 @@ of kinds:
 
 **The rest have no kind, and none can be faked.** Series colour is the theme's business,
 so the invisible-spacer-series trick that builds a waterfall or a Gantt in Excel has
-nothing to set:
+nothing to set. Where the story needs the real thing, draw it as a picture:
+[Drawing what no component draws](treatments.md#drawing-what-no-component-draws).
 
 | Treatment | Nearest thing deckwright builds |
 |---|---|

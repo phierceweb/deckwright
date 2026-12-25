@@ -89,6 +89,11 @@ def test_bleed_written_as_a_word_takes_the_truth_it_spells(tmp_path):
         _one("bleed: off\n    bullets: {items: [a]}", tmp_path)
 
 
+def test_a_connector_needs_no_at_and_does_not_bleed_for_want_of_one(tmp_path):
+    line = _one("connector: {from: [0.1, 0.5], to: [0.9, 0.5]}", tmp_path).place[0]
+    assert (line.at, line.bleed) == ({}, False)
+
+
 def test_a_non_boolean_bleed_is_rejected(tmp_path):
     with pytest.raises(SpecError, match=r"placement 1: 'bleed' must be true or false, got 'yes'"):
         _one("at: {cols: left-half}\n    bleed: 'yes'\n    bullets: {items: [a]}", tmp_path)
@@ -176,7 +181,7 @@ def test_at_must_be_a_mapping(tmp_path):
 
 
 def test_at_needs_cols_or_box(tmp_path):
-    with pytest.raises(SpecError, match=r"placement 1: 'at' needs 'cols' or 'box'"):
+    with pytest.raises(SpecError, match=r"placement 1: 'at' needs 'cols', 'box' or 'below'$"):
         _one("at: {rows: top-half}\n    bullets: {items: [a]}", tmp_path)
 
 

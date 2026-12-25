@@ -79,7 +79,7 @@ for example. A build that fails for want of a sandbox names the variable.
 
 ### Templates and decks from other people
 
-`conform`, `qa`, `inspect` and `diff` all read a `.pptx` that came from somewhere
+`conform`, `qa`, `inspect`, `diff` and `extract` all read a `.pptx` that came from somewhere
 else — the documented `conform` workflow is someone handing you a brand template.
 Those packages are zipped XML, and deckwright parses every part with entity expansion
 and network access refused (`deckwright.utils.xml`, gated by

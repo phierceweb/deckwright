@@ -71,6 +71,7 @@ signatures are internal and documented below as such.
 
 ## Table of Contents
 
+- [Calling it from Python](#calling-it-from-python)
 - [The order the build runs in](#the-order-the-build-runs-in)
 - [The starting file](#the-starting-file)
 - [What a manifest is](#what-a-manifest-is)
@@ -344,9 +345,10 @@ Shapes are walked through groups (`matching.placed`, each with its box in slide 
 compared from the **deck** side, because one package shape can answer for several records —
 chrome's stacked lines again — and only the deck knows which names the package really
 carries. A shape claims its own record and any record whose name extends its name, or its
-name before `#`, with a dot: `s1.chrome` claims `s1.chrome.title`, and a table frame
-`…table#1` claims its cells `…table.r1c1`. A record marked `plate` is a shape of its own, so
-`s1.chrome` does not claim `s1.chrome.kicker.plate`. A layout placeholder nobody filled —
+name before `#`, with a dot: a table frame `…table#1` claims its cells `…table.r1c1`, and
+`s1.chrome` claims the lines stacked in it, the ones whose records share a `shape_id`. A line
+set in a frame of its own is a shape of its own, and so is a record marked `plate`: `s1.chrome`
+claims neither `s1.chrome.subtitle` set low on the slide nor `s1.chrome.kicker.plate`. A layout placeholder nobody filled —
 no words, no fill or outline of its own, and no name a build gave it — is skipped: the build
 never records one.
 

@@ -1,8 +1,9 @@
 """The spec a build kept beside its deck, read for the fields the file does not carry.
 
 A placement takes its component and fields from that spec only while the deck still holds
-the shapes and words the build drew for it. Whatever else the file states and `extract`
-reads — the timing, alt text, a plate's colour — still comes from the file, and wins.
+the shapes and words the build drew for it, a `prose` line's `rung:` aside. Whatever else the
+file states and `extract` reads — the timing, alt text, a plate's colour — still comes from the
+file, and wins.
 """
 
 from __future__ import annotations
@@ -155,9 +156,13 @@ def supply(
     bled: bool,
 ) -> Supplied:
     """What ``kept`` gives a placement the file read as ``body`` with ``note``: nothing unless
-    its ``shapes`` are still the build's, holding the build's words."""
-    merged = _merged(kept, body, shapes) if kept and _unchanged(shapes, kept.texts) else None
-    if kept is None or merged is None:
+    its ``shapes`` are still the build's, holding the build's words, or it is `prose` at a
+    `rung:`."""
+    if kept is None:
+        return Supplied(body, note)
+    unchanged = _unchanged(shapes, kept.texts)
+    merged = _merged(kept, body, shapes) if unchanged else _reworded(kept, body)
+    if merged is None:
         return Supplied(body, note)
     named = kept.id if morph else None
     if merged[0] != body:
@@ -187,6 +192,13 @@ def _unchanged(shapes: list[Any], texts: dict[str, str]) -> bool:
         if _flat(shape.text_frame.text) != _flat(was):
             return False
     return True
+
+
+def _reworded(kept: Kept, body: dict[str, Any] | None) -> tuple[dict[str, Any], str] | None:
+    """An edited `prose` with its spec's `rung:`, which the size in the file does not name."""
+    if body is None or "prose" not in body or "rung" not in kept.fields:
+        return None
+    return {"prose": {**body["prose"], "rung": kept.fields["rung"]}}, FROM_SPEC
 
 
 def _merged(

@@ -1,4 +1,4 @@
-"""Start a deck from something that already runs — eight annotated slides, not a stub."""
+"""Start a deck from one that already runs: eight slides on one made-up case, with their plan."""
 
 from __future__ import annotations
 
@@ -11,20 +11,31 @@ from pw_foundation.log import get_logger
 from pw_foundation.utils.io import atomic_write_text
 
 from deckwright.compile.build import BuildResult, build_deck
-from deckwright.errors import SpecError
+from deckwright.errors import SpecError, ThemeError
+from deckwright.layouts.chrome import ChromeField, chrome_bands, statement_fields
+from deckwright.theme import Theme, load_theme
+from deckwright.utils.color import delta_e, relative_luminance
 from deckwright.utils.naming import NO_FOLD, deck_filename, slug_and_title
+from deckwright.utils.text import text_em
 
 logger = get_logger(__name__)
 
 AUTHORING_DEFAULT = Path("authoring")
 
 SCAFFOLD_WORDS = (
-    "A KICKER",
-    "Three lines and a chrome block make a cover",
-    "The one line the room should keep",
-    "Three things are broken",
-    "questions@example.com",
+    "Ten weeks would tell us whether it works",
+    "How much of the week is Saturday?",
+    "One visit in three is on a Saturday",
+    "Source: made-up counts",
+    "We shut on the day people are free",
+    "Opening takes three people and a key",
+    "Ten Sundays answer three questions",
+    "Vote for ten Sundays, from March",
+    "Saturday beats any two weekdays together",
 )
+
+# Ordinary words, measured to say how long a line of them can be.
+_SENTENCE = "A line this long can be read by the people at the back of the room"
 
 
 @dataclass(frozen=True)
@@ -40,13 +51,9 @@ def _scalar(text: str) -> str:
     return yaml.safe_dump(text, width=NO_FOLD).removesuffix("...\n").strip()
 
 
-def _grounds(theme: str) -> str:
-    """Comment lines naming the theme's grounds, so a slide's `background:` is chosen
-    knowing what each one looks like; nothing for a theme that will not load."""
-    from deckwright.errors import ThemeError
-    from deckwright.theme.load import load_theme
-    from deckwright.utils.color import delta_e, relative_luminance
-
+def _about(theme: str) -> str:
+    """Comment lines naming the theme's grounds, its canvas and how long its lines are, so a
+    `background:` and a title are chosen knowing both; nothing for a theme that will not load."""
     try:
         loaded = load_theme(theme)
     except ThemeError:
@@ -59,10 +66,17 @@ def _grounds(theme: str) -> str:
 
     accents = ", ".join(f"{n} {palette.role(n)}" for n in palette.accents)
     lines = [
-        f"# Grounds on {theme}: {ground('page')}, {ground('inverse')}; {accents}.",
+        f"# Grounds on {theme}: {ground('page')}, {ground('inverse')};",
+        f"#   {accents}.",
         f"# The canvas is {round(scale.slide_w, 3):g} x {round(scale.slide_h, 3):g}in; "
         f"a box's percents are of it.",
     ]
+    own = loaded.chrome.get("title") or ChromeField()
+    statement = own.merge(statement_fields()["title"])
+    lines.append(
+        f"# A line on {theme} holds about {_line_length(loaded, own)} characters as a title and "
+        f"{_line_length(loaded, statement)} as a statement."
+    )
     surface, page = palette.pair("surface").bg, palette.pair("page").bg
     # The difference past which a plate reads as a shape rather than a recess.
     if delta_e(surface, page) >= 10:
@@ -73,128 +87,164 @@ def _grounds(theme: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _line_length(theme: Theme, field: ChromeField) -> int:
+    """How many characters of ordinary English one line of a title placed by ``field`` holds."""
+    style = theme.style(field.rung or "title")
+    (band,) = chrome_bands({"title": ("A", style.size)}, fields={"title": field}, grid=theme.grid)
+    each = text_em(_SENTENCE, theme.font_for(style)) / len(_SENTENCE)
+    return int(band.rect.width * 72 / style.size / each)
+
+
 def _spec_text(slug: str, title: str, theme: str) -> str:
-    """A deck that builds, annotated with what to change in it."""
+    """A deck that builds, annotated with what each slide is for."""
     deck = f"{deck_filename(title)} v1.pptx"
     name = _scalar(title)
     return f"""\
-# {title} — a deck that already builds. Change the words; the shapes work.
+# {title} — a deck that already builds. It is a worked example: keep the shapes
+# your plan can use, and replace every word and every number.
 #
 #   deckwright build authoring/{slug}/{slug}.deck.yaml
 #   deckwright render "out/{slug}/{deck}" --contact-sheet
 #
-# Every slide below is a different composition. Pick by what each slide does in the
-# talk — docs/treatments.md#compositions — and what a click is for: docs/lessons.md.
-# Every field: docs/authoring.md. Everything this library can draw: deckwright demo
-{_grounds(theme)}theme: {theme}
+# Settle four things first (docs/lessons.md#before-the-plan):
+#   In the room:         a town council that knows the library's budget
+#   Afterwards they:     vote for a ten-week trial
+#   It runs:             6 minutes
+#   Presented or read:   presented, then sent round
+#
+# Then the plan, a row a slide. Read the claims alone: do they make the case?
+#   1  {title:<41}  cover
+#   2  How much of the week is Saturday?          a chart, before its answer
+#   3  One visit in three is on a Saturday        the same chart; a click adds what is missing
+#   4  We shut on the day people are free         one line on a colour
+#   5  Opening takes three people and a key       a drawing
+#   6  Ten Sundays answer three questions         a list beside its claim, all at once
+#   7  Vote for ten Sundays, from March           the ask: what, who, when
+#   8  Saturday beats any two weekdays together   hidden; the mark on slide 3 opens it
+#
+{_about(theme)}theme: {theme}
 title: {name}
-sections: [Problem, Solution]
+lang: en-US      # the language your words are in
+numbers: true    # people will ask about a slide by its number
 out: {_scalar(f"../../out/{slug}/{deck}")}
 ---
-# A cover: display type low on the canvas, the subtitle on its own baseline near
-# the foot. Without the `chrome:` block the three lines stack at the top margin
-# and four-fifths of the slide sits empty. The title box holds three display
-# lines, so a long title grows down into its own space instead of over the
-# subtitle — shrink it once you know how your title wraps.
+# The cover: who it is for, and what the deck asks of them. The mark is a ghost behind it.
 background: inverse
-kicker: A KICKER
+kicker: FOR THE TOWN COUNCIL
 title: {name}
-subtitle: Three lines and a chrome block make a cover
+subtitle: Ten weeks would tell us whether it works
 chrome:
-  kicker: {{at: {{box: {{x: 5.5%, y: 40%, w: 50%, h: 5%}}}}, anchor: bottom}}
-  title: {{at: {{box: {{x: 5.5%, y: 46%, w: 85%, h: 32%}}}}, rung: display, anchor: top}}
-  subtitle: {{at: {{box: {{x: 5.5%, y: 80%, w: 60%, h: auto}}}}}}
-
+  kicker: {{at: {{cols: full, rows: {{from: 2, to: 3}}}}, anchor: bottom}}
+  title: {{at: {{cols: left-two-thirds, rows: {{from: 3, to: 9}}}}, rung: display}}
+  subtitle: {{at: {{cols: left-two-thirds, rows: {{from: 9, to: 11}}}}}}
+place:
+- at: {{cols: right-third}}
+  align: right
+  icon: {{name: local_library, ink: accent-1, opacity: 0.45}}
 ---
-# A section divider. Every slide's `section:` must be one of the names above. It sits
-# on `inverse` because every theme has one that reads; once you have seen your theme,
-# an accent is usually the better ground (docs/authoring.md#background).
-background: inverse
-section: Problem
-kicker: PART 1 OF 2
-title: Problem
-subtitle: What is going wrong
-
+# A question, so the room guesses before it is told. The next slide answers it.
+title: How much of the week is Saturday?
+notes: Ask for a share, and wait for a guess before moving on.
+place:
+- at: {{cols: full, rows: {{from: 0, to: 11}}}}
+  chart:
+    kind: column
+    alt: Visits by day from Monday to Saturday. Saturday has twice as many as any other day
+    data:
+    - {{category: Mon, value: 210}}
+    - {{category: Tue, value: 240}}
+    - {{category: Wed, value: 260}}
+    - {{category: Thu, value: 250}}
+    - {{category: Fri, value: 310}}
+    - {{category: Sat, value: 620, highlight: true}}
 ---
-# A statement: the title is the slide. For the one rule or result the room should
-# keep — once or twice a deck, not every third slide.
-section: Problem
-title: The one line the room should keep
-subtitle: Said once, with nothing beside it
+# The answer, over the same chart, with its source named. The card waits for a click. The
+# small table mark opens the hidden slide; cut the two together.
+id: answer
+title: One visit in three is on a Saturday
+notes: "What is missing from this chart? Wait, then click."
+animate: one_at_a_time
+place:
+- at: {{cols: left-two-thirds, rows: {{from: 0, to: 11}}}}
+  animate: none
+  chart:
+    kind: column
+    caption: "Source: made-up counts. Name yours here."
+    alt: The same chart with Saturday marked, 620 visits of 1,890 in the week
+    data:
+    - {{category: Mon, value: 210}}
+    - {{category: Tue, value: 240}}
+    - {{category: Wed, value: 260}}
+    - {{category: Thu, value: 250}}
+    - {{category: Fri, value: 310}}
+    - {{category: Sat, value: 620, highlight: true}}
+- at: {{cols: right-third, rows: {{from: 0, to: 4}}}}
+  card: {{heading: Sunday is missing, body: "We are shut, so nobody is counted."}}
+- at: {{cols: {{from: 8, to: 9}}, rows: {{from: 10, to: 11}}}}
+  animate: none
+  goto: counts
+  icon: {{name: table_view, alt: Open the counts by day}}
+---
+# The one line to keep, on a colour. Once or twice in a deck.
+background: accent-1
+title: We shut on the day people are free
 chrome: statement
-
 ---
-# A side title: the chrome takes the left third and the body the rest. No `animate:` —
-# a list whose order is not the lesson needs no click; say the items aloud.
-section: Problem
-kicker: PROBLEM
-title: Three things are broken
+# A drawing of the thing itself, from the icons that ship (docs/glyphs.md).
+title: Opening takes three people and a key
+place:
+- at: {{rows: {{from: 1, to: 8}}}}
+  split:
+  - icon: {{name: person_raised_hand, alt: A person at the door}}
+  - icon: {{name: local_library, alt: A person reading behind a desk}}
+  - icon: {{name: escalator_warning, alt: A grown-up with a child}}
+  - icon: {{name: key, alt: A key}}
+- at: {{rows: {{from: 9, to: 11}}}}
+  split:
+  - prose: {{paragraphs: [One at the door]}}
+  - prose: {{paragraphs: [One at the desk]}}
+  - prose: {{paragraphs: [One with the children]}}
+  - prose: {{paragraphs: [And the caretaker's key]}}
+---
+# A list beside its claim. Its order is not the point, so it arrives all at once.
+title: Ten Sundays answer three questions
 chrome: side
 place:
 - at: {{cols: full}}
   callouts:
     items:
-    - {{head: The first thing, body: Why it matters.}}
-    - {{head: The second thing, body: Why it matters.}}
-    - {{head: The third thing, body: Why it matters.}}
-
+    - {{head: "Do new people come?", body: "Or do Saturday's visitors move by a day?"}}
+    - {{head: "What does a Sunday cost?", body: "Three shifts and the heating: we have estimates and no bills."}}
+    - {{head: "Can we staff it?", body: "In ten weeks somebody will be ill."}}
 ---
-# A row of cards, one per click: here the order *is* the lesson. `split:` divides the
-# band — add a fourth and nothing else moves.
-section: Solution
-kicker: SOLUTION
-title: Three moves, in order
-animate: one_at_a_time
-place:
-- at: {{rows: {{from: 0, to: 6}}}}
-  split:
-  - card: {{heading: Discover, body: What we learned.}}
-  - card: {{heading: Design, body: What we chose.}}
-  - card: {{heading: Ship, body: What we did.}}
-
----
-# Evidence first: the title asks, the chart answers, and the next slide says it. A
-# real PowerPoint chart — editable in the deck, not a picture of numbers.
-section: Solution
-title: Did adoption climb?
-place:
-- at: {{cols: full}}
-  chart:
-    kind: column
-    alt: Adoption by quarter, rising from 12 to 91
-    data:
-    - {{category: Q1, value: 12}}
-    - {{category: Q2, value: 34}}
-    - {{category: Q3, value: 58}}
-    - {{category: Q4, value: 91, highlight: true}}
-
----
-# The claim lands as this slide's title, over the same chart — a chart takes no
-# `morph:`, so it is repeated — with what it means beside it rather than under it.
-section: Solution
-title: Adoption climbs every quarter
-place:
-- at: {{cols: left-two-thirds}}
-  chart:
-    kind: column
-    alt: Adoption by quarter, rising from 12 to 91
-    data:
-    - {{category: Q1, value: 12}}
-    - {{category: Q2, value: 34}}
-    - {{category: Q3, value: 58}}
-    - {{category: Q4, value: 91, highlight: true}}
-- at: {{cols: right-third}}
-  callouts:
-    items:
-    - {{head: Seven times Q1, body: "In a year, with no paid push."}}
-
----
+# The ask: what, who and when. It is the last thing on the screen, so not "Thank you".
 background: inverse
-title: Thank you
-subtitle: questions@example.com
+kicker: WHAT WE NEED FROM YOU
+title: Vote for ten Sundays, from March
+subtitle: The count comes back to this room in June
 chrome:
-  title: {{at: {{box: {{x: 5.5%, y: 46%, w: 85%, h: 32%}}}}, rung: display, anchor: top}}
-  subtitle: {{at: {{box: {{x: 5.5%, y: 80%, w: 60%, h: auto}}}}}}
+  kicker: {{at: {{cols: full, rows: {{from: 2, to: 3}}}}, anchor: bottom}}
+  title: {{at: {{cols: full, rows: {{from: 3, to: 9}}}}, rung: display}}
+  subtitle: {{at: {{cols: left-two-thirds, rows: {{from: 9, to: 11}}}}}}
+---
+# Hidden: the show passes over it, and the mark on slide 3 opens it. For the question
+# somebody may ask. Clicking the table goes back.
+id: counts
+hide: true
+title: Saturday beats any two weekdays together
+place:
+- at: {{cols: full, rows: {{from: 0, to: 11}}}}
+  goto: answer
+  table:
+    header: [Day, Visits, Share of the week]
+    align: [left, right, right]
+    rows:
+    - [Monday, 210, 11%]
+    - [Tuesday, 240, 13%]
+    - [Wednesday, 260, 14%]
+    - [Thursday, 250, 13%]
+    - [Friday, 310, 16%]
+    - [{{text: Saturday, emphasis: true}}, {{text: 620, emphasis: true}}, {{text: 33%, emphasis: true}}]
 """
 
 

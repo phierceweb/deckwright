@@ -1231,7 +1231,7 @@ def test_what_a_placement_is_named_and_set_by_comes_back_from_the_spec(tmp_path)
     text, (slide,) = _drafted(built.deck)
     ant, cat, line, go, gone, centred = slide["place"]
     assert (ant["id"], cat["id"], go["id"]) == ("ant", "cat", "go")
-    assert line["connector"] == {"from": "ant", "to": "cat", "arrow": "end"}
+    assert line == {"connector": {"from": "ant", "to": "cat", "arrow": "end"}}
     assert gone["reveals"] == "go"
     assert (centred["align"], centred["anchor"]) == ("center", "middle")
     (noted,) = [row for row in text.splitlines() if "from the spec" in row]
@@ -1246,6 +1246,95 @@ def test_what_a_placement_is_named_and_set_by_comes_back_from_the_spec(tmp_path)
     again = tmp_path / "draft.deck.yaml"
     again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
     assert read_back(build_deck(again).deck, manifest=built.manifest).changes == ()
+
+
+SAID = """theme: base
+title: Said
+out: out/Said.pptx
+---
+title: Two lines
+place:
+  - at: {cols: full, rows: {from: 0, to: 4}}
+    align: center
+    anchor: middle
+    prose: {rung: display, paragraphs: [Ship it on Friday], cite: The night team}
+  - at: {cols: full, rows: {from: 6, to: 10}}
+    align: center
+    prose: {paragraphs: [Set at body size]}
+"""
+
+
+def _said(tmp_path, change, name="s1.p1.prose", written=SAID):
+    """The two entries drafted from ``written``'s deck once ``change`` was made to one line's
+    paragraphs, the draft's text, and its deck."""
+    spec = tmp_path / "said.deck.yaml"
+    spec.write_text(written)
+    deck = build_deck(spec).deck
+    prs = Presentation(str(deck))
+    (shape,) = [s for s in prs.slides[0].shapes if s.name == f"{name}#1"]
+    change(shape.text_frame.paragraphs)
+    prs.save(str(deck))
+    text, (slide,) = _drafted(deck)
+    return slide["place"], text, deck
+
+
+def _type(words):
+    return lambda paragraphs: setattr(paragraphs[0].runs[0], "text", words)
+
+
+def test_a_line_edited_by_hand_keeps_the_rung_its_spec_set_it_at(tmp_path):
+    """The file states a size, which is no rung's name; without it the line comes back at body
+    size on a capped measure."""
+    (line, plain), text, deck = _said(tmp_path, _type("Ship it on Monday"))
+    assert line["prose"] == {
+        "paragraphs": ["Ship it on Monday"],
+        "cite": "The night team",
+        "rung": "display",
+    }
+    assert (line["align"], line["anchor"]) == ("center", "middle")
+    assert plain["prose"] == {"paragraphs": ["Set at body size"]}
+    (noted,) = [row for row in text.splitlines() if "from the spec" in row]
+    assert noted.split(": ", 1)[1] == "s1.p1.prose, s1.p2.prose"
+
+    again = tmp_path / "draft.deck.yaml"
+    again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
+    (_, (was,)), (_, (now,)) = (
+        _shapes(built, "s1.p1.prose") for built in (deck, build_deck(again).deck)
+    )
+    sizes = [[p.runs[0].font.size.pt for p in s.text_frame.paragraphs] for s in (was, now)]
+    assert sizes[0] == sizes[1]
+    assert (was.left, was.top, was.width, was.height) == (now.left, now.top, now.width, now.height)
+
+
+def test_what_somebody_took_out_of_a_line_at_a_rung_is_not_put_back(tmp_path):
+    (line, _), _, _ = _said(
+        tmp_path, lambda paragraphs: paragraphs[-1]._p.getparent().remove(paragraphs[-1]._p)
+    )
+    assert line["prose"] == {"paragraphs": ["Ship it on Friday"], "rung": "display"}
+
+
+def test_an_edited_line_that_morphs_keeps_the_id_other_things_name_it_by(tmp_path):
+    written = SAID.replace("    anchor: middle\n", "    id: claim\n    morph: shared\n")
+    (line, _), _, _ = _said(tmp_path, _type("Ship it on Monday"), "m.shared.prose", written)
+    assert (line["id"], line["morph"]) == ("claim", "shared")
+    assert line["prose"]["rung"] == "display"
+
+
+def test_an_emptied_line_at_a_rung_is_drafted_as_the_file_has_it(tmp_path):
+    def empty(paragraphs):
+        for paragraph in paragraphs:
+            paragraph.runs[0].text = ""
+
+    (plain,), _, _ = _said(tmp_path, empty)
+    assert plain["prose"] == {"paragraphs": ["Set at body size"]}
+
+
+def test_a_line_with_no_rung_is_read_from_the_file_alone_once_it_is_edited(tmp_path):
+    (_, plain), text, _ = _said(tmp_path, _type("Set by hand"), name="s1.p2.prose")
+    assert plain.keys() == {"at", "prose"}
+    assert plain["prose"] == {"paragraphs": ["Set by hand"]}
+    (noted,) = [row for row in text.splitlines() if "from the spec" in row]
+    assert noted.split(": ", 1)[1] == "s1.p1.prose"
 
 
 TABLED = """theme: base
@@ -1322,6 +1411,24 @@ def test_a_bleed_the_manifest_does_not_record_comes_back_from_the_spec(tmp_path)
     text, (slide,) = _drafted(built.deck)
     assert _entry(slide, "panel")["bleed"] is True
     assert "from the spec it was built from: s1.p1.panel" in text
+    again = tmp_path / "draft.deck.yaml"
+    again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
+    assert build_deck(again).deck.is_file()
+
+
+def test_an_arrow_comes_back_with_a_position_only_where_it_bleeds(tmp_path):
+    spec = tmp_path / "arrows.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: Arrows\nout: out/Arrows.pptx\n---\ntitle: Three arrows\nplace:\n"
+        "  - connector: {from: [0.1, 0.4], to: [0.9, 0.4]}\n"
+        "  - at: {cols: full, rows: {from: 6, to: 8}}\n"
+        "    connector: {from: [0.1, 0.6], to: [0.9, 0.6]}\n"
+        "  - bleed: true\n    connector: {from: [0.5, 0.7], to: [1.2, 0.7]}\n"
+    )
+    text, (slide,) = _drafted(build_deck(spec).deck)
+    free, typed, bled = slide["place"]
+    assert "at" not in free and "at" not in typed
+    assert (bled["bleed"], set(bled["at"])) == (True, {"box"})
     again = tmp_path / "draft.deck.yaml"
     again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
     assert build_deck(again).deck.is_file()

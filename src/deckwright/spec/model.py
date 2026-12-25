@@ -58,6 +58,11 @@ class Placement:
     anchor: str = "top"
     where: str = field(default="", compare=False)  # how refusals name it: "…: placement 2: split 1"
 
+    @property
+    def follows_its_ends(self) -> bool:
+        """An arrow with no ``at:``: it has no rectangle until its line is drawn."""
+        return self.component == "connector" and not self.at and not self.bleed
+
 
 @dataclass(frozen=True)
 class SlideSpec:

@@ -106,6 +106,17 @@ def test_a_title_printed_through_a_row_of_cards_is_reported_from_a_real_build(tm
     }
 
 
+def test_a_line_an_arrow_with_no_position_crosses_is_reported(tmp_path):
+    spec = tmp_path / "a.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: T\nout: out/A.pptx\n---\ntitle: The claim\n"
+        "chrome:\n  title: {at: {box: {x: 30%, y: 40%, w: 40%, h: 10%}}}\n"
+        "place:\n- connector: {from: [0.1, 0.45], to: [0.9, 0.45]}\n"
+    )
+    found = check_chrome_overlap(json.loads(build_deck(spec).manifest.read_text()), _theme())
+    assert ["s1.p1.connector (connector)" in f.detail for f in found] == [True]
+
+
 @pytest.mark.parametrize(("top", "reported"), [("50%", False), ("68%", True)])
 def test_a_line_anchored_middle_is_measured_where_its_words_sit(tmp_path, top, reported):
     """A one-line subtitle in the slide's lower half, anchored middle, sits about 5.6in down:

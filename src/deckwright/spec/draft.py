@@ -47,9 +47,10 @@ _ELSEWHERE = (
 _HEADER = """\
 # Drafted by `deckwright extract` from {source}.
 #
-# A starting point: it carries the words — chrome, bullets, tables, notes — and none
-# of the design decisions. Read docs/treatments.md before this goes anywhere; a deck
-# of one repeated rectangle is what an unedited draft looks like.
+# A starting point: check it against the file. Its comments name much of what is missing, not
+# all: a link to a slide, a chart's highlight and a slide's id: go without one. Beside its
+# build, a placement moved by hand is drafted where the build put it; `deckwright diff` names it.
+# Its shapes are the old deck's: plan again from docs/treatments.md before keeping them.
 """
 
 
@@ -161,7 +162,9 @@ def _slide_doc(
 def _entry(item: Recovered, *, theme: Theme, remarks: list[str], on: Pair | None) -> dict:
     """A placement read back, at the box it sat in, named as it was. ``on`` is what its slide is
     painted in, where ``theme`` can name a table's colours, and say which fill has no name."""
-    entry: dict = {"at": {"box": _box(*item.box)}}
+    entry: dict = {}
+    if "connector" not in item.body or item.bleed:  # an arrow goes where its two ends are
+        entry["at"] = {"box": _box(*item.box)}
     if item.bleed:
         entry["bleed"] = True
     for key in ("id", "morph", "reveals"):

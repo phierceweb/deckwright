@@ -3,6 +3,49 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.19.0 — 2026-12-25
+
+- `at: {below: <id>}` puts a placement under another, as wide as it, under one column of a table
+  with `column: <words>`, or across the grid with `cols:`. A card, a disc, an equation, a table,
+  `callouts` and `prose` take the depth they need, and cards that start at one height share it.
+  `anchor:` on a table, an equation, `callouts` or `prose` can settle everything that hangs from
+  it.
+- A component registered through `extends:` can say how deep it needs to be, with
+  `@component("name", measure=…)`. Without it, it takes the rest of the slide when it hangs.
+- `docs/start.md`, one short page to write a first deck from: the shape of the file, the least
+  each component takes, the names of places, how much fits, and the traps.
+- `new` writes a deck that makes one case: a question over a chart and its answer, a line on a
+  colour, a drawing made of icons, an ask, and a hidden slide of numbers that a mark opens. Its
+  header has the four facts to settle, the plan and the theme's line lengths. `qa` names a phrase
+  left in on each of its eight slides.
+- `qa`'s `link-contrast` passes over a linked shape that holds no words, such as an icon.
+- A `connector` needs no `at:`. It goes where its two ends are, nothing is checked against it, and
+  the manifest records the box of its line. `extract` drafts one without `at:` unless it bleeds,
+  and v0.18.0 refuses that draft, as it does `below:`.
+- `prose` takes a `rung:`: its words are set at that size, across the whole placement, where
+  `align:` sets them. Without one it is as before. `extract` beside the build keeps it on a line
+  edited by hand.
+- `extract`'s help and the docs say that it reads tables, charts and pictures as well as words, and
+  a deck's components beside its build. The header of a draft names what can be missing from it.
+- `diff` reports nothing on a slide whose lines sit in frames of their own until one is edited.
+- The YAML examples in the docs build as printed, the vertical `rule` and the `document` card in
+  `docs/components.md` and the `reveals:` question in `docs/authoring.md` among them.
+- `docs/theme.md` prints the `base` theme's sizes, margins, gutter and stagger beside the values a
+  theme falls back to for a key it leaves out.
+- `docs/pptx-deck-building.md` says to carry a hand-edit back into the spec and build the next
+  version, and which command suits a few edits, many, or a file with no spec.
+- The pages a deck is planned from say when to name a source, number the slides, state the
+  language, hide a backup slide and let a movie start itself; how to draw what no component draws;
+  what to look for on the contact sheet; and how a deck closes.
+- `docs/treatments.md` has two compositions that hang one thing below another, and the size a
+  `prose` line with a `rung:` carries at.
+- `docs/changing.md`, a page on changing a deck that exists: shorter, reordered, on another theme,
+  a point that has to land harder, edited by hand, reworked, or sent to be read.
+- `docs/qa.md` gives every `qa` check its severity and what to do about it, the ones best left
+  alone included.
+- `docs/cli.md` says which folder a relative path is read from under `bin/run`, and `README.md`
+  and `authoring/README.md` name every page a deck is planned from.
+
 ## v0.18.0 — 2026-12-23
 
 - `lang:` marks every run of a slide's words, table cells, slide number and speaker notes with

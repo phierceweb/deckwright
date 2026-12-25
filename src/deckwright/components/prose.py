@@ -1,16 +1,19 @@
-"""Paragraphs at a readable measure — copy that is neither a list nor a chart."""
+"""Paragraphs at a readable measure, or at a type rung across the whole placement."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import BodyResult, component
+from deckwright.layouts.components import BodyResult, Measured, component
 from deckwright.layouts.registry import SlideCtx
-from deckwright.utils.shapes import ANCHOR, para, textbox
+from deckwright.theme.model import TypeStyle
+from deckwright.utils.shapes import ALIGN, ANCHOR, para, textbox
 from deckwright.utils.text import LINE_HEIGHT, estimate_caveat, wrapped_lines
 
-from deckwright.components._shape import anchored, known_fields
+from deckwright.components._shape import anchored, known_fields, rung_named
 
-_FIELDS = ("paragraphs", "cite")
+_FIELDS = ("paragraphs", "cite", "rung")
 # A full 16:9 content band sets a ~120-character line nobody can track back to the next
 # one; the frame is capped near the classic 66-character measure instead.
 _MEASURE_EM = 30.0
@@ -18,9 +21,18 @@ _PARA_SPACE_PT = 8
 _CITE_GAP_PT = 6
 
 
-@component("prose")
-def prose(ctx: SlideCtx) -> BodyResult:
-    """Set ``paragraphs`` at body size on a capped measure; ``cite`` makes it a quote."""
+@dataclass(frozen=True)
+class _Copy:
+    """The paragraphs and their source, and the frame they need."""
+
+    paragraphs: list[str]
+    cite: str | None
+    style: TypeStyle
+    width: float
+    needed: float
+
+
+def _read(ctx: SlideCtx) -> _Copy:
     known_fields(ctx, _FIELDS)
     raw = ctx.body.get("paragraphs")
     if (
@@ -35,10 +47,13 @@ def prose(ctx: SlideCtx) -> BodyResult:
     paragraphs = [str(p) for p in raw]
     cite = str(ctx.body.get("cite", "")) or None
 
-    rect = ctx.body_rect
-    style = ctx.style("body")
+    width = ctx.body_rect.width
+    if "rung" in ctx.body:
+        style = rung_named(ctx, str(ctx.body["rung"]))
+    else:
+        style = ctx.style("body")
+        width = min(width, _MEASURE_EM * style.size / 72)
     face = ctx.theme.font_for(style)
-    width = min(rect.width, _MEASURE_EM * style.size / 72)
 
     line_h = style.size * LINE_HEIGHT / 72
     needed = (
@@ -46,9 +61,19 @@ def prose(ctx: SlideCtx) -> BodyResult:
         * line_h
     )
     needed += (len(paragraphs) - 1) * _PARA_SPACE_PT / 72
-    caption = ctx.style("caption")
     if cite:
-        needed += _CITE_GAP_PT / 72 + caption.size * LINE_HEIGHT / 72
+        needed += _CITE_GAP_PT / 72 + ctx.style("caption").size * LINE_HEIGHT / 72
+    return _Copy(paragraphs, cite, style, width, needed)
+
+
+@component("prose", measure=lambda ctx: Measured(_read(ctx).needed))
+def prose(ctx: SlideCtx) -> BodyResult:
+    """Set ``paragraphs`` at body size on a capped measure, or at ``rung`` across the
+    placement; ``cite`` makes it a quote."""
+    read = _read(ctx)
+    paragraphs, cite, style, needed = read.paragraphs, read.cite, read.style, read.needed
+    face, caption = ctx.theme.font_for(style), ctx.style("caption")
+    rect = ctx.body_rect
     if needed > rect.height:
         raise LayoutError(
             f"slide {ctx.spec.index} (component 'prose'): {len(paragraphs)} paragraph(s) "
@@ -56,16 +81,21 @@ def prose(ctx: SlideCtx) -> BodyResult:
             f"{rect.height:.2f}in — split the slide or shorten the copy{estimate_caveat(face)}"
         )
 
-    box = anchored(rect, width, needed, align=ctx.align, anchor="top")
+    box = anchored(rect, read.width, needed, align=ctx.align, anchor="top")
     tf = textbox(ctx.slide, box.left, box.top, box.width, box.height, anchor=ANCHOR["top"])
     ink, paper = ctx.text_ink(box, size_pt=style.size)
+    # Capped, the frame is what `align:` moves; set across the placement, the words are.
+    ranged = "rung" in ctx.body
+    align = ctx.text_align() if ranged else ALIGN["left"]
     for index, text in enumerate(paragraphs):
         para(
             tf,
             text,
             style.size,
             ctx.rgb(ink),
-            italic=cite is not None,
+            bold=ranged and style.bold,
+            italic=cite is not None or (ranged and style.italic),
+            align=align,
             first=index == 0,
             space_after=_PARA_SPACE_PT,
             font=face,
@@ -76,6 +106,7 @@ def prose(ctx: SlideCtx) -> BodyResult:
             f"— {cite}",
             caption.size,
             ctx.rgb(ctx.text_ink(box, size_pt=caption.size, muted=True)[0]),
+            align=align,
             space_after=0,
             font=ctx.theme.font_for(caption),
         )

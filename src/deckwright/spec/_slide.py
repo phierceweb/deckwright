@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from deckwright.errors import LayoutError, SpecError
-from deckwright.spec._checks import _check_links
+from deckwright.spec._checks import _check_below, _check_links
 from deckwright.spec._place import _named, place
 from deckwright.spec._scalars import boolean, has_text
 from deckwright.spec.model import GOTO_JUMPS, Background, Placement, SlideSpec
@@ -116,6 +116,7 @@ def _slide(
         chrome_preset=_preset(doc, where=where),
         hidden=_hide(doc.get("hide"), where=where),
     )
+    _check_below(spec, where=where)
     _check_links(spec, where=where)
     _check_still(spec)
     return spec

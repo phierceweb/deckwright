@@ -3,6 +3,8 @@
 A component returns a :class:`BodyResult`: one reveal group per revealable unit — shape
 ids, or tuples adding a motion role and a paragraph (see ``RevealItem``) — plus the
 vertical extent it consumed. A component that does not report height may return a bare group list.
+
+One registered with a ``measure`` also says how deep it needs to be before it is drawn.
 """
 
 from __future__ import annotations
@@ -43,19 +45,40 @@ def as_body_result(value: BodyResult | list[list[RevealItem]] | None) -> BodyRes
     return BodyResult(groups=list(value or []))
 
 
+@dataclass(frozen=True)
+class Measured:
+    """What a component takes at its rect's width: its depth in inches and, for a table, its
+    first row's cells as (words, left, width)."""
+
+    depth: float
+    columns: tuple[tuple[str, float, float], ...] = ()
+
+
+# Given the context a component is drawn with, its rect all the room there is. It draws nothing,
+# and refuses a mistyped field as the component does; a depth over the rect's is the caller's.
+Measure = Callable[..., Measured]
+
 _REGISTRY: dict[str, Component] = {}
+_MEASURES: dict[str, Measure] = {}
 
 
-def component(name: str) -> Callable[[Component], Component]:
+def component(name: str, measure: Measure | None = None) -> Callable[[Component], Component]:
     """Register the decorated function as the body component called ``name``."""
 
     def decorate(fn: Component) -> Component:
         if name in _REGISTRY:
             raise LayoutError(f"body component {name!r} is already registered")
         _REGISTRY[name] = fn
+        if measure is not None:
+            _MEASURES[name] = measure
         return fn
 
     return decorate
+
+
+def measure_of(name: str) -> Measure | None:
+    """How ``name`` says its depth, or None for one that takes whatever room it is given."""
+    return _MEASURES.get(name)
 
 
 def get_component(name: str) -> Component:

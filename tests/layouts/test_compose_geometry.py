@@ -217,3 +217,47 @@ def test_a_bleeding_placement_is_left_where_it_was_drawn(theme):
     render_slide(ctx)
     plate = next(s for s in ctx.slide.shapes if s.name.startswith("s1.p1.geo-short"))
     assert plate.top / 914400 == pytest.approx(ctx.rect.top, abs=0.02)
+
+
+def test_an_arrow_with_no_position_is_checked_against_nothing_and_recorded_by_its_line(
+    theme, drawn
+):
+    """It crosses a third placement, which a rectangle of its own could not."""
+    ctx = _ctx(
+        theme,
+        SlideSpec(
+            index=1,
+            place=(
+                _place("a", {"box": (0.1, 0.4, 0.2, 0.2)}, id="a"),
+                _place("over", {"box": (0.4, 0.4, 0.2, 0.2)}),
+                _place("b", {"box": (0.7, 0.4, 0.2, 0.2)}, id="b"),
+                Placement(at={}, component="connector", body={"from": "a", "to": "b"}),
+            ),
+        ),
+    )
+    render_slide(ctx)
+    line = ctx.manifest.slides[0].placements[-1]
+    assert (line.origin, line.bleed) == ("s1.p4.connector", False)
+    assert (line.box.x, line.box.y, line.box.w) == pytest.approx((4.0, 3.75, 5.333), abs=0.002)
+    assert line.box.h < 0.1
+
+
+def test_an_arrow_can_start_from_another_arrow(theme):
+    ctx = _ctx(
+        theme,
+        SlideSpec(
+            index=1,
+            place=(
+                Placement(
+                    at={},
+                    component="connector",
+                    body={"from": [0.2, 0.4], "to": [0.8, 0.4]},
+                    id="across",
+                ),
+                Placement(at={}, component="connector", body={"from": "across", "to": [0.5, 0.9]}),
+            ),
+        ),
+    )
+    render_slide(ctx)
+    down = ctx.slide.shapes[-1]
+    assert (down.begin_x / 914400, down.begin_y / 914400) == pytest.approx((6.67, 3.04), abs=0.01)

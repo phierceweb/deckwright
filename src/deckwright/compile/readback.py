@@ -8,6 +8,7 @@ several records, and only the deck knows which names the package really carries.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -160,13 +161,13 @@ def _claimed(name: str, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The records a package shape answers for — itself, its dotted children, and the parts
     of the frame it is.
 
-    ``s1.chrome`` claims ``s1.chrome.title``. A frame ``…table#1`` claims ``…table.r1c1``,
-    and ``…chart#1`` claims ``…chart.labels``: parts that are records and never shapes. A
-    record marked ``plate``, a figure's ``caption`` and the slide's number are shapes of their
-    own, so only that shape claims each.
+    ``s1.chrome`` claims the lines stacked in it, ``s1.chrome.title`` among them. A frame
+    ``…table#1`` claims ``…table.r1c1``, and ``…chart#1`` claims ``…chart.labels``: parts that
+    are records and never shapes. A record marked ``plate``, a figure's ``caption``, the slide's
+    number and a line in a frame of its own are shapes, so only that shape claims each.
     """
     prefixes = (f"{name}.", f"{name.rsplit('#', 1)[0]}.")
-    return [
+    claimed = [
         r
         for r in records
         if r.get("name") == name
@@ -177,6 +178,11 @@ def _claimed(name: str, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             and not is_number(str(r.get("name")))
         )
     ]
+    if not name.endswith(".chrome"):
+        return claimed
+    # Every line of a stack records the one shape id; a line set apart has its own.
+    lines = Counter(r.get("shape_id") for r in claimed)
+    return [r for r in claimed if lines[r.get("shape_id")] > 1]
 
 
 def _slide_drift(

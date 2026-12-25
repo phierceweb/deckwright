@@ -1,6 +1,7 @@
-# The design system with no brand behind it — every value here is the built-in
-# default, documented in docs/theme.md. This file ships inside the package; to build
-# against a brand, derive a theme instead of editing it:
+# The design system with no brand behind it, documented in docs/theme.md. A key another
+# theme leaves out falls back to a built-in value, which is not always the one here:
+# docs/theme.md prints both. This file ships inside the package; to build against a
+# brand, derive a theme instead of editing it:
 #   deckwright conform templates/Brand.pptx --adopt brand
 name: base
 

@@ -60,15 +60,21 @@ bin/run new q4-review --theme brand --no-build
 ```
 
 Writes `authoring/<slug>/<slug>.deck.yaml` and builds it, so the first thing you have
-is a deck you can open and a spec you can edit. Its eight slides are eight different
-compositions and clicks — a cover, a divider, a statement, a side title over an unbuilt list,
-cards built in order, a question over a chart and its claim beside the same chart, a closer —
-each commented with when it fits. The header names the theme's grounds, and says when its
-`card`, `flow` and `code` plates stand off the page enough to read as one treatment.
+is a deck you can open and a spec you can edit. Its eight slides make one made-up case: a
+cover, a chart before its answer and again with it, one line on a colour, a drawing made of
+icons, a list beside its claim, an ask, and a hidden slide of the numbers that a mark on the
+third slide opens. Each carries a comment on what it is for.
 
-Both paths are relative to the current directory, so run outside a checkout it
-creates `authoring/` and `out/` where you stand. `--root` moves the source
-directory; the build goes wherever the spec's `out:` points.
+The header holds what a plan needs: the four facts to settle first, filled in for the example;
+the plan, a row a slide; the theme's grounds and canvas; how many characters a line of a title
+and of a `chrome: statement` holds on that theme; and, where it applies, that its `card`,
+`flow` and `code` plates stand off the page enough to read as one treatment.
+
+Both paths are relative to the current directory, so the installed `deckwright` run
+outside a checkout creates `authoring/` and `out/` where you stand. `bin/run` moves to
+the repo root first, so with it every relative path, here and in the commands below, is
+read from there. `--root` moves the source directory; the build goes wherever the spec's
+`out:` points.
 
 | Flag | Effect |
 |---|---|
@@ -82,10 +88,10 @@ deck's filename while the title keeps them. A name that leaves no slug at all is
 refused with `a deck needs a name`. A build that fails frees the name it just wrote,
 so the retry is not blocked by the directory the first attempt left.
 
-**The scaffold is a working deck, not a stub** — eight slides, each a different
-composition, and each carrying a comment on when it fits and what to change. Editing something that runs is how these actually get written; composing the
-first one from an empty buffer means reading the wire format, the component index and
-the placement rules before writing a word.
+**Replace every word and every number in it.** `qa` reports a phrase from each of the eight
+slides as `placeholder`, and knows nothing of the rest: a slide half rewritten can keep a
+made-up figure without a finding. The third and the eighth slide link to each other, so cut
+both or neither; one alone is refused, as a `goto:` that names no slide.
 
 `"Q4 Review"` and `q4-review` give the same deck — spaces, hyphens and underscores all
 slug the same way, and a word keeps the case you typed past its first letter, so
@@ -400,8 +406,9 @@ Names are the stable handle; ids restart on every slide. See
 [what the manifest records](qa.md#what-the-manifest-records). A shape stored inside
 `mc:AlternateContent` is listed once, from its fallback.
 
-Reach for it when a deck has been hand-edited after its build — see the "don't rebuild
-after a hand-edit" rule in [`docs/pptx-deck-building.md`](pptx-deck-building.md).
+Reach for it when an edit has to be made in the file itself:
+[Hand-editing a delivered deck](pptx-deck-building.md#hand-editing-a-delivered-deck--carry-the-edits-back)
+says when that is.
 
 A file that will not open as a `.pptx` — corrupt, truncated, or another Office app's
 format under a renamed extension — is refused with a message naming the path, not a
@@ -461,16 +468,19 @@ deck deckwright built comes back as its placements, not only its words.
 |---|---|
 | `card` | its heading, its body, its icon with that icon's `alt:` or `decorative:`, its `ghost:` and its `pair:` |
 | `bullets` | its heading, its items and `columns:` |
-| `prose` | its paragraphs and `cite:` |
+| `prose` | its paragraphs and `cite:`; its `rung:` with the spec it was built from beside it (below), otherwise at body size |
 | `table` | its rows, the first as its `header:` where every word in it is bold and there is a row under it; its `widths:` when the columns are not an even split; its `align:`, `valign:` and `rules:` as its cells draw them, each left out at its default; its `head_pair:`, `body_pair:`, `color:` and `weight:` (below) |
 | `chart` | its kind and data, read from the values the chart caches; its `alt:` or `decorative:` |
 | `image` | its picture, in the media folder; its `alt:` or `decorative:`; its `over:` lines, each on the rung its size matches |
 | `video` | its clip and its poster, in the media folder; its `alt:` or `decorative:`; `play: auto` where it starts with its slide, `loop: true` where it repeats without end |
 | `icon` | the glyph it draws, by name, with its `ink:`, `size:`, `opacity:` and alt text |
 | `rule`, `panel` | themselves, a rule's orientation and a panel's `pair:` included |
+| `connector` | with the spec it was built from beside it, itself, with no `at:` unless it bleeds; otherwise nothing but a `# not converted:` comment |
 | any other | with the spec it was built from beside it, itself (below); otherwise bullets of its words — or, holding only a picture like a `document:` does, an `image:` of it — with a comment saying so |
 
-Each is placed at `at: {box: …}`, in percent of the canvas. The box is the rectangle the
+Each but a `connector` is placed at `at: {box: …}`, in percent of the canvas, whatever its spec
+said: a placement that hung `below:` another comes back where it was drawn, and no longer
+follows it. The box is the rectangle the
 build's manifest recorded, when that manifest is beside the deck — or, for a copy saved
 under another name, any manifest beside it recording the same build id — and otherwise the
 rectangle its shapes cover, rounded outward so words drawn tight in it still fit. A
@@ -507,23 +517,25 @@ never runs one), and it still parses; otherwise the deck is read from the file a
 above. A deck mailed or moved away from its build directory has no kept spec beside it.
 
 A placement whose shapes are still the ones the build drew, holding the same words, takes
-its component and fields from the spec, so a `stats:` comes back as `stats:` and an image
+its component and most of its fields from the spec, so a `stats:` comes back as `stats:` and an image
 keeps its `crop:` and `scrim:`. So do its `align:` and `anchor:`, a `bleed:` the manifest
 does not record, and a morph placement's `id:`, which its shapes are not named by. Its words
 come back as the spec wrote them, a header cell spanning two columns and a table's `total:`
-included, since the file holds the same ones. Everything else the file states comes from
-the file and wins: `id:`, `morph:`, `reveals:` and `animate: none`, every other field the
-table above reads back, a card's or panel's `pair:`, a table's colours, an icon's `ink:`, and a
+included, since the file holds the same ones. Everything else the file states comes from the
+file and wins: `id:`, `morph:`, `reveals:` and `animate: none`, every other field the table
+above reads back, a card's or panel's `pair:`, a table's colours, an icon's `ink:`, and a
 figure's `alt:` or `decorative:`. The box comes from the manifest or the shapes, as above. A
 placement with a word or a table cell changed, or a shape deleted, is read from the file
-alone. A field naming a file beside the spec is not taken: a `document:` stays the picture
-of it, and a card's picture icon is left out. A `video:` takes its clip and its
-poster from the deck. A comment on each slide names the placements drafted this way.
+alone, except that a `prose` line with a `rung:` keeps that, its `align:` and its `anchor:`.
+A field naming a file beside the spec is not taken: a `document:` stays the picture of it,
+and a card's picture icon is left out. A `video:` takes its clip and its poster from the
+deck. A comment on each slide names the placements drafted this way.
 
 A field the file shows but `extract` cannot read comes back as the spec wrote it, even when
 it was changed by hand: a picture's crop or mask; the colour of a plate other than a card's
 or a panel's; a table's `density:` and `banding:`, and the alignment of a column holding no
-words (without the spec, the placement's); and a placement's `align:` and `anchor:`.
+words (without the spec, the placement's); the size of a `prose` line with a `rung:`; and a
+placement's `align:` and `anchor:`.
 
 A `reveals:` comes back where a spec can state it: the whole placement revealed, by one
 trigger that is itself drafted, in no ring. A trigger added in PowerPoint can say more —
@@ -574,14 +586,15 @@ drafting theme would stack it or on another rung, alignment or anchor, drafts as
 theme than the one drafted against stacks its lines elsewhere, so then no slide's chrome is
 drafted, and one comment at the top says so.
 
-What the file does not hold is said in a comment on the slide: a component whose fields
-are not in it (`# s8.p1.stats: drafted as bullets: …`), a line over an image set at a size
-no rung of the drafting theme has, and a scrim's settings, which the build solves afresh. Anything added to such a slide by hand
-(words, a table, a card, a chart, a picture, a movie) is named under the "did not fit" comment
-rather than banded, since a band could overlap the placements. A placement grouped by hand
-is still read back, and with no manifest beside the copy its box is where the group draws
-it. One pasted in PowerPoint keeps its original's name, so that name now
-covers two placements; both are read as any other deck's shapes are.
+Much of what the file does not hold is said in a comment on the slide: a component whose
+fields are not in it (`# s8.p1.stats: drafted as bullets: …`), a line over an image set at a
+size no rung of the drafting theme has, and a scrim's settings, which the build solves
+afresh. Anything added to such a slide by hand (words, a table, a card, a chart, a picture,
+a movie) is named under the "did not fit" comment rather than banded, since a band could
+overlap the placements. A placement grouped by hand is still read back, and with no manifest
+beside the copy its box is where the group draws it. One pasted in PowerPoint keeps its
+original's name, so that name now covers two placements; both are read as any other deck's
+shapes are.
 
 ### A deck from anywhere else
 
@@ -952,7 +965,7 @@ is on the machine, not in the stack. Debug logging is `-v` / `--verbose` — see
    input; `src/deckwright/cli/_run.py` maps them to exit codes and messages already.
 3. Add the command to this doc's table of contents and give it a section.
 4. If it introduces an env knob, follow the wrapper-function recipe in
-   `compile/build.py`'s `theme_dir()` — a module constant for the default, a
+   `theme/resolve.py`'s `theme_dir()` — a module constant for the default, a
    wrapper calling `pw_foundation.utils.env.resolve_*` so a malformed value warns and falls
    back rather than crashing, and the read happening at call time — then add it to
    `.env.example` **and** the table above.

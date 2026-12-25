@@ -14,6 +14,7 @@ exercise set is reused as the project's end-to-end test. This doc is about the c
 ## Table of Contents
 
 - [What the command does](#what-the-command-does)
+- [Try it without a brand template](#try-it-without-a-brand-template)
 - [Onboarding a template, end to end](#onboarding-a-template-end-to-end)
 - [Running it](#running-it)
 - [Reading the report](#reading-the-report)
@@ -138,7 +139,7 @@ brand.pptx
   · ink came from dk2, not dk1 — dk1 is not this template's darkest
   ok    cover
   FAIL  panel: <the error, first line, truncated>
-  <passed>/123 exercises
+  <passed>/127 exercises
 ```
 
 The `·` notes are what a reader of the theme needs to know about this template: its
@@ -250,7 +251,7 @@ the template at all, so there is nothing worth installing under a project name. 
 report says so and names the derived file to read:
 
 ```
-  0/123 exercises
+  0/127 exercises
   not adopted: no exercise built, so the derived theme does not describe brand.pptx —
   read out/conform/brand/brand.theme.yaml and fix its bind: before adopting
 ```

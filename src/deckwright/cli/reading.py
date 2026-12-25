@@ -74,7 +74,7 @@ def inspect(
 
 @app.command()
 def extract(
-    deck: Path = typer.Argument(..., help="Path to a .pptx to read the words out of."),
+    deck: Path = typer.Argument(..., help="Path to the .pptx to read."),
     out: Path | None = typer.Option(
         None, "--out", "-o", help="Where to write (default: beside the deck)."
     ),
@@ -86,7 +86,9 @@ def extract(
         help="Overwrite an existing file at that path, and replace the draft's media folder.",
     ),
 ) -> None:
-    """Draft a .deck.yaml (or a transcript) from a deck deckwright did not build."""
+    """Draft a .deck.yaml (or a transcript) from any deck: its words, tables, charts and pictures.
+
+    Comments name much of what could not be read. Beside its build, a deck's components come back."""
     # Ordered, not incidental: nothing is read to reject a flag, and '.' and '/' have no
     # `with_name`, so the deck is checked before the default destination is derived.
     if fmt not in ("yaml", "md"):

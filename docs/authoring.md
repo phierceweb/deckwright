@@ -24,7 +24,7 @@ Read this first. Several of these words are jargon kept deliberately in the code
 | **template** | The `.pptx` file the theme borrows its colour palette, fonts and background images from. Referenced by the theme, never by your spec. |
 | **background** | Which backdrop a slide is painted on, and therefore which colour pair its text is allowed to use: any pair the palette declares — `page` (default), `inverse`, an accent — or an image. |
 | **section** | A chapter of the deck. You list the chapter names once in the deck document and tag each slide with the one it belongs to. |
-| **placement** | One entry under a slide's `place:` — an `at:` saying where, plus exactly one component key saying what. |
+| **placement** | One entry under a slide's `place:` — an `at:` saying where, on the grid or below another placement, plus exactly one component key saying what. |
 | **kicker** | The small label above a slide's title. You write it; nothing derives it for you. |
 | **component** | The content of a slide: a list of bullets, a row of stat tiles, a chart. Each one goes in its own placement, and a slide may carry several. |
 | **body** | The area a component fills — everything below the chrome. Also the old, deleted `body:` key; if you see it in an old spec, it's gone. |
@@ -70,87 +70,194 @@ Three ways a spec starts.
 - **`deckwright new "<Name>"`** writes a deck directory under `authoring/` holding a spec
   that already builds, and builds it. Start here for a new deck: editing a working
   file is faster than filling an empty one.
-- **`deckwright extract <deck>.pptx`** drafts a spec from a deck that already exists, when
-  what you want out of it is its words. Chrome, bullets, tables and speaker notes
-  convert, inside grouped shapes as well as on the slide; every shape it cannot turn into
-  words becomes a `# not converted:` comment naming what you have to put back by hand.
-  `--as md` writes a plain transcript instead of a spec.
+- **`deckwright extract <deck>.pptx`** drafts a spec from a deck that already exists. Its
+  words, tables, charts with their data, cards, pictures, movies and speaker notes convert,
+  inside grouped shapes as well as on the slide; a shape it cannot turn into one of those
+  becomes a `# not converted:` comment naming what you have to put back by hand. `--as md`
+  writes a plain transcript instead of a spec.
 - **The example below**, copied and rewritten.
 
-An extracted draft carries the deck's words and none of its design. A deck from elsewhere
-comes back as chrome plus bullets, with only its placeholders and its type sizes to say
-which line was the title; a deck deckwright built keeps its kicker, title and subtitle,
-because the extractor reads the shape names `build` writes. Treat either as source
-material, and read [`docs/treatments.md`](treatments.md) before it goes anywhere.
-[`docs/cli.md`](cli.md) has what converts and what does not.
+How much a draft holds depends on where the deck came from. One from elsewhere has only its
+placeholders and its type sizes to say which line was the title, and its content comes back
+in bands down the slide. One deckwright built keeps its kicker, title and subtitle and the
+place of every card, table, chart and picture, because the extractor reads the shape names
+`build` writes; its `stats`, `callouts` and discs come back as bullets under a comment saying
+so, unless the build is still beside it, when they come back as themselves. Its shapes are the
+old deck's either way: plan the deck again from [`docs/treatments.md`](treatments.md) before
+keeping them. [`docs/cli.md`](cli.md#extract--a-draft-spec-out-of-any-deck) has what converts
+and what does not.
 
 ---
 
 ## A complete deck, start to finish
 
-Copy this, change the words, build it. It is a valid deck.
+This is the file `bin/run new "Open On Sundays"` writes: a made-up case in eight slides, under
+the four facts and the plan it was built from. Its shapes are there to copy; its words and its
+numbers are not.
 
 ```yaml
+# Open On Sundays — a deck that already builds. It is a worked example: keep the shapes
+# your plan can use, and replace every word and every number.
+#
+#   deckwright build authoring/open-on-sundays/open-on-sundays.deck.yaml
+#   deckwright render "out/open-on-sundays/Open On Sundays v1.pptx" --contact-sheet
+#
+# Settle four things first (docs/lessons.md#before-the-plan):
+#   In the room:         a town council that knows the library's budget
+#   Afterwards they:     vote for a ten-week trial
+#   It runs:             6 minutes
+#   Presented or read:   presented, then sent round
+#
+# Then the plan, a row a slide. Read the claims alone: do they make the case?
+#   1  Open On Sundays                            cover
+#   2  How much of the week is Saturday?          a chart, before its answer
+#   3  One visit in three is on a Saturday        the same chart; a click adds what is missing
+#   4  We shut on the day people are free         one line on a colour
+#   5  Opening takes three people and a key       a drawing
+#   6  Ten Sundays answer three questions         a list beside its claim, all at once
+#   7  Vote for ten Sundays, from March           the ask: what, who, when
+#   8  Saturday beats any two weekdays together   hidden; the mark on slide 3 opens it
+#
+# Grounds on base: page FFFFFF (light), inverse 12161B (dark);
+#   accent-1 1F5FA8, accent-2 0F6E63, accent-3 A8431C, accent-4 6A3FA0.
+# The canvas is 13.333 x 7.5in; a box's percents are of it.
+# A line on base holds about 50 characters as a title and 35 as a statement.
 theme: base
-sections: [Problem, Solution]
-out: ../../out/example/Example v1.pptx
+title: Open On Sundays
+lang: en-US      # the language your words are in
+numbers: true    # people will ask about a slide by its number
+out: ../../out/open-on-sundays/Open On Sundays v1.pptx
 ---
+# The cover: who it is for, and what the deck asks of them. The mark is a ghost behind it.
 background: inverse
-kicker: JULY 2026
-title: A worked example
-subtitle: Everything below is optional
+kicker: FOR THE TOWN COUNCIL
+title: Open On Sundays
+subtitle: Ten weeks would tell us whether it works
+chrome:
+  kicker: {at: {cols: full, rows: {from: 2, to: 3}}, anchor: bottom}
+  title: {at: {cols: left-two-thirds, rows: {from: 3, to: 9}}, rung: display}
+  subtitle: {at: {cols: left-two-thirds, rows: {from: 9, to: 11}}}
+place:
+- at: {cols: right-third}
+  align: right
+  icon: {name: local_library, ink: accent-1, opacity: 0.45}
 ---
-background: inverse
-section: Problem
-kicker: PART 1 OF 2
-title: Problem
-subtitle: What is going wrong
+# A question, so the room guesses before it is told. The next slide answers it.
+title: How much of the week is Saturday?
+notes: Ask for a share, and wait for a guess before moving on.
+place:
+- at: {cols: full, rows: {from: 0, to: 11}}
+  chart:
+    kind: column
+    alt: Visits by day from Monday to Saturday. Saturday has twice as many as any other day
+    data:
+    - {category: Mon, value: 210}
+    - {category: Tue, value: 240}
+    - {category: Wed, value: 260}
+    - {category: Thu, value: 250}
+    - {category: Fri, value: 310}
+    - {category: Sat, value: 620, highlight: true}
 ---
-section: Problem
-kicker: PROBLEM
-title: Three things are broken
+# The answer, over the same chart, with its source named. The card waits for a click. The
+# small table mark opens the hidden slide; cut the two together.
+id: answer
+title: One visit in three is on a Saturday
+notes: "What is missing from this chart? Wait, then click."
 animate: one_at_a_time
 place:
-  - at: {cols: full}
-    bullets:
-      items:
-        - The first thing
-        - The second thing
-        - The third thing
+- at: {cols: left-two-thirds, rows: {from: 0, to: 11}}
+  animate: none
+  chart:
+    kind: column
+    caption: "Source: made-up counts. Name yours here."
+    alt: The same chart with Saturday marked, 620 visits of 1,890 in the week
+    data:
+    - {category: Mon, value: 210}
+    - {category: Tue, value: 240}
+    - {category: Wed, value: 260}
+    - {category: Thu, value: 250}
+    - {category: Fri, value: 310}
+    - {category: Sat, value: 620, highlight: true}
+- at: {cols: right-third, rows: {from: 0, to: 4}}
+  card: {heading: Sunday is missing, body: "We are shut, so nobody is counted."}
+- at: {cols: {from: 8, to: 9}, rows: {from: 10, to: 11}}
+  animate: none
+  goto: counts
+  icon: {name: table_view, alt: Open the counts by day}
 ---
-section: Solution
-kicker: SOLUTION
-title: Adoption climbs every quarter
-subtitle: Since the rollout
+# The one line to keep, on a colour. Once or twice in a deck.
+background: accent-1
+title: We shut on the day people are free
+chrome: statement
+---
+# A drawing of the thing itself, from the icons that ship (docs/glyphs.md).
+title: Opening takes three people and a key
 place:
-  - at: {cols: full}
-    chart:
-      kind: column
-      data:
-        - {category: Q1, value: 12}
-        - {category: Q2, value: 34}
-        - {category: Q3, value: 58}
-        - {category: Q4, value: 91, highlight: true}
+- at: {rows: {from: 1, to: 8}}
+  split:
+  - icon: {name: person_raised_hand, alt: A person at the door}
+  - icon: {name: local_library, alt: A person reading behind a desk}
+  - icon: {name: escalator_warning, alt: A grown-up with a child}
+  - icon: {name: key, alt: A key}
+- at: {rows: {from: 9, to: 11}}
+  split:
+  - prose: {paragraphs: [One at the door]}
+  - prose: {paragraphs: [One at the desk]}
+  - prose: {paragraphs: [One with the children]}
+  - prose: {paragraphs: [And the caretaker's key]}
 ---
+# A list beside its claim. Its order is not the point, so it arrives all at once.
+title: Ten Sundays answer three questions
+chrome: side
+place:
+- at: {cols: full}
+  callouts:
+    items:
+    - {head: "Do new people come?", body: "Or do Saturday's visitors move by a day?"}
+    - {head: "What does a Sunday cost?", body: "Three shifts and the heating: we have estimates and no bills."}
+    - {head: "Can we staff it?", body: "In ten weeks somebody will be ill."}
+---
+# The ask: what, who and when. It is the last thing on the screen, so not "Thank you".
 background: inverse
-title: Thank you
+kicker: WHAT WE NEED FROM YOU
+title: Vote for ten Sundays, from March
+subtitle: The count comes back to this room in June
+chrome:
+  kicker: {at: {cols: full, rows: {from: 2, to: 3}}, anchor: bottom}
+  title: {at: {cols: full, rows: {from: 3, to: 9}}, rung: display}
+  subtitle: {at: {cols: left-two-thirds, rows: {from: 9, to: 11}}}
+---
+# Hidden: the show passes over it, and the mark on slide 3 opens it. For the question
+# somebody may ask. Clicking the table goes back.
+id: counts
+hide: true
+title: Saturday beats any two weekdays together
 place:
-  - at: {cols: full}
-    bullets:
-      items: [questions@example.com]
+- at: {cols: full, rows: {from: 0, to: 11}}
+  goto: answer
+  table:
+    header: [Day, Visits, Share of the week]
+    align: [left, right, right]
+    rows:
+    - [Monday, 210, 11%]
+    - [Tuesday, 240, 13%]
+    - [Wednesday, 260, 14%]
+    - [Thursday, 250, 13%]
+    - [Friday, 310, 16%]
+    - [{text: Saturday, emphasis: true}, {text: 620, emphasis: true}, {text: 33%, emphasis: true}]
 ```
 
 Build it:
 
 ```bash
-bin/run build authoring/example/example.deck.yaml
+bin/run build authoring/open-on-sundays/open-on-sundays.deck.yaml
 ```
 
-That writes the `.pptx` named by `out:` — resolved against the spec's own directory, so a spec in `authoring/example/` and an `out:` of `../../out/example/…` land it in `out/example/` — plus a sibling `.manifest.json`, a `.content.md` of the deck's words and a `.beats.md` of its reveal order. Then look at it — rendering and eyeballing the result is the real check:
+That writes the `.pptx` named by `out:` — resolved against the spec's own directory, so a spec in `authoring/open-on-sundays/` and an `out:` of `../../out/open-on-sundays/…` land it in `out/open-on-sundays/` — plus a sibling `.manifest.json`, a `.content.md` of the deck's words and a `.beats.md` of its reveal order. Then look at it — rendering and eyeballing the result is the real check:
 
 ```bash
-bin/run render "out/example/Example v1.pptx" --contact-sheet
-bin/run qa "out/example/Example v1.pptx"
+bin/run render "out/open-on-sundays/Open On Sundays v1.pptx" --contact-sheet
+bin/run qa "out/open-on-sundays/Open On Sundays v1.pptx"
 ```
 
 ---
@@ -173,11 +280,11 @@ a table cell, a bullet, a chart category or a slide title prints them as written
 `true` and `false` stay booleans everywhere, so a cell that must print one is quoted:
 `'true'`. A quoted `'no'` in a true-or-false field is text, and the build refuses it by name.
 
-Inside braces — `{head: …, body: …}`, the form most examples use — three marks in unquoted
-copy are YAML, not text. `blue?,` and `Note: this` stop the file parsing (`invalid YAML —
-while parsing a flow mapping`), and a comma splits the copy into a new key, so
-`{head: Ask, agree, check back}` fails as `unknown field 'agree'`. Quote any copy that holds
-a `?`, a `:` or a `,`: `{head: "Ask, agree, check back"}`.
+Inside braces — `{head: …, body: …}`, the form most examples use — quote every piece of copy
+you write: `{head: "Measure, cut, sand"}`. Some marks in unquoted copy there are YAML, not
+text. A question mark, a bracket, a ` #` or a colon, as in `Note: this`, can stop the file parsing
+(`invalid YAML — while parsing a flow mapping`), and a comma splits the copy into a new key, so
+`{head: Measure, cut, sand}` fails as `unknown field 'cut'`.
 
 - **The first document is the deck document.** Theme, section names, output path.
 - **Every document after it is one slide,** in order.
@@ -383,9 +490,9 @@ The background is what decides the slide's colour pair, and a pair is contrast-c
 **For a section opener, reach for the brand's accent before `inverse`.** A template's
 own colours live in its accents; the darkest slot of a `clrScheme` is pure black on
 seven of the eleven sample templates, and not one of them uses black as a surface — and on
-a dark template `inverse` is the light slide. `bin/run new` and the worked example above
-use `inverse` only because every theme guarantees a readable `inverse` pair, where an
-accent's pair may be refused; once you have seen your theme, move its openers to an accent.
+a dark template `inverse` is the light slide. The deck `bin/run new` writes opens and closes
+on `inverse` because every theme guarantees a readable `inverse` pair, where an accent's pair
+may be refused; once you have seen your theme, move its openers to an accent.
 
 ---
 
@@ -408,6 +515,9 @@ place:
 | `{cols: <name>}` | A named fraction of the content width: `full`, `left-half`, `right-half`, `left-third`, `mid-third`, `right-third`, `left-two-thirds`, `right-two-thirds`. |
 | `{cols: <name>, rows: <name>}` | Also bounded vertically: `band` (the whole band), `top-half`, `bottom-half`, `top-third`, `mid-third`, `bottom-third`, `top-two-thirds`, `bottom-two-thirds`. |
 | `{cols: {from: N, to: N}}` | An exact span, where no fraction names it. Half-open indices into the theme's `columns:`; `rows:` takes the same form over its `rows:`. |
+| `{below: <id>}` | Under the placement with that `id:`, and as wide as it: [One thing below another](#below--one-thing-below-another). Placements only: a slide's own lines, a theme's and a `split:` do not hang. |
+| `{below: <id>, column: <words>}` | Under one column of a `table`, named by the words of its cell in the table's first row. |
+| `{below: <id>, cols: …}` | Under it, across the grid. `cols:` takes any form above. |
 | `{box: {x: 0%, y: 10%, w: 100%, h: 20%}}` | The escape hatch: percents of the canvas. May start off the edge. |
 
 `rows:` never stands alone except on a `split:`, whose `at:` defaults to the full width: a
@@ -453,6 +563,54 @@ instead, which is the only way to say "five across" at all.
 `split:` does not nest, and it divides columns, not a `box:`. A grid of cards is one
 `split:` per row.
 
+### `below:` — one thing below another
+
+Say what a thing goes under, and its position follows from that:
+
+```yaml
+place:
+  - at: {cols: full}
+    id: week
+    anchor: middle
+    align: center
+    table: {rows: [[Mon, Tue, Wed, Thu, Fri]], rules: grid, body_pair: surface}
+  - at: {below: week, column: Wed}
+    id: edit
+    card: {heading: Edit}
+  - at: {below: edit}
+    id: proof
+    card: {heading: Proof, pair: inverse}
+  - connector: {from: edit, to: proof, arrow: end}
+  - at: {below: proof, cols: full}
+    prose: {paragraphs: ["Two jobs fall on Wednesday, so one waits for the other."], rung: subtitle}
+```
+
+**Do** use it for whatever belongs to something else on the slide: cards under a table's
+columns, a chain, the line that says what a figure means. Nothing has to be counted, and a
+theme with larger type moves everything along. Use `cols:` and `rows:` for what stands on its own.
+
+**How deep it is.** A `card` is as deep as its words and icon need, an `equation`, a `table` and
+`prose` as the lines they set, `callouts` as its rows, and an `ellipse` as it is wide. Hung cards that start
+at the same height all take the depth of the deepest, so a row of them comes out even. Every other
+component takes the rest of the slide, so nothing can hang below it.
+
+**The gap** is one gutter under a table and two under anything else, which leaves room for an
+arrow. On a slide with too little room the build can close the gaps to one gutter.
+
+**What it hangs from** may be on the grid, in a `box:`, a child of a `split:`, or hung itself, and may be written
+after it. A `table`, an `equation`, `callouts` or `prose` with something below it ends where its
+content ends. Anything else on the grid or in a `box:` ends at the foot of its placement, so give a
+`card` or a `chart` its `rows:`; without them it runs to the bottom of the slide and nothing fits below.
+
+**A column gives up a little of its width**, at most a gutter, so that cards in neighbouring
+columns do not touch. Where a word or a disc's label is refused as too wide for its column, widen
+the column with the table's `widths:`, or take columns out of the table.
+
+**`anchor: middle` on the table moves the whole group.** It goes on the placement everything hangs
+from, when that is a `table`, an `equation`, `callouts` or `prose`, and it shares out the room that
+placement was given. When something in the group takes the rest of the slide there is nothing to
+share out, and the group stays at the top.
+
 Quarters have no name on purpose. Every quarter in a real deck is one of N equal
 things across a row, and the spans for that are what `{from:, to:}` is for — or
 name the thirds and halves you actually mean.
@@ -462,7 +620,21 @@ each 12 by default. A name a grid cannot divide evenly — thirds on a 10-column
 theme — is an error telling you to state the span outright, rather than rounding
 two "thirds" to different widths on the same slide.
 
-Eight optional keys sit beside `at:`: `animate: none` keeps the placement on screen while the rest of the slide builds (see [animate](#animate)), `id:` names the rectangle so another placement can refer to it, `reveals:` names another placement's `id:` to stay hidden until that one is clicked (see [reveals](#reveals)), `goto:` makes a click on it jump to another slide (see [goto](#goto)), `bleed: true` declares that the placement is meant to run off the slide edge — and a bleeding placement may leave `at:` out entirely, which is what a connector drawn between two other placements does, and `align:` (`left` | `center` | `right`) and `anchor:` (`top` | `middle` | `bottom`) say where the component sits inside the rectangle — or, on a `card`, which fills it, where the type and icon sit inside the plate. `morph:` names the placement for a [morph transition](#transition), which pairs it with its namesake on the next slide.
+### The keys beside `at:`
+
+All of them are optional, and so is `at:` on a `connector`, which goes where its two ends are, and
+on a placement that says `bleed: true`, which then takes the whole slide.
+
+| Key | What it does |
+|---|---|
+| `id:` | Names the placement, so that another can hang below it, join to it or reveal it. |
+| `align:` | `left`, `center` or `right`: how the component's words are set across the rectangle. On a `card`, across the plate. |
+| `anchor:` | `top`, `middle` or `bottom`: where the component sits in a rectangle deeper than it is. On a `card`, where the words and icon sit inside the plate. On a `table`, an `equation`, `callouts` or `prose` at the top of a group, where [the whole group](#below--one-thing-below-another) sits. |
+| `animate: none` | Keeps the placement on screen while the rest of the slide builds. See [animate](#animate). |
+| `reveals:` | The `id:` of a placement that stays hidden until this one is clicked. See [reveals](#reveals). |
+| `goto:` | A click on it jumps to another slide. See [goto](#goto). |
+| `morph:` | Pairs it with the placement of the same name on the next slide. See [transition](#transition). |
+| `bleed: true` | It is meant to run off the slide's edge, or to have other placements over it. Refused beside `below:`. |
 
 **`id:` also names the shapes.** Every shape the build draws is named for the placement that drew it, in the manifest and in the `.pptx` — `s7.p2.card#1` for the second placement on slide 7, `s7.hero.card#1` where you wrote `id: hero`. Each `split:` child is numbered as a placement of its own, so the `callouts` after a two-card `split:` is `p3` in its name though an error message calls it placement 2. PowerPoint keeps those names through a hand-edit, so they are what tie an edited deck back to this file. A number moves when a placement is inserted above it; an `id:` does not. See [what the manifest records](qa.md#what-the-manifest-records).
 
@@ -471,16 +643,17 @@ to whatever rectangle the placement gives them; `bullets`, `callouts`, `stats`, 
 `table` and `code` size to their content and leave the rest of the placement empty. The
 split decides which lever you reach for: bound a *filling* component with `rows:` or it
 swallows the band, and settle a *hugging* one with `anchor:` or its slack piles up below.
+A `card` that [hangs](#below--one-thing-below-another) fills nothing: it is as deep as its words.
 
-`align` moves type inside the frames a component draws. **`anchor` moves the component itself** — except on a `card`, which fills its placement and so has no slack to move: there it sets the type and icon inside the plate, as `align` does across it. a component sized to its content leaves slack in its placement, and `middle` or `bottom` distributes that slack instead of piling it below — the difference between a slide that reads airy and one that reads unfinished. The default `top` moves nothing, so no existing deck shifts. A `bleed: true` placement is never settled: a declared overrun is the author overriding geometry on purpose. A component that already places itself, like `ellipse`, measures as correct and is left alone. A component that sets no text of its own — `chart`, `connector`, `document`, `panel` — refuses them rather than ignoring them; `callouts` refuses `align` because its rows are set flush against the dot rail, and `rule` refuses whichever of the two would move it along the axis it already spans.
+`align` moves type inside the frames a component draws. **`anchor` moves the component itself**: a component sized to its content leaves slack in its placement, and `middle` or `bottom` distributes that slack instead of piling it below — the difference between a slide that reads airy and one that reads unfinished. The default, `top`, moves nothing. `bullets` with a `heading:` is the exception: the heading stays at the top, and only the list moves, in the room below it. A `card` fills its placement and so has no slack to move. A `bleed: true` placement is never settled: a declared overrun is the author overriding geometry on purpose. A component that already places itself, like `ellipse`, measures as correct and is left alone. A component that sets no text of its own — `chart`, `connector`, `document`, `panel` — refuses them rather than ignoring them; `callouts` refuses `align` because its rows are set flush against the dot rail, and `rule` refuses whichever of the two would move it along the axis it already spans.
 
 `ellipse` is the one exception: its shape *is* its content, so `align`/`anchor` position the disc inside the placement.
 
-A `cols:` span without `rows:` fills the content band top to bottom. The 12 rows divide **that band**, not the canvas: a row never reaches above where the body starts or below the bottom margin.
+A `cols:` span without `rows:` fills the content band top to bottom. The 12 rows divide **that band**, not the canvas: a row never reaches above where the body starts or below the bottom margin. Columns have a gutter between them and rows have none, so two placements in neighbouring rows touch. Where they should not, leave a row empty between them, or [hang one below the other](#below--one-thing-below-another).
 
-The compiler rejects a spec whose placements collide. Two placements that share a column, or one that falls outside its bounds — the content band for a `cols`/`rows` placement, the canvas for a `box:` — is an error naming both, so a slide either lays out cleanly or fails, never overprints. `bleed: true` exempts a placement from those checks; that is how a full-canvas image is expressed. (A declared `bleed:` carries into QA too: it exempts those shapes from the `bounds` check, because leaving the canvas is the instruction. `reserved` still measures them unless the geometry is genuinely full-bleed — at the origin and at least slide-sized. See [`qa.md`](qa.md).)
+The compiler rejects a spec whose placements collide. Two placements that share a column, or one that falls outside its bounds — the content band for a `cols`/`rows` placement, the canvas for a `box:` — is an error naming both, so a slide either lays out cleanly or fails, never overprints. What hangs is checked once everything has its place: it may not run past the bottom margin, or past the canvas in a chain that starts from a `box:`. `bleed: true` exempts a placement from those checks; that is how a full-canvas image is expressed. (A declared `bleed:` carries into QA too: it exempts those shapes from the `bounds` check, because leaving the canvas is the instruction. `reserved` still measures them unless the geometry is genuinely full-bleed — at the origin and at least slide-sized. See [`qa.md`](qa.md).)
 
-A theme's `reserve:` regions are handled differently, because a brand logo corner would otherwise make `cols: full` an error on every slide. A `cols:`/`rows:` placement that reaches into a reserved region is **narrowed** to clear it, keeping a gutter's clearance — so a full-height placement gives up the columns the region reaches into, while one bounded by `rows:` above the region keeps the full width. A `box:` is never narrowed; you stated the geometry outright, so hitting a reserved region is an error naming the region.
+A theme's `reserve:` regions are handled differently, because a brand logo corner would otherwise make `cols: full` an error on every slide. A `cols:`/`rows:` placement that reaches into a reserved region is **narrowed** to clear it, keeping a gutter's clearance — so a full-height placement gives up the columns the region reaches into, while one bounded by `rows:` above the region keeps the full width. A `box:` is never narrowed; you stated the geometry outright, so hitting a reserved region is an error naming the region. Nor is what hangs in a `column:` or takes its width from what it hangs below, since narrower it would no longer line up; with `cols:` it is narrowed like any other.
 
 ---
 
@@ -503,7 +676,7 @@ list, so it stays on this page.
 | [`panel`](components.md#panel--a-filled-block-behind-other-content) | A filled colour block. It carries no text; a chrome line supplies that. |
 | [`code`](components.md#code--a-monospace-listing) | A listing on a themed plate — real text, no browser. |
 | [`equation`](components.md#equation--one-display-equation) | One display equation from a LaTeX subset, written as Office Math with one line of text as its fallback. |
-| [`prose`](components.md#prose--paragraphs-at-a-readable-measure) | Paragraphs at a capped, readable measure; `cite:` makes them a quotation. Also the free-standing label — a street name, a legend line. |
+| [`prose`](components.md#prose--paragraphs-or-a-line-under-the-body) | Paragraphs at a capped, readable measure; `cite:` makes them a quotation. With a `rung:`, a line of any size the theme has, such as the sentence under a table. Also the free-standing label — a street name, a legend line. |
 | [`swatches`](components.md#swatches--the-themes-own-palette) | A chip per palette role, labelled with the hex it resolved to. |
 | [`grid`](components.md#grid--the-themes-own-geometry) | The theme's columns, and any region a placement must avoid. |
 | [`ellipse`](components.md#ellipse--a-disc-a-badge-a-dot-a-step-number) | A disc — a badge, a dot, a step number — with an optional label in it. |
@@ -874,6 +1047,12 @@ and only what this slide adds waits for a click. A build-up of five shapes is
 five short slides rather than five copies of the picture. With nothing to carry — the first
 slide, or one before it naming nothing — it is an error.
 
+**Something that hangs is placed again on every slide**, from what is on that slide. A card added on the
+next one can move the ones that came along: a deeper card deepens its row, a group with `anchor: middle`
+moves as it grows, and a slide that runs short of room closes its gaps. Morph shows each as movement. Leave
+`anchor:` off the placement they hang from to hold a run still, and give a carried placement
+whatever it hangs from, or it is refused.
+
 Morph earns its place five ways, each one a picture that changes rather than a list that
 grows: a shape **enters** (one new name per slide), is **emphasised** (grown or recoloured),
 is **demoted** (shrunk aside to make room), the picture is **rearranged** (the same shapes in
@@ -903,7 +1082,7 @@ it names is clicked.
 place:
   - at: {cols: left-half}
     id: question
-    card: {heading: What broke?}
+    card: {heading: "What broke?"}
   - at: {cols: right-half}
     reveals: question      # hidden until the card above is clicked
     card: {heading: The cache key never invalidated}
@@ -1172,6 +1351,7 @@ Rules for a custom component:
 - Pass `ctx.text_align()` to `para(align=...)` and `ctx.text_anchor()` to `textbox(anchor=...)` so the placement's `align:`/`anchor:` reach the type. A component that draws no type of its own calls `require_default_align(ctx)` instead, so those keys fail loudly rather than being ignored.
 - Draw inside `ctx.body_rect` — the rectangle its own placement resolved to, already clear of the theme's reserved regions.
 - **Record every shape you draw** with `ctx.manifest.record(shape, lines=..., font_pt=..., fg=..., bg=...)`. Nothing else records it. An unrecorded shape is absent from the build manifest, and `deckwright qa` reads only the manifest — so bounds, reserved regions, minimum font size, contrast and render overflow all measure nothing for it and report clean. This fails silently: the slide looks right and QA agrees, which is the worst combination.
+- Say how deep it needs to be with `@component("banner", measure=…)` if a placement should end at its content when it [hangs](#below--one-thing-below-another). Without one it takes the rest of the slide. See [`docs/extending.md`](extending.md#8-say-how-deep-it-is-if-it-should-hang).
 - Return the reveal groups: a list of lists of shape ids, one inner list per revealable unit. Return `[]` for a component that does not animate.
 
 For the wider component API — `BodyResult`, reported heights, panels — see [`docs/pptx-deck-building.md`](pptx-deck-building.md).

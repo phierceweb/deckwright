@@ -19,7 +19,7 @@ from deckwright.errors import LayoutError
 from deckwright.utils.keys import refuse_unknown
 from deckwright.layouts.registry import SlideCtx
 from deckwright.spec._scalars import boolean
-from deckwright.theme.model import Rect, Theme
+from deckwright.theme.model import Rect, Theme, TypeStyle
 from deckwright.theme.palette import Pair
 from deckwright.utils.color import AA_LARGE, DISTINCT_DELTA_E, contrast_ratio, delta_e
 from deckwright.utils.links import plain
@@ -293,6 +293,16 @@ def canvas_point(ctx: SlideCtx, value: Any, *, key: str) -> tuple[float, float]:
         )
     x, y = (float(n) for n in value)
     return ctx.grid.scale.x(x), ctx.grid.scale.y(y)
+
+
+def rung_named(ctx: SlideCtx, name: str) -> TypeStyle:
+    """The type rung ``name``, refusing one the theme lacks by listing those it has."""
+    if name not in ctx.theme.ramp:
+        raise LayoutError(
+            f"{_where(ctx)}: 'rung' {name!r} is not a type rung this theme has; it has "
+            f"{', '.join(sorted(ctx.theme.ramp))}"
+        )
+    return ctx.style(name)
 
 
 def _where(ctx: SlideCtx) -> str:

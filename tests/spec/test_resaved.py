@@ -87,10 +87,10 @@ _WORDS = ("Where it went", "Costs fell", "Two years on")
 def test_a_resaved_slide_reads_as_the_build_wrote_it(tmp_path, theme_file, body, style):
     slide = {**_STACK, **style, "place": body}
     deck = _build(tmp_path, theme_file, slide)
-    before = _found(deck)
+    assert _found(deck) == []
     _resave(deck)
 
-    assert _found(deck) == before
+    assert _found(deck) == []
     assert _chrome(harvest(deck)[0]) == _WORDS
     (alone,) = harvest(_alone(tmp_path, deck))
     assert _chrome(alone) == _WORDS
@@ -506,9 +506,7 @@ def test_libreoffice_itself_changes_nothing_the_read_back_reports(tmp_path, them
     assert all(name.startswith("PlaceHolder ") for name in names)
     drift = read_back(saved, manifest=deck.with_suffix(".manifest.json"))
 
-    assert [
-        c for c in drift.changes if c.kind in ("gone", "added", "slide-gone", "slide-added")
-    ] == []
+    assert drift.changes == ()
     assert [_chrome(slide) for slide in harvest(saved)] == [_WORDS] * 3
 
 
@@ -568,6 +566,24 @@ def test_a_deck_of_the_small_fields_reads_back_as_built_once_libreoffice_saved_i
         "title": "Costs fell",
         "subtitle": "Two years on",
     }
+
+
+@pytest.mark.kept_spec
+def test_a_line_at_a_rung_edited_after_libreoffice_saved_it_keeps_the_rung(tmp_path, theme_file):
+    said = {"at": {"cols": "full", "rows": {"from": 4, "to": 9}}, "align": "center"}
+    said["prose"] = {"rung": "display", "paragraphs": ["Ship it on Friday"]}
+    deck = _build(tmp_path, theme_file, {"title": "One line", "place": [said]})
+    prs = Presentation(str(_saved_by_libreoffice(tmp_path, deck)))
+    (line,) = [s for s in prs.slides[0].shapes if s.name == "s1.p1.prose#1"]
+    first, *rest = line.text_frame.paragraphs[0].runs
+    first.text = "Ship it on Monday"
+    for run in rest:
+        run.text = ""
+    prs.save(str(deck))
+
+    ((placed,),) = (slide.placed for slide in harvest(deck))
+    assert placed.body == {"prose": {"paragraphs": ["Ship it on Monday"], "rung": "display"}}
+    assert placed.align == "center"
 
 
 @pytest.fixture
