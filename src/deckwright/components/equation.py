@@ -75,7 +75,7 @@ def equation(ctx: SlideCtx) -> BodyResult:
     alt, decorative = figure_text(ctx)
     read = _read(ctx, where)
     line, rung, style, height = read.line, read.rung, read.style, read.height
-    face = ctx.theme.font_for(style)
+    face = ctx.theme.face  # a rung's own face may set 4 and 1 as text figures, low in a formula
     rect = ctx.body_rect
 
     width = text_em(line, face, links=False) * style.size / 72

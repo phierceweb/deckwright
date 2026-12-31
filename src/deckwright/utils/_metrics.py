@@ -17,6 +17,7 @@ from deckwright.utils._metrics_faces import (
     BARLOW_SEMI_CONDENSED,
     BEBAS_NEUE,
     COURIER,
+    GEORGIA,
     MONO,
     MONTSERRAT,
     OPEN_SANS,
@@ -60,9 +61,10 @@ _FACE_TABLES = (
     (("sniglet",), SNIGLET),
     (("bebas",), BEBAS_NEUE),
     (("barlow semi condensed", "barlowsemicondensed"), BARLOW_SEMI_CONDENSED),
+    (("georgia",), GEORGIA),
 )
-# Wider than the Bold the family tables fold in, so they get the ceiling instead.
-_HEAVY = ("black", "heavy")
+# Cuts wider than the Bold the family tables fold in, and a family named like a measured one.
+_UNMEASURED = ("black", "heavy", "georgia pro")
 
 
 def advance_em(ch: str, table: dict[str, float]) -> float:
@@ -92,6 +94,7 @@ MEASURED_FAMILIES = (
     "Sniglet",
     "Bebas Neue",
     "Barlow Semi Condensed",
+    "Georgia",
 )
 """The families with their own advance tables. Anything else gets ``CEILING``."""
 
@@ -112,7 +115,7 @@ def table_for(face: str | None, *, mono: bool = False) -> dict[str, float]:
 @lru_cache(maxsize=None)
 def _routed(face: str | None) -> dict[str, float]:
     lowered = (face or "").lower()
-    if any(cut in lowered for cut in _HEAVY):
+    if any(name in lowered for name in _UNMEASURED):
         return CEILING
     if any(family in lowered for family in _CALIBRI_FACES):
         return CALIBRI

@@ -152,9 +152,9 @@ def test_series_labels_turned_off_with_a_word(tmp_path, monkeypatch, word, hidde
     assert (None if shown is None else shown.get("val")) == hidden
 
 
-@pytest.mark.parametrize(("word", "drawn"), [("yes", 3), ("no", 2)])
+@pytest.mark.parametrize(("word", "drawn"), [("yes", 2), ("no", 1)])
 def test_an_image_scrim_written_as_a_word(tmp_path, monkeypatch, word, drawn):
-    """Over text a scrim is on unless declared off: picture, scrim, text — or no scrim."""
+    """Over a picture with no words on it: the picture and its scrim, or the picture alone."""
     deck, _ = _build(
         tmp_path,
         monkeypatch,
@@ -162,10 +162,27 @@ def test_an_image_scrim_written_as_a_word(tmp_path, monkeypatch, word, drawn):
         title: T
         place:
           - at: {{cols: full}}
-            image: {{src: pic.png, alt: A picture, scrim: {word}, over: [Caption]}}
+            image: {{src: pic.png, alt: A picture, scrim: {word}}}
         """,
     )
     assert len(_shapes(deck, 1, "s1.p1.image")) == drawn
+
+
+@pytest.mark.parametrize(("word", "ink"), [("yes", "1A1D21"), ("no", "FFFFFF")])
+def test_a_glow_written_as_a_word(tmp_path, monkeypatch, word, ink):
+    """On a light picture on a dark slide: the ink that reads there, or the default sheet's."""
+    deck, _ = _build(
+        tmp_path,
+        monkeypatch,
+        f"""
+        background: inverse
+        place:
+          - at: {{cols: full}}
+            image: {{src: pic.png, alt: A picture, scrim: {{glow: {word}}}, over: [Caption]}}
+        """,
+    )
+    *_, words = _shapes(deck, 1, "s1.p1.image")
+    assert str(words.text_frame.paragraphs[0].runs[0].font.color.rgb) == ink
 
 
 def test_a_versus_side_highlighted_with_a_word(tmp_path, monkeypatch):

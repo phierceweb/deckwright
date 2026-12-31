@@ -22,7 +22,8 @@ from deckwright.layouts.chrome import CHROME_ORDER, NUMBER, is_number
 from deckwright.spec._chartback import chart_block
 from deckwright.spec._motionback import built_spids
 from deckwright.spec._figures import Movie, Picture, cards_of, movie, picture, plate
-from deckwright.spec._manifest import Built, from_manifest
+from deckwright.spec._kicker import KickerInk, kicker_ink
+from deckwright.spec._manifest import Built, Size, from_manifest
 from deckwright.spec._recover import Recovered, recover
 from deckwright.spec._chrome import (
     ChromeFrame,
@@ -93,7 +94,10 @@ class SlideContent:
     transition: str | None = None
     section: str | None = None  # from the manifest; the file holds no sections
     frames: tuple[ChromeFrame, ...] = ()  # chrome lines drawn in a frame of their own
+    kicker_ink: KickerInk | None = None
     built_with: str | None = None  # the theme the manifest says built the deck
+    room: float | None = None  # the `room:` the manifest says it was built for
+    sizes: tuple[Size, Size] | None = None  # the deck's as built and as it is, where they differ
     chrome_preset: str | None = None  # from the manifest; the file holds only the boxes
     lang: str | None = None  # the language the build marked the slide's CJK runs with
     language: str | None = None  # the one tag its other runs all carry, in a deck built here
@@ -168,6 +172,7 @@ def _slide_content(
         icons=icons,
         bleeds=built.bleeds.get(index, frozenset()),
         kept=built.kept.get(index),
+        built=built.shapes.get(index),
     )
     texts: list[_Text] = []
     sizes: list[float] = []
@@ -233,6 +238,7 @@ def _slide_content(
         sizes += _run_sizes(shape)
         texts += [replace(text, source=shape) for text in _texts(shape, lines, taken)]
     fields, bodies = _resolve(texts)
+    kickers = sorted((t for t in texts if t.field == "kicker"), key=lambda text: text.rank)
     if "title" not in fields and _leads(bodies, sizes):
         fields["title"] = bodies.pop(0).lines[0]
     cards, words, claimed = cards_of(bodies, plates, canvas=canvas)
@@ -265,7 +271,10 @@ def _slide_content(
         hidden=is_hidden(slide),
         numbered=numbered,
         frames=own_frames(slide, canvas, built_spids(slide)),
+        kicker_ink=kicker_ink(kickers[0].source, slide, backdrop=covered) if kickers else None,
         built_with=built.theme,
+        room=built.room,
+        sizes=built.sizes,
     )
 
 

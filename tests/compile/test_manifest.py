@@ -186,6 +186,13 @@ def test_a_spacing_list_that_does_not_match_the_lines_is_refused(slide):
         m.record(_box(slide), lines=["alpha", "beta"], space_after_pt=[8])
 
 
+def test_an_advance_list_that_does_not_match_the_lines_is_refused(slide):
+    m = ManifestRecorder(deck="d.pptx", theme="t")
+    m.begin_slide(1, background="page")
+    with pytest.raises(InvalidInputError, match="line_advance has 1 advance"):
+        m.record(_box(slide), lines=["alpha", "beta"], line_advance=[1.02])
+
+
 def test_lines_default_to_empty(slide):
     m = ManifestRecorder(deck="d.pptx", theme="t")
     m.begin_slide(1, background="page")

@@ -90,6 +90,12 @@ def test_an_image_background_with_extra_keys_is_rejected(tmp_path):
         _parse("theme: t\n---\nbackground: {image: a.png, tint: 20}\n", tmp_path)
 
 
+def test_a_glow_on_an_image_background_is_refused(tmp_path):
+    """It has no `over:` lines for one to go round."""
+    with pytest.raises(SpecError, match=r"slide 1 background: 'glow: true' goes round the 'over'"):
+        _parse("theme: t\n---\nbackground: {image: a.png, scrim: {glow: true}}\n", tmp_path)
+
+
 def test_the_remaining_slide_fields_are_read(tmp_path):
     slide = _parse(MINIMAL, tmp_path).slides[1]
     assert slide.section == "One"
@@ -525,6 +531,32 @@ def test_a_link_in_a_chart_is_refused(tmp_path):
     )
     with pytest.raises(SpecError, match="a chart's labels are drawn by the chart"):
         parse_deck_text(_deck(slide), source=tmp_path / "d.deck.yaml")
+    over_a_break = slide.replace("'[Q1]", '"[Q\\n1]').replace(".io)'", '.io)"')
+    assert parse_deck_text(_deck(over_a_break), source=tmp_path / "d.deck.yaml").slides
+
+
+@pytest.mark.parametrize(
+    "chart",
+    [
+        "data: [{category: '*Q1*', value: 1}]",
+        "data: [{category: Q1, values: {'*North*': 1}}]",
+        "data: [{category: Q1, value: 1}]\n      title: 'Up *again*'",
+    ],
+    ids=["category", "series", "title"],
+)
+def test_a_phrase_between_asterisks_in_a_charts_labels_is_let_through(tmp_path, chart):
+    slide = (
+        f"title: A\nplace:\n  - at: {{cols: full}}\n    chart:\n      kind: column\n      {chart}"
+    )
+    assert len(parse_deck_text(_deck(slide), source=tmp_path / "d.deck.yaml").slides) == 1
+
+
+def test_an_asterisk_that_marks_nothing_and_a_marked_caption_are_let_through_a_chart(tmp_path):
+    slide = (
+        "title: A\nplace:\n  - at: {cols: full}\n    chart:\n      kind: column\n"
+        "      caption: 'Source: *us*'\n      data: [{category: '4* and 5*', value: 1}]"
+    )
+    assert len(parse_deck_text(_deck(slide), source=tmp_path / "d.deck.yaml").slides) == 1
 
 
 def test_a_link_in_a_charts_caption_is_set_as_a_link_and_still_checked(tmp_path):

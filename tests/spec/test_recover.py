@@ -282,6 +282,27 @@ place:
 """
 
 
+@pytest.mark.parametrize(
+    ("scrim", "note"),
+    [
+        ("{opacity: 0.6}", "its scrim is solved afresh"),
+        (
+            "{opacity: 0.6, gradient: top}",
+            "its scrim is not read back; write it again under 'scrim:' to keep it",
+        ),
+    ],
+    ids=["flat", "fading"],
+)
+def test_a_sheet_over_a_picture_is_named_as_left_out(tmp_path, scrim, note):
+    from PIL import Image
+
+    Image.new("RGB", (800, 450), (250, 250, 245)).save(tmp_path / "pale.png")
+    spec = tmp_path / "pictures.deck.yaml"
+    spec.write_text(PICTURES.replace("over: [", f"scrim: {scrim}, over: ["))
+    drafted = draft_spec(harvest(build_deck(spec).deck), title="Draft", theme="base").text
+    assert f"# s1.p1.image: {note}\n" in drafted
+
+
 def test_an_image_comes_back_with_its_file_and_rebuilds_from_the_draft(tmp_path):
     from PIL import Image
     from pptx import Presentation
@@ -292,7 +313,7 @@ def test_an_image_comes_back_with_its_file_and_rebuilds_from_the_draft(tmp_path)
     spec.write_text(PICTURES)
     built = build_deck(spec)
     shapes = Presentation(str(built.deck)).slides[0].shapes
-    assert len([s for s in shapes if s.name.startswith("s1.p1.")]) == 3  # picture, scrim, words
+    assert len([s for s in shapes if s.name.startswith("s1.p1.")]) == 3  # picture, sheet, words
 
     drafted = draft_spec(harvest(built.deck), title="Draft", theme="base")
     (slide,) = [d for d in yaml.safe_load_all(drafted.text) if isinstance(d, dict)][1:]
@@ -304,8 +325,7 @@ def test_an_image_comes_back_with_its_file_and_rebuilds_from_the_draft(tmp_path)
     }
     assert second["id"] == "plain"
     assert second["image"] == {"src": "draft.media/slide1-plain.png", "decorative": True}
-    note = "# s1.p1.image: its scrim is solved afresh"
-    assert note in drafted.text
+    assert "scrim" not in drafted.text.replace("its scrim is solved afresh", "")
     assert sorted(drafted.media) == ["draft.media/slide1-p1.png", "draft.media/slide1-plain.png"]
     transcript = render_markdown(harvest(built.deck), title="Pictures")
     assert "*picture: A pale field*\n\n- Words on it\n" in transcript

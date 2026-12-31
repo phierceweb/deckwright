@@ -12,6 +12,7 @@ from pw_foundation.utils.io import atomic_write_bytes, atomic_write_text
 from deckwright.cli._app import app
 from deckwright.compile.readback import read_back, write_drift
 from deckwright.compile.record import box_of
+from deckwright.compile.trial import Trial
 from deckwright.errors import SpecError
 from deckwright.qa import inspect_deck
 from deckwright.spec.draft import draft_spec
@@ -98,15 +99,24 @@ def extract(
     dest = out or deck.with_name(deck.stem + (".md" if fmt == "md" else ".deck.yaml"))
     if dest.exists() and not force:
         raise SpecError(f"{dest} already exists — pass --force to replace it")
-    slides = harvest(deck, theme=load_theme(theme) if fmt == "yaml" else None)
+    loaded = load_theme(theme) if fmt == "yaml" else None
+    slides = harvest(deck, theme=loaded)
     spilled = 0
     media: dict[str, bytes] = {}
     folder = dest.parent / (dest.name.removesuffix(".deck.yaml").removesuffix(".yaml") + ".media")
-    if fmt == "md":
+    if loaded is None:
         text = render_markdown(slides, title=deck.stem)
     else:
+        trial = Trial(loaded)
         drafted = draft_spec(
-            slides, title=deck.stem, theme=theme, source=deck.name, media=folder.name
+            slides,
+            title=deck.stem,
+            theme=theme,
+            source=deck.name,
+            media=folder.name,
+            tried=trial,
+            letters=trial.letters,
+            covered=trial.covered,
         )
         text, spilled, media = drafted.text, drafted.spilled, drafted.media
     if media and folder.exists(follow_symlinks=False):

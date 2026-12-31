@@ -77,6 +77,18 @@ work there. Switch it off only where the HTML being rendered is as trusted as a
 script you would run — in a container that denies unprivileged user namespaces,
 for example. A build that fails for want of a sandbox names the variable.
 
+### Pictures from the open libraries
+
+`pictures find` and `pictures take` go online only when you run them. They ask Wikimedia Commons and
+Openverse, and fetch the files those two list, over https only and one at a time. The search
+words and deckwright's name, version and web address are all that is sent.
+
+What comes back is treated as data. A file is decoded as a picture and saved as a new one, never
+kept as the bytes that arrived, though its colour profile is copied across; a title or an author
+is stripped to one plain line and never used in a path; and a download stops at
+`DECKWRIGHT_PICTURES_MAX_MB`. The files are on hosts the libraries name, so a `find` tells those
+hosts your address, as opening the page would.
+
 ### Templates and decks from other people
 
 `conform`, `qa`, `inspect`, `diff` and `extract` all read a `.pptx` that came from somewhere
@@ -99,12 +111,12 @@ downloaded.
 
 ### Network
 
-`deckwright glyphs sync` is the only command that itself opens a socket: it re-vendors
-the icon set by `git clone`-ing google/material-design-icons over HTTPS into a
-temporary directory. It is a release-time command, never run by building, rendering or
-QA, and `bin/setup` only falls back to it when the committed bundle fails its hash
-check.
+Three commands go online by themselves: `pictures find` and `pictures take`
+([above](#pictures-from-the-open-libraries)), and `glyphs sync`, which re-vendors the icon set
+by `git clone`-ing google/material-design-icons over HTTPS into a temporary directory. It is a
+release-time command. None of the three is run by building, rendering or QA, and `bin/setup`
+only falls back to `glyphs sync` when the committed bundle fails its hash check.
 
 That is separate from the browser, which will fetch whatever the HTML you asked it
 to render refers to — see the deck-spec section above. No credentials or secrets are
-involved in either path.
+involved in any of them.

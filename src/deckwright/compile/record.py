@@ -124,14 +124,20 @@ class ShapeRecord:
     font_pt: float | None = None  # the dominant size; see line_pt for a mixed shape
     line_pt: list[float] = field(default_factory=list)
     space_after_pt: list[float] = field(default_factory=list)  # one per line, as line_pt
+    line_advance: list[float] = field(default_factory=list)  # row to row, as a multiple of line_pt
     fg: str | None = None
     bg: str | None = None
+    glow: str | None = None  # the colour of the halo round its letters
+    emphasis: str | None = None  # the colour its marked words were given
+    typed: list[str] = field(default_factory=list)  # its lines as typed, when one marks words
+    unseen: list[str] = field(default_factory=list)  # marked words set no differently
     rendered: Rendered = "native"
     bleed: bool = False  # the author declared this one off-canvas
     plate: bool = False  # a surface painted so something else reads on it
     annotation: bool = False  # depicts geometry rather than occupying it
     fill: str | None = None  # a fill meant to stand off its ground; a recess records none
-    ground: str | None = None  # what was painted under that fill
+    ground: str | None = None  # what was painted under that fill, or under a chart's `fills`
+    fills: list[dict[str, str | bool]] = field(default_factory=list)  # each colour a chart draws
     alt: str | None = None  # the alternative text written into the package
     decorative: bool = False  # marked for a screen reader to skip
     goto: str | None = None  # the slide id or relative jump a click on it takes

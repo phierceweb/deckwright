@@ -5,7 +5,7 @@ never the only place to look, because a themeless deck has no template.
 
 Config (env, read at call time, so ``.env`` changes take effect between runs):
 
-- ``DECKWRIGHT_CACHE_DIR`` — root for the extracted-media cache (default ``.deckwright-cache``).
+- ``DECKWRIGHT_CACHE_DIR`` — root of every cache a build keeps (default ``.deckwright-cache``).
 """
 
 from __future__ import annotations
@@ -24,10 +24,9 @@ _CACHE_DIR_DEFAULT = ".deckwright-cache"
 _CACHE_DIR_ENV_VAR = "DECKWRIGHT_CACHE_DIR"
 
 
-def _cache_dir() -> Path:
-    """Root of the extracted-media cache. Read at call time, not import time."""
-    root = env_str(None, _CACHE_DIR_ENV_VAR, default=_CACHE_DIR_DEFAULT)
-    return Path(root) / "media"
+def cache_dir(part: str) -> Path:
+    """Where the cache keeps its ``part``. Read at call time, not import time."""
+    return Path(env_str(None, _CACHE_DIR_ENV_VAR, default=_CACHE_DIR_DEFAULT)) / part
 
 
 def resolve_media(
@@ -71,7 +70,7 @@ def resolve_media(
 
 def _from_template(template: Path, name: str, searched: Sequence[Path], *, what: str) -> Path:
     digest = hashlib.sha256(template.read_bytes()).hexdigest()[:16]
-    cached = _cache_dir() / digest / name
+    cached = cache_dir("media") / digest / name
     if cached.is_file():
         return cached
     try:

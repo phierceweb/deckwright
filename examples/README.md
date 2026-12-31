@@ -15,8 +15,12 @@ interest. The version series belongs to [`authoring/`](../authoring/README.md) d
 and the rule for it is
 [`docs/pptx-deck-building.md`](../docs/pptx-deck-building.md#versioned-output--sharing).
 
+**Look at `blue-sky/` first.** It is a lesson to present, with real photographs, and shows what a
+finished deck looks like. The others each show one part of the library.
+
 | Spec | Shows |
 |---|---|
+| `blue-sky/blue-sky.deck.yaml` | "Why is the sky blue?", twelve slides for a class: its plan in the header, a cover and a close on bright pictures, a dimmed one with display lettering, a toned cut, a worked-out chart, and a drawing that changes from one slide to the next. |
 | `smoke.deck.yaml` | The smallest deck that builds. Start here when something is broken and you need a control. |
 | `feature-tour.deck.yaml` | Most components in one pass, on the base theme. |
 | `chart-catalogue.deck.yaml` | Every chart kind that builds, one per slide. |
@@ -41,8 +45,11 @@ Each spec's `out:` already points into `out/`, one directory per deck:
 bin/run build examples/feature-tour.deck.yaml
 ```
 
-Stand-in photographs are generated into `out/`, not committed, for the same reason
-`conform` generates its own — no binaries in the repo.
+A spec that reads files of its own has a folder here, named as the spec is, with those files
+beside it. `blue-sky/` is the one with photographs: three, public domain or CC0, whose pages,
+authors and licences are in its `pictures.yaml`. `qa` warns about it six times, as it should: three
+of its slides put their words on the picture and have no `title:`, and three linked
+credits stand on a ground where Keynote's own link colour is hard to read.
 
 ## Adding one
 

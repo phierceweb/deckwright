@@ -17,8 +17,8 @@ def block_slides() -> dict[str, dict[str, Any]]:
                     "at": {"cols": "full"},
                     "swatches": {
                         "caption": "A role a theme leaves unbound keeps the design "
-                        "system's own default, so a theme that binds "
-                        "nothing still renders."
+                        "system's own default, so *a theme that binds "
+                        "nothing still renders*."
                     },
                 }
             ],
@@ -33,7 +33,12 @@ def block_slides() -> dict[str, dict[str, Any]]:
             "kicker": "THEME",
             "title": "The grid's rows",
             "subtitle": "The bands a placement's rows: resolve against",
-            "place": [{"at": {"cols": "full"}, "grid": {"show": "rows"}}],
+            "place": [
+                {
+                    "at": {"cols": "full"},
+                    "grid": {"show": "rows", "caption": "The bands, *top to bottom*"},
+                }
+            ],
         },
         "grid-both": {
             "kicker": "THEME",

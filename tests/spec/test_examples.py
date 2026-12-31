@@ -1,4 +1,4 @@
-"""Every deck shipped under examples/ must parse and build — nothing else in the suite
+"""Every deck shipped anywhere under examples/ must parse and build — nothing else in the suite
 reads them, so a broken demo deck otherwise ships with the suite green."""
 
 import pathlib
@@ -8,11 +8,13 @@ import pytest
 from deckwright.spec import parse_deck
 
 EXAMPLES = pathlib.Path(__file__).resolve().parents[2] / "examples"
-DECKS = sorted(EXAMPLES.glob("*.deck.yaml"))
+BLUE_SKY = EXAMPLES / "blue-sky" / "blue-sky.deck.yaml"
+DECKS = sorted(EXAMPLES.glob("*.deck.yaml")) + sorted(EXAMPLES.glob("[!.]*/*.deck.yaml"))
 
 
 def test_there_are_example_decks_to_check():
     assert DECKS, f"no *.deck.yaml under {EXAMPLES}"
+    assert BLUE_SKY in DECKS
 
 
 @pytest.mark.parametrize("deck", DECKS, ids=lambda p: p.name)
@@ -35,6 +37,43 @@ def test_a_shipped_example_deck_builds(deck, tmp_path, monkeypatch):
     except MissingToolError as e:
         pytest.skip(str(e))
     assert result.slides == len(parse_deck(deck).slides)
+
+
+def _placed_pictures(deck: pathlib.Path) -> list[tuple[int, str, str]]:
+    """Each picture file a deck places: its slide, its name and all that slide's words."""
+    return [
+        (slide.index, str(placement.body["src"]), str([p.body for p in slide.place]))
+        for slide in parse_deck(deck).slides
+        for placement in slide.place
+        if placement.component == "image"
+    ]
+
+
+def test_an_example_keeps_a_record_of_every_picture_it_ships():
+    import yaml
+
+    folder = EXAMPLES / "blue-sky"
+    records = yaml.safe_load((folder / "pictures.yaml").read_text())
+    shipped = {path.name for path in folder.glob("*.jpg")}
+    assert len(shipped) == 3
+    assert set(records) == shipped == {src for _, src, _ in _placed_pictures(BLUE_SKY)}
+    for name, record in records.items():
+        assert record["page"].startswith("https://") and record["author"], name
+        assert record["licence"].startswith(("CC0", "Public domain")), name
+
+
+def test_each_picture_shown_is_credited_by_the_page_it_came_from():
+    """Slides in a row that show one picture need one credit between them."""
+    from itertools import groupby
+
+    import yaml
+
+    records = yaml.safe_load((BLUE_SKY.parent / "pictures.yaml").read_text())
+    shown = [(src, list(same)) for src, same in groupby(_placed_pictures(BLUE_SKY), lambda p: p[1])]
+    assert [src for src, _ in shown] == ["cover.jpg", "moon.jpg", "cover.jpg", "close.jpg"]
+    for src, slides in shown:
+        where = [index for index, _, _ in slides]
+        assert any(records[src]["page"] in words for _, _, words in slides), (src, where)
 
 
 TOUR = EXAMPLES / "feature-tour.deck.yaml"

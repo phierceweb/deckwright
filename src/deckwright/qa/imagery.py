@@ -84,7 +84,7 @@ def _measure(
     fg, box = shape.get("fg"), box_of(shape)
     if not fg or not box or shape.get("rendered", "native") != "native":
         return None
-    if not shape.get("text"):
+    if not shape.get("text") or shape.get("glow"):
         return None
     ink = normalize_hex(fg)
     required = required_ratio(shape.get("font_pt") or 0.0)

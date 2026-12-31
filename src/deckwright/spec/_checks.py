@@ -186,11 +186,12 @@ def _check_morphs(slides: tuple[SlideSpec, ...], *, source: Path) -> None:
 
 
 def _check_links(slide: SlideSpec, *, where: str) -> None:
-    """Refuse a ``[words](address)`` whose address a click could not open.
+    """Refuse a ``[words](address)`` whose address a click could not open, and a link or a
+    ``*words*`` mark where nothing can draw it.
 
     Raises:
-        SpecError: a link to anything but an http, https or mailto address, or a link in a
-            component whose text cannot carry one.
+        SpecError: a link to anything but an http, https or mailto address, or a link or a
+            mark in a component whose text cannot carry one.
     """
     for field in ("kicker", "title", "subtitle"):
         _refuse_bad_links(getattr(slide, field), where=f"{where}: {field}")
@@ -205,9 +206,12 @@ def _check_links(slide: SlideSpec, *, where: str) -> None:
 
 
 def _refuse_unlinkable(text: str, *, key: str, component: str, where: str) -> None:
-    """A chart draws its labels itself; only the caption under it is set as runs."""
-    found = LINK.search(text)
-    if found is not None and component in _UNLINKABLE_COMPONENTS and key != "caption":
+    """A chart draws its labels itself; only the caption under it is set as runs. One that runs
+    over a line break is drawn as typed."""
+    if component not in _UNLINKABLE_COMPONENTS or key == "caption":
+        return
+    found = next((m for m in LINK.finditer(text) if "\n" not in m["words"]), None)
+    if found is not None:
         raise SpecError(
             f"{where}: {found.group(0)!r} — a chart's labels are drawn by the chart, "
             f"not set as runs, so a link has nowhere to go. Put it in the slide's "

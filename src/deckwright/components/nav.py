@@ -88,6 +88,7 @@ def nav(ctx: SlideCtx) -> BodyResult:
         ink, paper = (
             _active_ink(ctx, box, size) if on else ctx.text_ink(box, size_pt=size, muted=True)
         )
+        marked = ctx.emphasis_at(box)
         tf = textbox(ctx.slide, box.left, box.top, box.width, box.height, anchor=ctx.text_anchor())
         para(
             tf,
@@ -99,6 +100,9 @@ def nav(ctx: SlideCtx) -> BodyResult:
             space_after=0,
             align=ctx.text_align(),
             font=ctx.theme.face,
+            emphasis=marked,
         )
-        ctx.manifest.record(tf._parent, lines=[label], font_pt=size, fg=ink, bg=paper)
+        ctx.manifest.record(
+            tf._parent, lines=[label], font_pt=size, fg=ink, bg=paper, emphasis=marked
+        )
     return BodyResult(groups=[], height=r.height)

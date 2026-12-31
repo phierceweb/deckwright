@@ -22,11 +22,12 @@ from deckwright.spec._checks import (
 from deckwright.spec._scalars import SpecLoader, boolean
 from deckwright.spec._slide import _SLIDE_FIELDS, _lang, _slide  # noqa: F401 — _SLIDE_FIELDS re-exported for tests
 from deckwright.spec.model import SlideSpec, DeckSpec
+from deckwright.theme.room import FARTHEST, NEAREST, is_room
 from deckwright.utils.keys import refuse_unknown
 
 logger = get_logger(__name__)
 
-_DECK_CONFIG_FIELDS = ("theme", "title", "sections", "extends", "out", "lang", "numbers")
+_DECK_CONFIG_FIELDS = ("theme", "title", "sections", "extends", "out", "lang", "numbers", "room")
 
 
 def parse_deck(path: str | Path) -> DeckSpec:
@@ -99,6 +100,7 @@ def parse_deck_text(text: str, *, source: Path) -> DeckSpec:
         extends=extends,
         lang=_lang(config.get("lang"), where=f"{source.name}: deck config"),
         numbers=_numbers(config.get("numbers"), where=f"{source.name}: deck config"),
+        room=_room(config.get("room"), where=f"{source.name}: deck config"),
     )
     logger.info("spec_parsed", source=str(source), slides=len(slides), theme=deck.theme)
     return deck
@@ -109,6 +111,15 @@ def _numbers(value: Any, *, where: str) -> bool:
     if not isinstance(numbered, bool):
         raise SpecError(f"{where}: 'numbers' must be true or false, got {value!r}")
     return numbered
+
+
+def _room(value: Any, *, where: str) -> float | None:
+    if value is None or is_room(value):
+        return value
+    raise SpecError(
+        f"{where}: 'room' must be a number from {NEAREST} to {FARTHEST}, how many screen "
+        f"heights back the farthest seat is, got {value!r}"
+    )
 
 
 def _load_extension(path: Path) -> None:

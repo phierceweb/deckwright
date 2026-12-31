@@ -10,7 +10,7 @@ from functools import partial
 from pw_foundation.log import get_logger
 
 from deckwright.errors import ThemeError
-from deckwright.utils.color import AA_LARGE, AA_NORMAL, contrast_ratio, normalize_hex
+from deckwright.utils.color import AA_LARGE, AA_NORMAL, contrast_ratio, mix, normalize_hex
 
 logger = get_logger(__name__)
 
@@ -22,6 +22,7 @@ AUTO_INK = "auto"
 _INK_CANDIDATES = ("ink", "page")
 #: Consulted only when neither of the two above reads, so a resolved pair never moves.
 _FALLBACK_INK_CANDIDATES = ("inverse", "surface-ink", "inverse-ink", "surface")
+_MIX_STEPS = 20  # an accent moves towards the ink a twentieth of the way at a time
 
 
 def _rank_inks(resolve, backgrounds: tuple[str, ...], roles) -> list[tuple[float, str, str]]:
@@ -171,6 +172,24 @@ class Palette:
         ``backgrounds``, asked without its warning when none does."""
         bgs = tuple(normalize_hex(bg) for bg in backgrounds)
         return _rank_inks(self.role, bgs, self.roles)[0][0] >= AA_NORMAL
+
+    def emphasis_on(self, background: str) -> str | None:
+        """The colour of emphasised words on ``background``, the same at every size: the first
+        accent that reads there at AA for body text, else the nearest to it, mixed towards the
+        ink that reads there until it does. None where only that ink itself is left."""
+        ink = _rank_inks(self.role, (normalize_hex(background),), self.roles)[0][2]
+        accents = [self.role(name) for name in self.accents]
+        for colour in accents:
+            if contrast_ratio(colour, background) >= AA_NORMAL:
+                return colour
+        if not accents:
+            return None
+        nearest = max(accents, key=lambda c: contrast_ratio(c, background))
+        for step in range(1, _MIX_STEPS):
+            mixed = mix(nearest, ink, step / _MIX_STEPS)
+            if contrast_ratio(mixed, background) >= AA_NORMAL:
+                return mixed
+        return None
 
     def tint(self, name: str, pct: int) -> str:
         """Lighten a role ``pct`` of the way to white — OOXML ``lumMod``+``lumOff``."""

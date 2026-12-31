@@ -358,7 +358,9 @@ doing all the work. A single series stays `accent-1`; the ramp only engages once
 colour has to carry a distinction between two or more series or wedges. Keep an
 example inside the theme's accent count: past it the cycle repeats, and two series
 share a colour. `qa` reports it as
-`series-colour`, naming the two series and the fill they share.
+`series-colour`, naming the two series and the fill they share. The build does not compare an
+accent with the ground either: a series drawn in the page's own colour is reported by `qa` as
+`chart-ground`, naming the role to bind elsewhere.
 
 Every fill is resolved in `charts/fills.py` before python-pptx sees it, as hex.
 

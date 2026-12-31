@@ -1,15 +1,17 @@
 """The spec a build kept beside its deck, read for the fields the file does not carry.
 
 A placement takes its component and fields from that spec only while the deck still holds
-the shapes and words the build drew for it, a `prose` line's `rung:` aside. Whatever else the
-file states and `extract` reads — the timing, alt text, a plate's colour — still comes from the
-file, and wins.
+the shapes and words the build drew for it, in the same paragraphs if it is `prose`; an edited
+`prose` keeps its `rung:` and where it was set, and an edited `image` what its `scrim:` asks for.
+Whatever else the file states and `extract`
+reads — the timing, alt text, a plate's colour — still comes from the file, and wins.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -21,8 +23,11 @@ from deckwright.components.card import names_file
 from deckwright.paths import SCRATCH
 from deckwright.spec._glyphback import is_ghost
 from deckwright.spec._origin import counted, token_of
-from deckwright.spec._scalars import SpecLoader
+from deckwright.spec._scalars import SpecLoader, boolean
+from deckwright.spec._tree import is_picture
+from deckwright.spec.model import Placement
 from deckwright.utils.a11y import described, is_file_name
+from deckwright.utils.links import escaped, plain, unread
 from deckwright.utils.provenance import BUILD_PREFIX
 
 FROM_SPEC = "fields the file does not show come from the spec it was built from"
@@ -35,12 +40,13 @@ _ON_DISK = {
     "video": ("src", "poster"),
 }
 # What the file states even where it was not read back as this component: the colour of a
-# plate or a glyph, which the draft resolves to a pair or role, and a figure's alt text.
+# plate or a glyph, which the draft resolves to a pair or role, a figure's alt text, and a
+# picture's tone, which the copy in the file already has.
 _STATED = {
     "card": ("pair", "alt", "decorative"),
     "panel": ("pair",),
     "icon": ("ink", "alt", "decorative"),
-    "image": ("alt", "decorative"),
+    "image": ("alt", "decorative", "tone"),
     "video": ("alt", "decorative", "play", "loop"),
     "chart": ("alt", "decorative"),
     "equation": ("alt", "decorative"),
@@ -56,16 +62,22 @@ _WORDS = {
 _CELL = re.compile(r"r(\d+)c(\d+)")
 _HASHED = 16  # hex digits of a build's spec_hash, as compile.build._digest cuts it
 _MARKS = {"icon", "ghost"}
+_MARKED_FROM = (0, 20)  # the version whose build first set `*so*` in bold
+_AS_WRITTEN = frozenset({"chart", "code", "document", "equation"})  # but for a line of words
+_LINES_OF_WORDS = frozenset({"caption", "heading"})
+_NOT_WORDS = frozenset({"alt", "icon", "poster", "src"})
 _LARGEST = 16 * 1024 * 1024  # bytes; no spec a build kept comes near it
 
 
 @dataclass(frozen=True)
 class Kept:
-    """A placement as the spec wrote it, and each shape's words as the build drew them."""
+    """A placement as the spec wrote it, and each shape's words as the build drew them, in
+    ``lines`` a `prose`'s paragraph by paragraph."""
 
     component: str
     fields: dict[str, Any]
     texts: dict[str, str] = field(default_factory=dict)
+    lines: dict[str, list[str]] = field(default_factory=dict)
     id: str | None = None
     align: str = "left"
     anchor: str = "top"
@@ -104,22 +116,34 @@ def kept_placements(
     except (FlowException, UnicodeDecodeError, yaml.YAMLError, RecursionError):
         return {}
     try:
-        drawn = {int(s["index"]): _words(s.get("shapes") or []) for s in data.get("slides") or []}
+        records = {int(s["index"]): s.get("shapes") or [] for s in data.get("slides") or []}
+        drawn = {index: _words(shapes) for index, shapes in records.items()}
+        lines = {index: _lines(shapes) for index, shapes in records.items()}
     except (AttributeError, TypeError):
         return {}
-    out: dict[int, dict[str, Kept]] = {}
     by_index = {slide.index: slide for slide in spec.slides}
+    old = _before_marks(data.get("deckwright"))
+    if old is None:
+        marked = any(shape.get("typed") for shapes in records.values() for shape in shapes)
+        old = not marked and any(
+            _shows_as_typed(placement, _of(said, token_of(index, position, placement)))
+            for index, said in drawn.items()
+            if index in by_index
+            for position, placement in enumerate(by_index[index].place, start=1)
+        )
+    out: dict[int, dict[str, Kept]] = {}
     for where, index in matched.items():
         if index not in by_index:
             continue
         slide = by_index[index]
         for position, placement in enumerate(slide.place, start=1):
             token = token_of(slide.index, position, placement)
-            texts = _texts(drawn.get(slide.index, {}), token)
+            prose = placement.component == "prose"
             out.setdefault(where, {})[token] = Kept(
                 placement.component,
-                dict(placement.body),
-                texts,
+                _as_drawn(placement.body, placement.component) if old else dict(placement.body),
+                _of(drawn.get(slide.index, {}), token),
+                _of(lines.get(slide.index, {}), token) if prose else {},
                 placement.id,
                 placement.align,
                 placement.anchor,
@@ -144,6 +168,7 @@ class Supplied:
     align: str = "left"
     anchor: str = "top"
     bleed: bool = False
+    reworded: bool = False  # a `prose` whose paragraphs are the file's, not the build's
 
 
 def supply(
@@ -155,23 +180,65 @@ def supply(
     morph: bool,
     bled: bool,
 ) -> Supplied:
-    """What ``kept`` gives a placement the file read as ``body`` with ``note``: nothing unless
-    its ``shapes`` are still the build's, holding the build's words, or it is `prose` at a
-    `rung:`."""
+    """What ``kept`` gives a placement the file read as ``body`` with ``note``: only the id a
+    morph's shapes do not carry, unless its ``shapes`` are still the build's, holding the
+    build's words, or it is `prose`."""
     if kept is None:
         return Supplied(body, note)
-    unchanged = _unchanged(shapes, kept.texts)
+    named = kept.id if morph else None
+    unchanged = _unchanged(shapes, kept.texts) and _unsplit(shapes, kept.lines)
     merged = _merged(kept, body, shapes) if unchanged else _reworded(kept, body)
     if merged is None:
-        return Supplied(body, note)
-    named = kept.id if morph else None
+        sheeted = note is not None and not _faded(kept.fields.get("scrim"))
+        if (lettered := _lettered(kept, body, sheeted=sheeted)) is not None:
+            return Supplied(lettered, FROM_SPEC if sheeted or note is None else note, named)
+        return Supplied(body, note, named)
     if merged[0] != body:
         note = merged[1]
     elif note is None and (
         named or (kept.align, kept.anchor) != ("left", "top") or (kept.bleed and not bled)
     ):
         note = FROM_SPEC
-    return Supplied(merged[0], note, named, kept.align, kept.anchor, kept.bleed)
+    return Supplied(merged[0], note, named, kept.align, kept.anchor, kept.bleed, not unchanged)
+
+
+def _before_marks(version: Any) -> bool | None:
+    """Whether the deckwright of ``version`` drew the asterisks of ``*so*`` as they were typed,
+    or None where it names no release."""
+    found = re.match(r"(\d+)\.(\d+)\.", version) if isinstance(version, str) else None
+    if found is None or (release := (int(found[1]), int(found[2]))) == (0, 0):
+        return None
+    return release < _MARKED_FROM
+
+
+def _shows_as_typed(placement: Placement, texts: dict[str, str]) -> bool:
+    """Whether the build's record of a placement's words has asterisks a later build reads."""
+    said = _flat(" ".join(texts.values()))
+    written = _strings(placement.body)
+    unmarked = _strings(_as_drawn(placement.body, placement.component))
+    return any(
+        now != then and _flat(plain(then)) in said
+        for now, then in zip(written, unmarked, strict=True)
+    )
+
+
+def _strings(value: Any) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [said for v in value for said in _strings(v)]
+    return [value] if isinstance(value, str) else []
+
+
+def _as_drawn(value: Any, component: str, key: str = "") -> Any:
+    """A placement's ``value`` as copy that shows it as a build that read no asterisks did."""
+    if isinstance(value, dict):
+        return {k: _as_drawn(v, component, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_as_drawn(v, component, key) for v in value]
+    if not isinstance(value, str) or key in _NOT_WORDS:
+        return value
+    return value if component in _AS_WRITTEN and key not in _LINES_OF_WORDS else unread(value)
 
 
 def _unchanged(shapes: list[Any], texts: dict[str, str]) -> bool:
@@ -194,11 +261,47 @@ def _unchanged(shapes: list[Any], texts: dict[str, str]) -> bool:
     return True
 
 
+def _unsplit(shapes: list[Any], lines: dict[str, list[str]]) -> bool:
+    """Whether each of ``shapes`` that ``lines`` names still has the build's paragraphs, one for
+    one. A line break typed in one may have become a paragraph's end: LibreOffice saves it so."""
+    for shape in shapes:
+        if (was := lines.get(str(shape.name))) is None or not shape.has_text_frame:
+            continue
+        broken = [part for line in was for part in line.split("\n")]
+        now = _paragraphs(p.text for p in shape.text_frame.paragraphs)
+        if now not in (_paragraphs(was), _paragraphs(broken)):
+            return False
+    return True
+
+
 def _reworded(kept: Kept, body: dict[str, Any] | None) -> tuple[dict[str, Any], str] | None:
     """An edited `prose` with its spec's `rung:`, which the size in the file does not name."""
-    if body is None or "prose" not in body or "rung" not in kept.fields:
+    if body is None or "prose" not in body:
         return None
-    return {"prose": {**body["prose"], "rung": kept.fields["rung"]}}, FROM_SPEC
+    rung = {"rung": kept.fields["rung"]} if "rung" in kept.fields else {}
+    return {"prose": {**body["prose"], **rung}}, FROM_SPEC
+
+
+def _faded(scrim: Any) -> bool:
+    """Whether a `scrim:` has a gradient, which a build refuses where new lines leave its fade."""
+    return isinstance(scrim, dict) and "gradient" in scrim
+
+
+def _lettered(kept: Kept, body: dict[str, Any] | None, *, sheeted: bool) -> dict[str, Any] | None:
+    """A picture whose lines were edited, with its spec's `lettering: display` and what its
+    `scrim:` asks for, which the file does not say: all of it where it is ``sheeted``, its flat
+    sheet still there, or it lays none, and its pair where its sheet was taken out or fades."""
+    scrim = boolean(kept.fields.get("scrim"))
+    if body is None or not body.get("image", {}).get("over"):
+        return None
+    if isinstance(scrim, dict) and not sheeted and not boolean(scrim.get("glow")):
+        scrim = {"pair": scrim["pair"]} if "pair" in scrim else None
+    asked: dict[str, Any] = {}
+    if scrim is False or (scrim and isinstance(scrim, dict)):
+        asked["scrim"] = scrim
+    if kept.fields.get("lettering") == "display":
+        asked["lettering"] = "display"
+    return {"image": {**body["image"], **asked}} if asked else None
 
 
 def _merged(
@@ -241,6 +344,10 @@ def _merged(
         fields.pop("opacity", None)
     if kept.component == "card" and len(_MARKS & stated.keys()) == len(_MARKS & fields.keys()):
         fields = {k: v for k, v in fields.items() if k in stated or k not in _MARKS}
+    if kept.component == "image" and not any(is_picture(s) for s in shapes):
+        # LibreOffice saves a masked picture as a shape filled with the file already cut.
+        for cut in ("crop", "focus"):
+            fields.pop(cut, None)
     fields.update(stated)
     return {kept.component: fields}, note
 
@@ -252,7 +359,7 @@ def _description(shapes: list[Any]) -> dict[str, Any]:
         if decorative:
             return {"decorative": True}
         if alt and not is_file_name(alt):
-            return {"alt": alt}
+            return {"alt": escaped(alt)}
     return {}
 
 
@@ -261,9 +368,19 @@ def _words(records: list[dict[str, Any]]) -> dict[str, str]:
     return {str(r.get("name", "")): str(r.get("text") or "") for r in records}
 
 
-def _texts(drawn: dict[str, str], token: str) -> dict[str, str]:
+def _lines(records: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Each shape record's name and its paragraphs, a record that states none left out."""
+    out = {}
+    for record in records:
+        lines = record.get("lines")
+        if isinstance(lines, list) and lines and all(isinstance(line, str) for line in lines):
+            out[str(record.get("name", ""))] = lines
+    return out
+
+
+def _of[T](drawn: dict[str, T], token: str) -> dict[str, T]:
     """The records the placement's shapes answer for."""
-    return {n: words for n, words in drawn.items() if n.startswith((f"{token}#", f"{token}."))}
+    return {n: said for n, said in drawn.items() if n.startswith((f"{token}#", f"{token}."))}
 
 
 def _cells(frame) -> dict[tuple[int, int], str]:
@@ -284,6 +401,10 @@ def _recorded_cells(texts: dict[str, str], head: str) -> dict[tuple[int, int], s
         if found and _flat(text):
             out[(int(found[1]), int(found[2]))] = _flat(text)
     return out
+
+
+def _paragraphs(texts: Iterable[str]) -> list[str]:
+    return [flat for text in texts if (flat := _flat(text))]
 
 
 def _flat(text: str) -> str:

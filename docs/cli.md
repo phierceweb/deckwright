@@ -35,6 +35,7 @@ reference.
 - [`sample` — a template to onboard against](#sample--a-template-to-onboard-against)
 - [`doctor` — what this install can do](#doctor--what-this-install-can-do)
 - [`glyphs` — the built-in icon set](#glyphs--the-built-in-icon-set)
+- [`pictures` — find a picture you may use](#pictures--find-a-picture-you-may-use)
 - [Environment variables](#environment-variables)
 - [External tools](#external-tools)
 - [Exit codes and logging](#exit-codes-and-logging)
@@ -471,11 +472,11 @@ deck deckwright built comes back as its placements, not only its words.
 | `prose` | its paragraphs and `cite:`; its `rung:` with the spec it was built from beside it (below), otherwise at body size |
 | `table` | its rows, the first as its `header:` where every word in it is bold and there is a row under it; its `widths:` when the columns are not an even split; its `align:`, `valign:` and `rules:` as its cells draw them, each left out at its default; its `head_pair:`, `body_pair:`, `color:` and `weight:` (below) |
 | `chart` | its kind and data, read from the values the chart caches; its `alt:` or `decorative:` |
-| `image` | its picture, in the media folder; its `alt:` or `decorative:`; its `over:` lines, each on the rung its size matches |
+| `image` | its picture, in the media folder; its `alt:` or `decorative:`; its `over:` lines, each on the rung its size matches; a line break typed in a plain one can come back as a space. `scrim: {glow: true}` where a build gave them a glow or noted that they needed none, and `lettering: display` where they have its spacing (more below); a sheet is left out, and named in a comment |
 | `video` | its clip and its poster, in the media folder; its `alt:` or `decorative:`; `play: auto` where it starts with its slide, `loop: true` where it repeats without end |
 | `icon` | the glyph it draws, by name, with its `ink:`, `size:`, `opacity:` and alt text |
 | `rule`, `panel` | themselves, a rule's orientation and a panel's `pair:` included |
-| `connector` | with the spec it was built from beside it, itself, with no `at:` unless it bleeds; otherwise nothing but a `# not converted:` comment |
+| `connector` | with the spec it was built from beside it, itself, with no `at:` unless it bleeds; otherwise nothing but a `# not converted:` comment. Left out, and named with the end it lost, where a placement its `from:` or `to:` names was not read back |
 | any other | with the spec it was built from beside it, itself (below); otherwise bullets of its words — or, holding only a picture like a `document:` does, an `image:` of it — with a comment saying so |
 
 Each but a `connector` is placed at `at: {box: …}`, in percent of the canvas, whatever its spec
@@ -489,6 +490,7 @@ whole number from 1, numbers two slides alike, or records no usable canvas size 
 the file alone. An
 author's `id:` and a `morph:` name come back, as do a slide's `animate:`, its
 `transition: morph` and its `lang:`, read off the runs on the slide and not its notes. The deck's
+`room:` comes back from the manifest, and each line's rung is named by its size there. The deck's
 `lang:` is the one most slides' runs carry, CJK runs aside. Where one slide's words state no language the
 deck states none either. A slide states its own where it differs from the deck's: its CJK runs'
 language first, since it has one `lang:` to state. Its other runs then take the deck's, and
@@ -518,15 +520,21 @@ above. A deck mailed or moved away from its build directory has no kept spec bes
 
 A placement whose shapes are still the ones the build drew, holding the same words, takes
 its component and most of its fields from the spec, so a `stats:` comes back as `stats:` and an image
-keeps its `crop:` and `scrim:`. So do its `align:` and `anchor:`, a `bleed:` the manifest
+keeps its `crop:`, `focus:` and `scrim:`. So do its `align:` and `anchor:`, a `bleed:` the manifest
 does not record, and a morph placement's `id:`, which its shapes are not named by. Its words
 come back as the spec wrote them, a header cell spanning two columns and a table's `total:`
 included, since the file holds the same ones. Everything else the file states comes from the
 file and wins: `id:`, `morph:`, `reveals:` and `animate: none`, every other field the table
 above reads back, a card's or panel's `pair:`, a table's colours, an icon's `ink:`, and a
-figure's `alt:` or `decorative:`. The box comes from the manifest or the shapes, as above. A
+figure's `alt:` or `decorative:`. A picture toned by `tone:` comes back as the toned copy
+the file holds, with no `tone:`. An `image` whose `over:` lines were edited keeps its `scrim:` where
+its flat sheet is still there, where it asks for a `glow:`, and where it is `false`; where the sheet
+fades or was deleted, only the `pair:` it names. It keeps its `lettering: display`. The box
+comes from the manifest or the shapes, as above. A
 placement with a word or a table cell changed, or a shape deleted, is read from the file
-alone, except that a `prose` line with a `rung:` keeps that, its `align:` and its `anchor:`.
+alone. A `prose` is read from the file once a paragraph of it is split in two or joined to
+the next as well; edited in any of these ways it keeps its `rung:`, `align:`, `anchor:` and
+`bleed:`. A morph placement keeps its `id:` however it was edited.
 A field naming a file beside the spec is not taken: a `document:` stays the picture of it,
 and a card's picture icon is left out. A `video:` takes its clip and its poster from the
 deck. A comment on each slide names the placements drafted this way.
@@ -542,6 +550,59 @@ trigger that is itself drafted, in no ring. A trigger added in PowerPoint can sa
 reveal only a card's words, reveal a card from a second shape, or reveal each of two
 cards from the other — and each of those is left out with a comment naming it, so the
 draft still builds.
+
+**A placement moved by hand is drafted where it sits now**, with every field its spec gave it. It
+counts as moved when all its shapes went the same way, by more than `diff`'s 0.01in; a box that only
+fitted itself to retyped words does not. `extract` tries the slide in a build with its moves, and
+where the build refuses it none of them is kept. A build refuses placements that overlap or that
+reach into a region the theme reserves, a rule moved onto a plate of its own colour, and words that
+no longer fit, wherever on the slide they are. Nor is a move kept that has the build lay a plate
+behind the title, the kicker or the subtitle over part of a placement. A comment says which it was:
+
+| Comment | What was drafted |
+|---|---|
+| `s3.p2.card: moved by hand; drafted where it sits now` | The new place, at the size the build gave it. `bleed: true` where it now runs off the slide. |
+| `s3.p2.card: moved by hand to x 23%, y 41%, where it overlaps s3.p4.card; drafted where the build put it` | The old place. The comment gives the new one, and why the build would refuse the slide. |
+| `s3.p2.rule: moved by hand to x 56%, y 44%, where the build refuses the slide: slide 3 (component 'rule'): color 'accent-1' is…; drafted where the build put it` | The old place. After "refuses the slide" is the build's own message, which can be about another placement on it. |
+| `s3.p2.callouts: moved by hand to x 34%, y 25%, where chrome 'title' needed a plate of the slide's paper, which covers part of s3.p2.callouts (callouts); drafted where the build put it` | The old place. The build would have hidden part of the placement. |
+| `s3.p2.card: its shapes were moved apart; drafted where the build put it` | The old place: one shape of several went its own way, such as an icon dragged out of its card. |
+| `s3.p1.grid: moved by hand to x 23%, y 41%, where s3.p1.grid was moved sideways, and a grid is drawn at the theme's own columns; drafted where the build put it` | The old place, whole. One moved only up or down is kept where it is. |
+| `s3.p5.connector: its ends were moved apart; drafted where the build put it` | The old line: one end of it was dragged, or it was moved off the card it is drawn to. |
+| `s3.p2.image: resized by hand; drafted at the size the build gave it` | The old size. An icon's new `size:` is kept. A text box's is lost without a comment, since a box fits itself to its words. |
+
+A line between two points of the slide is a placement like any other here, and both its points go
+as far as it did. A line between two cards follows a card that was moved, and one moved itself goes
+back, with no comment. Between a point and a card, it counts as moved when its card went with it.
+
+Without the manifest there is nothing to compare with, and each placement is drafted where its
+shapes are. A deck set to another slide size than it was built at is not compared either: the
+draft's header gives both sizes, and each placement is drafted where the build put it, as a share
+of the slide.
+
+**A `prose` edited by hand is drafted as deep as its paragraphs need**, where the box the build gave
+it is shallower. Retyped, split in two or joined, it keeps its width and the edge its `anchor:`
+holds; `middle` grows both ways. A slide's deepened boxes are judged after its moves, by the same
+test, and are kept or left together. No box is made shallower, and one nobody edited is left
+alone, as is every one where the spec the build kept is not beside the deck. Another component's
+box keeps its depth, so a card retyped past its plate is refused at the next build. A comment says
+which it was:
+
+| Comment | What was drafted |
+|---|---|
+| `s4.p2.prose: made 0.26in deeper to hold its paragraphs` | The deeper box. |
+| `s4.p2.prose: its paragraphs need 0.64in and its box is 0.38in deep; made that deep, it overlaps s4.p3.image; drafted at the depth the build gave it` | The build's box, which the next build refuses until you make room or use fewer words. |
+| `s4.p2.prose: its depth was not measured: slide 4 (component 'prose'): 'rung' 'quote' is not a type rung this theme has…; drafted at the depth the build gave it` | The build's box. The draft's theme is not the deck's: name the deck's with `--theme`. |
+
+**An arrow needs both its ends.** One whose `from:` or `to:` names a card that was deleted, or
+one copied in PowerPoint so that two cards share a name, is left out, and so is an arrow drawn
+from that one. A comment names each: `# s4.p7.connector: its end 'review' was not read back as a
+placement; not drafted`. What it revealed on a click is on the slide from the start.
+
+**A line keeps its `*emphasis*` until somebody retypes it.** A line whose words are the ones the
+build drew is drafted as the manifest beside the deck says it was typed, asterisks and all. A line
+retyped by hand is drafted as its words, since the file holds only a colour and a weight, and so is
+every line where no manifest is found. Asterisks somebody typed into the deck come back with a
+backslash before them, so the draft shows them too.
 
 **An icon is read by its drawing.** A glyph's name is not in the file, but its outline is:
 deckwright writes every glyph's path on one fixed grid, so it is the same at any size and
@@ -586,10 +647,26 @@ drafting theme would stack it or on another rung, alignment or anchor, drafts as
 theme than the one drafted against stacks its lines elsewhere, so then no slide's chrome is
 drafted, and one comment at the top says so.
 
+**A kicker's colour comes back where a build would not give it that colour by itself.** One in
+another colour than [the emphasis colour](authoring.md#a-kickers-colour) of its slide is drafted with
+`chrome: {kicker: {ink: …}}`, naming the first of the drafting theme's roles in that colour: a kicker kept
+plain, one recoloured by hand, and every kicker of a deck built before v0.20.0. It is left out, and
+the colour named in a comment, where the theme has no role in it, where the kicker lies over
+another shape or is too close to its background, since a build refuses an ink that does not read, and
+on a slide drafted as `chrome: side` or `chrome: statement`, which has no place for one:
+`# kicker: it was set in 1A1D21; 'chrome: side' has no place for an ink`.
+
 Much of what the file does not hold is said in a comment on the slide: a component whose
-fields are not in it (`# s8.p1.stats: drafted as bullets: …`), a line over an image set at a
-size no rung of the drafting theme has, and a scrim's settings, which the build solves
-afresh. Anything added to such a slide by hand (words, a table, a card, a chart, a picture,
+fields are not in it (`# s8.p1.stats: drafted as bullets: …`), and a line over an image set at a
+size no rung of the drafting theme has. Read from the file alone, an image loses its sheet, and a
+comment says whether the next build solves one afresh or you write it again. Lines that asked for a glow and needed none are known by a note in the file, which LibreOffice
+drops when it saves. A glow added by hand to plain lines is left out. Lines in
+display lettering are known by the space above a smaller line and the close rows of a big one, so a
+single line under 40 pt comes back plain; with no sheet and no glow under them they are drafted with
+`scrim: {glow: true}` as well, so that a build does not lay one. Where a build would give
+the lines another colour than the file has, and theirs is the drafting theme's `page` or `inverse` ink,
+the draft's `scrim:` names that `pair:`.
+Anything added to such a slide by hand (words, a table, a card, a chart, a picture,
 a movie) is named under the "did not fit" comment rather than banded, since a band could
 overlap the placements. A placement grouped by hand is still read back, and with no manifest
 beside the copy its box is where the group draws it. One pasted in PowerPoint keeps its
@@ -599,7 +676,8 @@ shapes are.
 ### A deck from anywhere else
 
 Kickers, titles, subtitles, body text, tables and speaker notes convert, and a hyperlinked
-run comes back as `[words](address)`. A slide the show skips comes back with `hide: true`,
+run comes back as `[words](address)`. Words that would read as a link or as `*emphasis*` and are
+not come back escaped, `\*so\*`. A slide the show skips comes back with `hide: true`,
 in any deck. A deck whose slides carry the build's number frame drafts with `numbers: true`,
 and the number itself is not drafted as text. So do four kinds of figure.
 
@@ -805,7 +883,7 @@ bin/run doctor
 ```
 PASS   glyphs.bundle     4,001 glyphs @ 50f0603134ce
 PASS   theme.builtin     base resolves (packaged)
-PASS   fonts.base        2 installed: Helvetica, Courier New
+PASS   fonts.base        3 installed: Helvetica, Georgia, Courier New
 WARN   tools.soffice     not found (soffice) — needed by render, and QA's
                          render-based checks; brew install --cask libreoffice
 SKIP   templates.brands  no brand template — tests/test_templates.py skips, so a green suite is
@@ -883,6 +961,56 @@ Run `bin/test` after: the suite re-measures the winding property over whatever t
 sync produced, and fails naming any glyph that cannot ship. Provenance and the full
 curation rules are in `src/deckwright/icons/glyphs/material/SOURCE.md`.
 
+## `pictures` — find a picture you may use
+
+```bash
+bin/run pictures find "harbour wall low tide" --deck authoring/tides/tides.deck.yaml
+bin/run pictures take out/tides/pictures/harbour-wall-low-tide 7 --as harbour
+```
+
+`find` searches Wikimedia Commons and Openverse and saves a numbered sheet; you look at the
+sheet and `take` the one you want. Both list public-domain and CC0 pictures only, as the library
+states it. How to choose one is in [`pictures.md`](pictures.md#find-one-you-may-use).
+
+| Sub-command | Argument or flag | Effect |
+|---|---|---|
+| `find` | `<words>` | What to search for, sent as typed. Commons lists a picture only where every word matches, so two or three words find more than six. |
+| `find` | `--deck` / `-d` | The spec the pictures are for. The list goes to `pictures/<the words>/` beside that deck's build, and `take` saves beside the spec. |
+| `find` | `--to` | A folder for the list instead, with no deck. One of the two is needed, never both. |
+| `find` | `--again` | Search anew. Without it the same words for the same deck come back from the saved list, and nothing is asked. |
+| `take` | `<folder> <number>` | The folder `find` printed, and the picture's number on its sheet. |
+| `take` | `--as` | The file's name. Default: the words and the number, `harbour-wall-low-tide-7`. |
+| `take` | `--min` | The smallest file to accept, measured as it was served; `1280x720` unless you say. |
+| `take` | `--to` | A folder to save it in instead of beside the spec; needed for a list made with `--to`. |
+
+**`find` writes up to 12 candidates**, the two libraries turn about: `1.jpg` to `12.jpg`,
+`sheet.jpg` with each cut 16:9 as a full slide would cut it, and `candidates.json`. A picture is
+listed when its library gives it as 1280 × 720 or larger; Openverse is asked for its large ones,
+over about 1600 × 1200. It prints the hosts it called, the
+sheet's path, and each candidate's size, licence, title, author and page. It exits 1 when nothing
+is listed.
+
+**`take` downloads one file and measures what arrives**, because the size a library lists is not
+always the size it serves. One smaller than `--min` either way is refused with both sizes. The copy
+it saves is at most 2560 pixels wide, a `.jpg`, or a `.png` where the picture can be seen through. A
+picture already there by that name is never replaced. Its page, author, licence, search words,
+served size, date and the download's SHA-256 go into `pictures.yaml` beside it. Comments you type in
+that file are normally kept; taking a picture again under a name already in it replaces that name's
+lines and what you typed among them. `take` prints the `image:` lines to paste, with `alt:` for you to
+write, and a credit line.
+
+**What leaves the machine** is the words and `deckwright/<version>` with this project's address:
+nothing of the deck, and no file name. Requests go out one at a time, over https only.
+
+**Openverse allows a few searches a day** without a key. `find` prints how many are left, and at
+none it searches Commons alone and says so. One library failing is printed and the other's pictures
+are listed; both failing is an error. Commons is often too busy for a moment: it is asked again
+twice, seconds apart, before it counts as failed. A list saved with one library missing stays as it
+is until `--again`, and says what was missing each time it is shown.
+
+The lists are made using Openverse and Wikimedia Commons, and are endorsed by neither. The licence
+shown is the one the library lists: the picture's page is the authority.
+
 ## Environment variables
 
 Every knob is read from `os.environ` **at call time**, so `.env` changes take effect
@@ -892,9 +1020,11 @@ directory on startup. Defaults live beside the code that reads them, not here.
 | Variable | Governs |
 |---|---|
 | `DECKWRIGHT_THEME_DIR` | Where a spec's `theme:` name is resolved — `<name>.theme.yaml`, beside the `.pptx` it binds to. Relative to the CWD, so set it when running from outside the repo. A name not found there falls back to the packaged built-ins, so `theme: base` resolves anywhere. |
-| `DECKWRIGHT_CACHE_DIR` | Cache root — rendered panel PNGs and media extracted from templates. |
+| `DECKWRIGHT_CACHE_DIR` | Cache root — rendered panel PNGs, toned copies of pictures, media extracted from templates, and how many Openverse searches were left. |
 | `DECKWRIGHT_ICON_DIR` | A glyph directory searched *before* the theme's own and the shipped set. |
 | `DECKWRIGHT_MAX_VIDEO_MB` | The largest clip a `video` may embed, in MB (a million bytes). Default 50; a value under 1 or not a whole number gives the default. |
+| `DECKWRIGHT_PICTURES_TIMEOUT_S` | How long `pictures` waits for a library to answer, in seconds. Default 30. |
+| `DECKWRIGHT_PICTURES_MAX_MB` | The largest file `pictures` downloads, in MB (a million bytes). Default 25. |
 | `DECKWRIGHT_SOFFICE` | The LibreOffice command `render` invokes. |
 | `DECKWRIGHT_PDFTOPPM` | The Poppler `pdftoppm` command that rasterizes the converted PDF. |
 | `DECKWRIGHT_RENDER_DPI` | Rasterization DPI for `render`. |
@@ -957,8 +1087,8 @@ is on the machine, not in the stack. Debug logging is `-v` / `--verbose` — see
 
 1. Add a `@app.command()` function to the concern module it belongs with, under
    `src/deckwright/cli/`: `build.py` (build/render/shot/qa), `reading.py`
-   (diff/inspect/extract), `onboarding.py` (new/demo/conform/sample/doctor), or
-   `glyphs.py` — or a new sibling module for a new concern. Keep it thin: parse
+   (diff/inspect/extract), `onboarding.py` (new/demo/conform/sample/doctor),
+   `glyphs.py`, or `pictures.py` — or a new sibling module for a new concern. Keep it thin: parse
    arguments, call **one** service or orchestrator function, print the result. No
    business logic: the command parses arguments and calls one function.
 2. Raise the project's own errors (`SpecError`, `ThemeError`, `LayoutError`) for bad

@@ -12,6 +12,7 @@ from typing import Any
 from deckwright.conform.blocks import block_slides
 from deckwright.conform.charts import chart_intro_slides, chart_legend_slides, chart_slides
 from deckwright.conform.diagrams import diagram_slides
+from deckwright.conform.emphasis import emphasis_slides
 from deckwright.conform.figures import figure_slides
 from deckwright.conform.layout import document_slides, layout_slides
 from deckwright.conform.marks import mark_slides
@@ -26,6 +27,7 @@ EXERCISE: dict[str, dict[str, Any]] = {}
 for _family in (
     title_slides,
     text_slides,
+    emphasis_slides,
     chart_intro_slides,
     diagram_slides,
     block_slides,

@@ -18,20 +18,13 @@ from pw_foundation.log import get_logger
 from deckwright.errors import RenderError
 from deckwright.panels.model import Panel
 from deckwright.services.htmlshot import CSP_META
-from deckwright.utils.env import env_str
+from deckwright.theme.media import cache_dir
 
 logger = get_logger(__name__)
-
-_CACHE_DIR_DEFAULT = ".deckwright-cache"
-_CACHE_DIR_ENV_VAR = "DECKWRIGHT_CACHE_DIR"
 
 
 class PanelRenderer(Protocol):
     def __call__(self, html: str, path: str, *, width: int, scale: int) -> str: ...
-
-
-def _cache_dir() -> Path:
-    return Path(env_str(None, _CACHE_DIR_ENV_VAR, default=_CACHE_DIR_DEFAULT)) / "panels"
 
 
 def cache_key(html: str, *, width: int, scale: int, theme_hash: str) -> str:
@@ -50,7 +43,7 @@ def cached_png(panel: Panel, *, scale: int, theme_hash: str, render: PanelRender
     concurrent build must never leave a partial file a later call would treat as a hit.
     """
     key = cache_key(panel.html, width=panel.width, scale=scale, theme_hash=theme_hash)
-    path = _cache_dir() / f"{key}.png"
+    path = cache_dir("panels") / f"{key}.png"
     if path.is_file():
         logger.info("panel_cache_hit", key=key)
         return path

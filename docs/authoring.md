@@ -53,6 +53,7 @@ Read this first. Several of these words are jargon kept deliberately in the code
 - [reveals](#reveals)
 - [goto](#goto)
 - [hide](#hide)
+- [Emphasis in text](#emphasis-in-text)
 - [Links in text](#links-in-text)
 - [Language](#language)
 - [CJK text](#cjk-text)
@@ -121,14 +122,16 @@ numbers are not.
 # Grounds on base: page FFFFFF (light), inverse 12161B (dark);
 #   accent-1 1F5FA8, accent-2 0F6E63, accent-3 A8431C, accent-4 6A3FA0.
 # The canvas is 13.333 x 7.5in; a box's percents are of it.
-# A line on base holds about 50 characters as a title and 35 as a statement.
+# A line on base holds about 50 characters as a title and 33 as a statement.
 theme: base
 title: Open On Sundays
 lang: en-US      # the language your words are in
 numbers: true    # people will ask about a slide by its number
+# room: 5        # farthest seat, in screen heights; past 4 type grows; past 5, cut words to fit
 out: ../../out/open-on-sundays/Open On Sundays v1.pptx
 ---
 # The cover: who it is for, and what the deck asks of them. The mark is a ghost behind it.
+# A photograph for it: deckwright pictures find "town library" --deck authoring/open-on-sundays/open-on-sundays.deck.yaml
 background: inverse
 kicker: FOR THE TOWN COUNCIL
 title: Open On Sundays
@@ -179,7 +182,7 @@ place:
     - {category: Fri, value: 310}
     - {category: Sat, value: 620, highlight: true}
 - at: {cols: right-third, rows: {from: 0, to: 4}}
-  card: {heading: Sunday is missing, body: "We are shut, so nobody is counted."}
+  card: {heading: Sunday is missing, body: "We are shut."}
 - at: {cols: {from: 8, to: 9}, rows: {from: 10, to: 11}}
   animate: none
   goto: counts
@@ -218,9 +221,10 @@ place:
     - {head: "Can we staff it?", body: "In ten weeks somebody will be ill."}
 ---
 # The ask: what, who and when. It is the last thing on the screen, so not "Thank you".
+# Words between asterisks come out bold, in the colour this ground sets apart.
 background: inverse
 kicker: WHAT WE NEED FROM YOU
-title: Vote for ten Sundays, from March
+title: Vote for *ten Sundays*, from March
 subtitle: The count comes back to this room in June
 chrome:
   kicker: {at: {cols: full, rows: {from: 2, to: 3}}, anchor: bottom}
@@ -316,8 +320,9 @@ Do not put a `---` before the deck document. A deck needs at least one slide doc
 | `title` | no | The file's own title, in its document properties. Nothing draws it on a slide — the opening slide's own `title:` is what appears — and the first 255 characters are kept. Left out, the file has no title. |
 | `lang` | no | The language the deck's words are in, as a tag: `en-GB`, `fr`, `ja`, `zh-Hans`, `zh-TW`. See [Language](#language). |
 | `numbers` | no | `true` sets each slide's number on it, in the bottom margin at the left unless the theme places it (see [`theme.md`](theme.md#the-slide-number)). Off by default. Every slide carries one, a hidden slide and a `chrome: statement` slide too, and it is PowerPoint's own slide-number field, so it follows a slide moved by hand. |
+| `room` | no | How many screen heights back the farthest seat is, a number from 3 to 12. Every size the theme sets is raised so that the back row reads `body` and anything larger. See [Type for a room](#type-for-a-room). |
 
-Those seven are the whole list. Any other key in the deck document is an error, and the message suggests the field you probably meant.
+Those eight are the whole list. Any other key in the deck document is an error, and the message suggests the field you probably meant.
 
 ```yaml
 theme: base
@@ -332,6 +337,32 @@ out: ../out/deck/Deck v1.pptx
 A chapter also has to run **once**. A slide that resumes a section after another has begun is refused, naming both slides — otherwise a reorder that scattered one chapter builds clean, and a theme that draws no section rail shows nothing. A slide carrying no `section:` of its own sits in whichever run it falls in and does not break it.
 
 Nothing is derived from a section any more — no kicker, no part number, no navigation strip. If a slide should say `PART 2 OF 3`, write that in its `kicker:`.
+
+### Type for a room
+
+```yaml
+theme: base
+room: 5        # the farthest seat, in screen heights
+```
+
+Count the farthest seat in screen heights: its distance divided by the height of the picture.
+`room:` multiplies every rung of the theme by the one factor that sets `body` at 4 pt for each
+screen height, on a slide 7.5 in tall and in proportion on another. A theme whose `body` is
+already that large is left as it is.
+
+| On `base` | `kicker` | `caption` | `body` | `head` | `title` | `display` |
+|---|---|---|---|---|---|---|
+| no `room:`, or 4 and under | 13pt | 14pt | 16pt | 22pt | 34pt | 46pt |
+| `room: 5` | 16.25pt | 17.5pt | 20pt | 27.5pt | 42.5pt | 57.5pt |
+| `room: 6` | 19.5pt | 21pt | 24pt | 33pt | 51pt | 69pt |
+
+- **Say it before writing the slides.** A line holds fewer words at `room: 5`, about four for every
+  five. A slide that no longer fits is refused as any other is, and where the whole deck fits
+  without the `room:` the message says so. Shorten it, split it, or lower the number.
+- `code`'s `size:`, the theme's smallest size, the fixed gaps between a component's lines and the
+  text inside a `document:` stay as they are.
+- Text of 18 pt and over needs 3:1 against its ground where smaller text needs 4.5:1, so a line that
+  passes 18 pt can take a colour it could not take before.
 
 ---
 
@@ -422,7 +453,7 @@ chrome:
 | `anchor` | `top` (default), `middle`, `bottom`. Needs an `at:`. |
 | `rung` | Any type-ramp role, e.g. `display` for a cover title. Defaults to the field's own name. |
 | `pair` | Any declared palette pair, e.g. `accent-3` for a line reversed out of a panel painted in it. Defaults to the slide's own pair. |
-| `ink` | A colour **role**, when the ink is all that moves and the surface behind it stays as it is. Defaults to the pair's own foreground. |
+| `ink` | A colour **role**, when the ink is all that moves and the surface behind it stays as it is. Defaults to the pair's own foreground, and for a kicker to [the slide's emphasis colour](#a-kickers-colour). |
 | `build` | `last`: the line arrives on the slide's last click, after everything the slide builds — so a claim can follow its evidence. Needs an `at:` with `rows:` or a `box:`; on a slide with no `animate:` it is the slide's one click. See [animate](#animate). |
 
 Every number is a fraction of the canvas, never an inch. A `box` that leaves the
@@ -441,6 +472,23 @@ or place a panel behind the line.
 ```
 
 Leave both out and the ink is free to move to whatever reads where the line landed.
+
+#### A kicker's colour
+
+A `kicker:` comes out in the [emphasis colour](#emphasis-in-text) of its slide's background, so the
+label stands apart from the title under it. Where that colour does not read at 4.5:1 on what the
+kicker landed on — a photograph, a panel, a template's artwork — the kicker takes the slide's ink,
+as a title does, however large it is set. To keep one plain, name its ink:
+
+```yaml
+kicker: STEP 2
+title: Say what a camera would have seen
+chrome: {kicker: {ink: ink}}
+```
+
+On `inverse` the plain ink is `inverse-ink`. A theme's own `chrome:` block takes the same
+line for every kicker in the decks it builds, and a slide whose background that ink does not read
+on is refused until it names its own.
 
 Two behaviours follow from giving a line an `at:`:
 
@@ -686,7 +734,7 @@ list, so it stays on this page.
 | [`rule`](components.md#rule--a-divider) | A divider, horizontal or vertical. |
 | [`nav`](components.md#nav--the-decks-sections-with-the-one-you-are-in-marked) | The deck's sections in a band, with the one you are in marked. |
 | [`icon`](components.md#icon--a-vector-mark) | A vector mark, drawn as real geometry rather than a pasted picture. |
-| [`image`](components.md#image--a-photograph-and-any-text-reversed-out-of-it) | A photograph, and any text reversed out of it over a measured scrim. |
+| [`image`](components.md#image--a-photograph-and-any-text-reversed-out-of-it) | A photograph, and any words set on it so that they read. |
 | [`video`](components.md#video--a-movie-shown-as-its-poster) | A movie embedded in the deck, shown as its poster frame. |
 | [`document`](components.md#document--a-real-markdown-file-rendered) | A real markdown file, rendered into a window card. |
 | [`fanout`](components.md#fanout--one-call-and-the-work-it-sets-off) | One call, and one branch per consequence. |
@@ -1174,6 +1222,44 @@ The file's own properties count the hidden slides, the manifest records each as 
 
 ---
 
+## Emphasis in text
+
+Words between two asterisks are emphasised, in any line of copy a component sets and in a
+title, a kicker or a subtitle:
+
+```yaml
+title: Count who died. *Ask what they had in common.*
+place:
+  - at: {cols: full}
+    prose:
+      paragraphs: ["The map shows *where* they lived. The pump was the question."]
+```
+
+They come out bold, in the **emphasis colour** of the ground the line sits on: the first of the
+theme's accents, in order, that reads there at 4.5:1. Where none does, it is the accent nearest
+to that, mixed towards the ink until it reads. The colour is the same at every size, and there
+is no field to choose it: change it by changing the theme's accents.
+
+- **The opening asterisk starts a word and the closing one ends a word**, so `5* hotels and 4*
+  motels`, `a * b` and `**bold**` stay as typed, and so does an asterisk with no partner.
+- **`\*` is an asterisk.** `\*so\*` draws `*so*`.
+- **A mark can hold a link, or sit inside one.** `*see [the map](https://example.com)*` and
+  `[*the map*](https://example.com)` both draw a linked phrase that is emphasised. It can run
+  over a line break too.
+- **Over a picture, or across the edge of a panel, the words are bold in the line's own ink**,
+  as they are on a ground where no accent can be made to read: one colour would not read on all of it.
+- **In a line that is bold already, in that same colour, the words look no different.** A kicker is
+  such a line. `qa` says so as `emphasis-unseen`.
+- **A `code` listing, an `equation` and `notes:` show asterisks as written.** `alt:` takes the
+  words without them. A `document:` renders its own Markdown.
+- **A chart takes no emphasis** outside its `caption:`. Its labels show asterisks as they are written.
+
+Mark one phrase on a slide, the one the room should leave with
+([`treatments.md`](treatments.md#what-the-room-can-read)). `extract` gives a line its asterisks
+back only from the manifest of the build that drew it: [`cli.md`](cli.md#extract--a-draft-spec-out-of-any-deck).
+
+---
+
 ## Links in text
 
 Any line of copy a component sets can link part of itself, written the way Markdown writes
@@ -1196,9 +1282,11 @@ it as a local file. Titles, kickers and subtitles take links too.
 
 - **`\[` keeps a bracket as text.** `\[1](see note)` draws `[1](see note)`. Brackets with a
   space in the parentheses are never a link, so ordinary asides need no escaping.
+- **A link may run over a line break**, before a whole `http://`, `https://` or `mailto:` address.
+  Other brackets that run over one are drawn as typed.
 - **`code` shows markup as written.** A listing is literal, so Markdown in it stays Markdown.
 - **A chart takes no links.** Its labels are drawn by the chart rather than set as runs, and
-  a link written in a chart block is refused.
+  a link written in a chart block, outside its `caption:`, is refused or drawn as typed.
 - **Keynote draws a link in the template's own hyperlink colour.** PowerPoint (for Mac 16,
   confirmed) and LibreOffice draw the line's own ink as the build writes it; Keynote
   ignores it and uses the template's `hlink` slot, which `qa` checks against each linked

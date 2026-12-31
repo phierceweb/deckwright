@@ -4,7 +4,7 @@ import pytest
 
 import deckwright.components  # noqa: F401
 from deckwright.errors import LayoutError
-from deckwright.layouts.components import get_component, shape_id
+from deckwright.layouts.components import get_component, measure_of, shape_id
 from deckwright.theme import Scale
 
 ITEMS = [
@@ -285,3 +285,39 @@ def test_the_glyph_and_its_text_reveal_together(ctx_factory):
     ctx = _ctx(ctx_factory, MARKED)
     result = get_component("callouts")(ctx)
     assert all(len(group) == 2 for group in result.groups)
+
+
+@pytest.mark.parametrize(("tall", "band"), [(False, 0.42), (True, 0.65)], ids=["18pt", "36pt"])
+def test_the_rows_start_below_the_line_of_their_heading(ctx_factory, theme, tall, band):
+    """A 36pt line is 0.6in deep, over the 0.42in a heading takes at its least."""
+    look = _tall(theme) if tall else theme
+    body = {"heading": "Label", "items": ITEMS[:2]}
+    ctx = ctx_factory({"callouts": body}, theme_override=look)
+    result = get_component("callouts")(ctx)
+    label = next(s for s in ctx.slide.shapes if s.has_text_frame and s.text_frame.text == "Label")
+    top, first_row = _row_tops(ctx.slide)[:2]
+    assert top == pytest.approx(ctx.body_rect.top, abs=0.001)
+    assert label.height / 914400 == pytest.approx(band, abs=0.001)
+    assert first_row - top == pytest.approx(band, abs=0.001)
+    measured = measure_of("callouts")(ctx).depth
+    assert measured - result.height == pytest.approx(band, abs=0.001)
+
+
+def test_a_placement_no_deeper_than_its_heading_is_refused_by_the_depth_it_needs(
+    ctx_factory, theme
+):
+    ctx = ctx_factory(
+        {"callouts": {"heading": "Label", "items": ITEMS[:1]}}, theme_override=_tall(theme)
+    )
+    short = dataclasses.replace(ctx, rect=dataclasses.replace(ctx.body_rect, height=0.64))
+    with pytest.raises(LayoutError, match="a 'heading' needs 0.65in and the placement is only"):
+        get_component("callouts")(short)
+
+
+def test_rows_that_fit_without_the_heading_are_refused_under_it(ctx_factory):
+    bare = _ctx(ctx_factory, items=ITEMS[:1])
+    row = get_component("callouts")(bare).height
+    ctx = ctx_factory({"callouts": {"heading": "Label", "items": ITEMS[:1]}})
+    tight = dataclasses.replace(ctx, rect=dataclasses.replace(ctx.body_rect, height=row + 0.4))
+    with pytest.raises(LayoutError, match="1 items need .* but the body rect is only"):
+        get_component("callouts")(tight)

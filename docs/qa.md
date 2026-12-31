@@ -64,14 +64,16 @@ therefore converts the deck once. Any edit to the deck starts a fresh render.
 | `placement-fit` | manifest only | A shape's declared box escapes the rect its own placement was given — an overrun onto the neighbouring placement, which `bounds` passes because the shape is still on the slide. |
 | `reserved` | manifest only | A shape's declared box intrudes on one of the theme's `reserve:` regions (e.g. the logo wedge). |
 | `min-font` | manifest only | A shape's declared font size is below the theme's minimum. A chart's data labels, axis text and legend are recorded as parts of its frame, so they are held to it too. |
-| `contrast` | manifest only | A shape's declared foreground/background pair fails WCAG AA (4.5:1 normal text, 3.0:1 at 18pt+). **Severity follows certainty**: a shortfall above 3:1 warns, because the manifest records the pair a component asked for and the real backdrop may be better; below 3:1 nothing behind the text saves it, so it is an error. The build itself never refuses on contrast — it logs `theme_pair_below_aa` and carries on, so a brand's own palette is never unbuildable over a check this layer runs better. Chart text is checked as written into the chart part: each label's ink against the worst stop of the fill it sits on, or against the paper behind the chart when it sits beside its shape. |
+| `contrast` | manifest only | A shape's declared foreground/background pair fails WCAG AA (4.5:1 normal text, 3.0:1 at 18pt+). **Severity follows certainty**: a shortfall above 3:1 warns, because the manifest records the pair a component asked for and the real backdrop may be better; below 3:1 nothing behind the text saves it, so it is an error. The build itself never refuses on contrast — it logs `theme_pair_below_aa` and carries on, so a brand's own palette is never unbuildable over a check this layer runs better. Chart text is checked as written into the chart part: each label's ink against the worst stop of the fill it sits on, or against the paper behind the chart when it sits beside its shape. Letters with a glow round them are judged against the glow. |
 | `text-fit` | manifest only | A shape whose own recorded text needs more height than the box it declared — text running past its own frame, which `bounds` structurally cannot see. Each line is measured at its own recorded size, and the space recorded after each paragraph but the last is added to it, so a list whose items wrap past the bottom of their column is reported. |
 | `fill-ground` | manifest only | A shape filled to stand off what is behind it — an inverse or accent `panel`, `card` or `ellipse`, a `versus` plate, a `diverge` bar, a callout's dot, a `fanout` source — that neither luminance (under 3:1) nor colour (under 35 ΔE) separates from the ground it was laid on, so it all but vanishes: an `inverse` bound to the page's own colour, an accent the page already is. A `surface` fill is a recess by design and records no fill to judge. WARN. |
+| `chart-ground` | manifest only | A chart series, or some of its bars, wedges or points, drawn in a colour that neither luminance nor colour separates from what the chart stands on, by `fill-ground`'s rule: an accent the page already is. A colour that only the marks a `highlight:` faded are drawn in is not judged, since it is faded on purpose. The finding names the series, both colours and the role to bind to another colour in the theme. Every kind of chart is read, a line and a wedge being lost the same way. The colours are the build's, so one changed by hand in the file afterwards is not seen, and a manifest from a build before v0.20.0 holds none to judge. WARN. |
+| `emphasis-unseen` | manifest only | Words marked `*so*` that look like the words round them: their line is bold already, in the colour marked words take there. A `bullets` heading in the theme's first accent is one, and a bold line over a picture. WARN. |
 | `chrome-overlap` | manifest + **the .pptx itself** | A chrome line whose words can land on a placement. Chrome that touches a placement is drawn over it, and the build does not refuse that, so a moved title can print straight through a row of cards. A line is measured where the build tries its ink: as wide as its words when it does not wrap, at its box's anchor — read from the file — when it has a box of its own, and from as high as a stacked line can rise down to its slot. A `panel`, `image` or `video` under the line, or a placement declaring `bleed: true`, is the backdrop it is meant to sit on and is not reported. A slide's number is measured the same way, as the line `'number'`. WARN. |
 | `chrome-plate` | manifest only | The plate of slide paper a chrome line gets where no ink reads across the art beneath it, covering part of a placement. The plate is the line's last resort and hides whatever it lands on. WARN. |
 | `placeholder` | manifest only | Recorded text that reads like copy nobody meant to ship — nine phrases `deckwright new` seeds, plus `lorem`, `ipsum`, `TODO`, `FIXME`, `[insert`, and a run of three or more `x` in either case. Bare capitalised `TODO` fires unless whitespace and two more capitals follow it — the one exception, and what spares the Spanish *TODO EL MUNDO*; *TODO el mundo* and *TODO, EL MUNDO* are both reported, the second because a comma is not whitespace. `TODO:` fires unconditionally. Lowercase `todo` fires only as `todo:` opening a line, or as `@todo` anywhere. Every recorded row is read — its `lines`, or its `text` where it records none — and so are the slide's speaker notes. `TBD` is deliberately not matched: a deck may legitimately say it. WARN. |
 | `overflow` | manifest + render | A line of text the manifest says a shape contains is missing from the rendered PDF's extracted text for that slide. A line the whole page does not hold is asked for again inside the shape's own box, because pdftotext merges side-by-side placements row by row and splices one column's line into the other's. A line on a `plate` — a `code` listing — is asked for inside that plate only, since text run off its plate is still on the page. A slide's number is asked for inside its own frame only, since any page holds its digits somewhere. Every box is read from one `pdftotext -bbox` pass over the render, made the first time a box is needed; where that pass fails no box holds anything, and a plated line is asked for on the page like any other. |
-| `render-contrast` | **the render's pixels** | Text on a slide showing a picture — one this deck placed, or one the template paints behind every slide — whose *rendered* surroundings fall below WCAG AA. Measured in three horizontal bands per shape, so a gradient scrim is judged where it is weakest. |
+| `render-contrast` | **the render's pixels** | Text on a slide showing a picture — one this deck placed, or one the template paints behind every slide — whose *rendered* surroundings fall below WCAG AA. Measured in three horizontal bands per shape, so a gradient scrim is judged where it is weakest. A line with a glow is passed over: the commonest colour in its frame is the picture's, not the one beside its letters. |
 | `font-substituted` | **the render's PDF**, else this machine | A face the deck's runs name that the render did not embed, so it is set in something else and every finding drawn from it — `overflow`, `render-contrast` — judged type the deck does not carry. Read from the fonts the rendered PDF embeds (`pdffonts`), matched through the PostScript names fontconfig gives each family; where `pdffonts` cannot run, from `fc-list`'s installed families instead. The render hands LibreOffice every installed family the deck names (see [`cli.md`](cli.md#render--deck-to-images)), so on a machine with fontconfig a finding means the face is not installed there under that name. A run the render never draws — an equation's maths, set in the Choice branch PowerPoint reads — is not counted. One finding per face, on slide `0`. Runs only when `qa` renders. WARN. |
 | `cjk-unrendered` | **the render's PDF** | A slide carrying Chinese, Japanese or Korean text whose page embeds no font fontconfig lists as covering those languages. LibreOffice drew the words blank or as empty boxes, while `pdftotext` still extracts them, so `overflow` passes on text nobody can see. The render links the font `fc-match` picks for each CJK language into LibreOffice's profile whenever the deck carries such text, so this fires where that lookup failed or found no CJK font. Silent when fontconfig or `pdffonts` cannot run. ERROR. |
 | `chart-negative` | **the .pptx itself** | A bar or column chart carrying a negative value — not a fault in the file, but one the render cannot verify, because LibreOffice plots it as positive. Line and scatter series are unaffected and are not flagged. See [`charts.md`](charts.md#negative-values-and-why-the-render-cannot-check-them). |
@@ -167,6 +169,7 @@ The manifest opens with what produced it, before the records it describes:
 | `spec_hash` | That file's contents when it was read. |
 | `deck` / `deck_hash` | The `.pptx` written, and its contents. |
 | `theme` / `theme_hash` / `theme_path` | The theme, unchanged from before. |
+| `room` | The deck document's `room:`, where it has one. `qa` reads the theme at the sizes it gives, and `theme_hash` is of the theme at those sizes. |
 | `canvas` | `{"w", "h", "unit": "in"}` — the slide size, rounded like every other inch. |
 
 Each slide records the `transition` it arrives on — the theme's kind, or `none` for a hard
@@ -254,6 +257,14 @@ way. A `bullets` column records 8 after every bullet:
 `text-fit` adds every entry but the last, which sets no ink below it. A shape without
 the field is measured with no space between its paragraphs.
 
+A shape that sets its own line spacing records `line_advance`, how far apart each line's rows
+are as a multiple of its size — an `image`'s `over:` lines in display lettering record 1.02 for a big line and 1.2
+for a smaller one, and plain ones none. `text-fit` takes 1.2 without it, and counts a line break typed in a line as a row
+only where the record has it.
+
+`over:` lines drawn with a glow round their letters (`scrim: {glow: true}`) record its colour as `glow`, beside the picture's own
+colour behind them in `bg`.
+
 ### Shape names
 
 Every shape is named for the spec node that drew it, in the manifest **and in the
@@ -316,6 +327,31 @@ A shape drawn by a `goto:` placement records `goto`: the slide id or relative ju
 it takes. A shape whose text carries `[words](address)` links records their addresses as
 `links`, and its `text` and `lines` are the words shown, not the markup.
 
+### Emphasised words
+
+A shape holding a phrase marked `*so*` records its lines as they were typed in `typed`, while
+`text` and `lines` hold the words shown. `emphasis` is the colour the phrase was set in, left out
+where it kept the line's own ink, and `contrast` holds it to `bg` as it holds `fg`. `unseen` lists
+the phrases that came out like the words round them, which `emphasis-unseen` reports. `extract`
+reads `typed` to give an unedited line its asterisks back. A manifest from a build before v0.20.0
+has none of the three.
+
+### A chart's colours
+
+A chart's frame records the `ground` it stands on and `fills`, one entry for each colour a
+series is drawn in:
+
+```json
+"ground": "FFFFFF",
+"fills": [{"series": "North", "colour": "1F5FA8", "role": "accent-1"},
+          {"series": "North", "colour": "8FAFD4", "faded": true}]
+```
+
+`role` is the theme's role the colour came from, and is left out where the colour is a fade the
+build mixed. `faded` is `true` where only the marks a `highlight:` faded are drawn in the colour,
+and is left out elsewhere. A chart with one unnamed series records `"series": ""`. `chart-ground`
+reads both fields.
+
 ### Movies
 
 A movie is recorded as the picture its poster is, `"rendered": "picture"`, with `clip` beside
@@ -369,12 +405,14 @@ first.
 | `bounds` | `error` | Move or narrow the placement. If it is meant to run off the slide, write `bleed: true` on it. |
 | `canvas-size` | `warn` | Build again: the manifest does not say how large the slide is, so no text on a picture was measured. |
 | `chart-datapoints` | `warn` | Use `stats`, or the shape [`choosing.md`](choosing.md) gives the claim. Leave it where comparing those two or three bars is the point. |
+| `chart-ground` | `warn` | Put the chart on another ground: another `background:`, or a `panel` under it with `bleed: true`. If every slide has it, bind the role the finding names to another colour in the theme. |
 | `chart-negative` | `warn` | Use `diverge`. The file is right and the render draws the chart wrong, so do not judge the chart by its picture. |
 | `chrome-overlap` | `warn` | Give the placement rows below the line, or move the line with `chrome:` `at:`. |
 | `chrome-plate` | `warn` | Move the placement clear of the line, or give the line an `ink:` that reads where it lands. |
 | `cjk-unrendered` | `error` | Install a Chinese, Japanese or Korean font on the machine that renders. The words are in the deck; only this render lacks them. |
 | `contrast` | `error` under 3:1, `warn` above it | Name a `pair:` or an ink that reads. If every slide has it, change the pair in the theme. |
 | `dead-trigger` | `error` where the shape can never show, `warn` where it is on screen already | Build again. A spec that asks for this is refused, so the timing was changed in the file. |
+| `emphasis-unseen` | `warn` | Take the asterisks out, or give a line that takes a `rung:` one that is not bold. |
 | `empty-manifest` | `warn` | Build again. Nothing was checked. |
 | `fill-ground` | `warn` | Give the shape another `pair:`. If the theme's own colours are that close, bind the pair to one that stands off the page. |
 | `font-substituted` | `warn` | Install the face where the render runs. Until then, take `overflow` and `render-contrast` as approximate. |
@@ -388,7 +426,7 @@ first.
 | `placeholder` | `warn` | Replace the words. Leave it where the deck means them. |
 | `placement-fit` | `error` | Give the placement more room, or shorten what is in it. |
 | `relationship` | `error` | Build again, or go back to the last version that opened. |
-| `render-contrast` | `warn` | Add a `scrim:` or a heavier one, or move the line to a calmer part of the picture. Where the finding says nothing is showing through, change the ink. |
+| `render-contrast` | `warn` | Under a picture's own `over:` lines, take out a `scrim: false`, or raise an `opacity:` you set. Write a line laid across a picture some other way as one of its `over:` lines, or give the picture a `scrim: {opacity: …}`. Or move the line to a calmer part of the picture. Where the finding says nothing is showing through, change the ink. |
 | `reserved` | `error` | Move the shape off the region the theme keeps clear, usually with a narrower `cols:`. |
 | `rhythm` | `info` | Decide. Change a slide in the run with a lever from [`treatments.md`](treatments.md#the-run-test), or keep the run if it is meant. |
 | `series-colour` | `warn` | Drop a series or split the chart. A theme with few accents can bind more. |
@@ -526,10 +564,15 @@ as a strong signal on a narrow slice of "is this deck okay," not a guarantee.
   the sizes too. Space between paragraphs is counted only where a component records
   `space_after_pt`; `bullets` does, and a shape without it is measured as though its
   paragraphs touched.
+- **How strongly a glow is drawn, no check sees.** `contrast` judges the letters against the glow's
+  colour as if it were solid, and `render-contrast` passes over them. A glow
+  raises the contrast beside the letters and does not promise 4.5:1 there, so look at the render,
+  and take the sheet, by dropping `glow`, for lines that do not read in it.
+  PowerPoint and Keynote draw their own.
 - **Every width this layer measures is only as good as the face's metrics.**
   `text-fit`, and the height arithmetic every component uses to size its own
   boxes, are computed from per-character advances — and deckwright ships those for
-  the nine families [`theme.md`](theme.md#the-face-and-whether-deckwright-can-measure-it)
+  the families [`theme.md`](theme.md#the-face-and-whether-deckwright-can-measure-it)
   lists, plus CJK measured on its em square. A theme
   naming anything else is laid out against a deliberately loose ceiling, so a
   clean `text-fit` on such a deck means "nothing overflowed the widest estimate

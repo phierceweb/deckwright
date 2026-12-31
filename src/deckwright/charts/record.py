@@ -1,8 +1,9 @@
-"""A chart's text recorded against the frame, so QA's contrast and type-size checks see it.
+"""A chart's text and colours recorded against the frame, so QA's checks see them.
 
-Read back from the chart part as written: the ink each label element carries and the fill
-or paper it sits on. No text is recorded: a renderer scatters a chart's labels, so a
-joined string is never on the page for the overflow check to find.
+Read back from the chart part as written: the ink each label element carries, the fill or
+paper it sits on, and the colour each series and point is drawn in. No text is recorded: a
+renderer scatters a chart's labels, so a joined string is never on the page for the overflow
+check to find.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pptx.oxml.ns import qn
 from pptx.shapes.graphfrm import GraphicFrame
 
 from deckwright.charts._dlbls import fill_stops, read_ink
-from deckwright.charts._native_types import _AXIS_CHART_TYPES
+from deckwright.charts._native_types import _AXIS_CHART_TYPES, _STROKE_CHART_TYPES
 from deckwright.charts.labels import labels_sit_on_fill
 from deckwright.charts.model import ChartSpec
 from deckwright.theme.model import Rect
@@ -38,6 +39,39 @@ class _Part:
     top: int
     width: int
     height: int
+
+
+def drawn_fills(ctx: SlideCtx, frame: GraphicFrame, spec: ChartSpec) -> list[dict[str, str | bool]]:
+    """One entry per colour each series is drawn in: ``series``, ``colour``, the theme's
+    ``role`` where the colour is a role's own rather than a fade of one, and ``faded`` where
+    only the marks a ``highlight:`` faded are drawn in it."""
+    accents = ctx.theme.palette.accents
+    plot = frame.chart.plots[0]._element
+    out: list[dict[str, str | bool]] = []
+    for i, (ser, series) in enumerate(zip(plot.findall(qn("c:ser")), spec.series, strict=True)):
+        marks = [ser] if spec.type in _STROKE_CHART_TYPES else ser.findall(qn("c:dPt"))
+        stops = [fill_stops(mark.find(qn("c:spPr"))) for mark in marks]
+        full = {
+            s[0]
+            for n, s in enumerate(stops)
+            if s and (spec.highlight is None or n == spec.highlight)
+        }
+        for colour in dict.fromkeys(s[0] for s in stops if s):
+            role = _role(ctx, colour, own=accents[i % len(accents)])
+            drawn: dict[str, str | bool] = {"series": series.name, "colour": colour}
+            if role:
+                drawn["role"] = role
+            if colour not in full:
+                drawn["faded"] = True
+            out.append(drawn)
+    return out
+
+
+def _role(ctx: SlideCtx, colour: str, *, own: str) -> str | None:
+    """The role ``colour`` came from: the series' ``own`` accent before another of that hex."""
+    palette = ctx.theme.palette
+    named = (own, *palette.accents, "muted")
+    return next((name for name in named if palette.role(name) == colour), None)
 
 
 def record_chart_text(ctx: SlideCtx, frame: GraphicFrame, spec: ChartSpec) -> None:

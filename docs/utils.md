@@ -30,7 +30,7 @@ with teeth, and `bin/check-framework` is what enforces it.
 - [`xml.py` — parsing XML somebody else wrote](#xmlpy--parsing-xml-somebody-else-wrote)
 - [`mce.py` — shapes inside `mc:AlternateContent`](#mcepy--shapes-inside-mcalternatecontent)
 - [`a11y.py` — alternative text and the decorative flag](#a11ypy--alternative-text-and-the-decorative-flag)
-- [`links.py` — `[words](address)` in copy](#linkspy--wordsaddress-in-copy)
+- [`links.py` — links and emphasis in copy](#linkspy--links-and-emphasis-in-copy)
 - [`title.py` — the slide's title placeholder](#titlepy--the-slides-title-placeholder)
 - [`provenance.py` — which manifest describes a deck](#provenancepy--which-manifest-describes-a-deck)
 - [What was checked against pw-foundation](#what-was-checked-against-pw-foundation)
@@ -95,7 +95,9 @@ would. A `code` listing has its own pair, since a
 listing keeps its spacing where prose collapses it: `listing_em(line, face)` is a line's
 width in the `mono` face, its trailing spaces hung, and `listing_rows(line, width_in=,
 size_pt=, face=)` the rows it wraps to, the spaces before each run charged on the row they
-end. Both charge a space the monospaced table lacks — an em, figure or narrow no-break
+end. `typed_rows(text)` is a line cut at the breaks typed in it, for a caller that writes them as
+breaks with `shapes.break_lines(paragraph)`, which comes after `shapes.glow()` where both apply; the rest leave a newline to the renderer. Both listing
+functions charge a space the monospaced table lacks — an em, figure or narrow no-break
 space — a full em, since the face may not carry it and another face's em space is that wide. `LINE_HEIGHT` (1.2) is the line advance
 those lines are multiplied by. Chrome band heights (`layouts/chrome.py`), card and table
 geometry (`components/_tablegeom.py`, `components/card.py`), category-label room in
@@ -104,10 +106,9 @@ moves the whole build at once.
 
 `_metrics.py` holds per-character advance tables baked from real font files: `CALIBRI`
 (Carlito), `ARIAL` (LiberationSans), and `CEILING`, the per-character max across Carlito,
-Liberation Sans, Verdana and DejaVu Sans. `_metrics_faces.py` holds the brand families the
-bundled themes name (Poppins, Open Sans, Montserrat, Amatic, Sniglet, Bebas Neue, Barlow Semi
-Condensed). Every one of those tables is packed as one string of advances in `GLYPHS` order,
-so ten tables stay a few dozen lines. `_metrics_faces.py` also holds `COURIER` — Liberation Mono, the metric
+Liberation Sans, Verdana and DejaVu Sans. `_metrics_faces.py` holds the other
+measured families, Georgia and Poppins among them. Every one of those tables is packed as one string of advances in `GLYPHS` order,
+so eleven tables stay a few dozen lines. `_metrics_faces.py` also holds `COURIER` — Liberation Mono, the metric
 clone of the default `mono` face, one advance for every glyph. `MONO` is the widest
 monospace advance measured (SF Mono), and `table_for(face, mono=True)` gives it to any face
 setting a listing that has no monospaced table of its own — an unmeasured one, and one whose
@@ -121,8 +122,8 @@ a glyph borrowed from another face can be wider. `CEILING` does not fold the fam
 adding a family never moves the estimate for a face that has none. **No font
 file ships and none is read at runtime** — that is
 the point of baking them. Each family table is itself a max over its Regular and Bold
-cuts, so no caller passes a bold flag, and `table_for` routes a heavy or black cut to
-`CEILING` rather than its family, those being wider than the Bold folded in.
+cuts, so no caller passes a bold flag, and `table_for` routes a heavy or black cut, and Georgia
+Pro, to `CEILING` rather than to the family its name contains, none of them having its advances.
 `theme/load.py` warns `theme_face_unmeasured` when a theme's face has no table of its
 own, and every fit refusal built on the estimate appends `estimate_caveat(face)` — the
 fallback is loose, a wide display face can outrun it, and nothing downstream can see either.
@@ -179,7 +180,8 @@ from, and separately holds `text_em` to never under-predict the real rendered wi
 the heaviest cut of each routed family. Both halves skip when the measuring fonts are
 absent, like the corpus.
 
-The brand families are measured from Google Fonts' OFL files, which the repo does not carry.
+Georgia is measured from the macOS system fonts, and its gate skips on a machine without them. The
+other brand families are measured from Google Fonts' OFL files, which the repo does not carry.
 Fetch each family's Regular and Bold cut (Sniglet's ExtraBold, Bebas Neue's single
 Regular; Open Sans and Montserrat as their variable fonts, measured at the `Regular` and
 `Bold` instances) and its `OFL.txt` from `github.com/google/fonts/tree/main/ofl/<family>`
@@ -392,14 +394,21 @@ through the first, and `qa`'s `alt-text` check, which has no shape proxies, thro
 `is_file_name(text)` is the one test for a description that is only a file name, and
 `is_own_name(text, name)` the one for a movie's that only repeats the shape's own name.
 
-## `links.py` — `[words](address)` in copy
+## `links.py` — links and emphasis in copy
 
-`spans(text)` splits a line into runs around its links, `plain(text)` is what the line shows,
-and `addresses(text)` lists where it links. `text.py` and `versus`'s word floor measure
+`spans(text)` splits a line into runs around its `[words](address)` links and `*words*` marks,
+`plain(text)` is what the line shows, `marks(text)` says where each pair of asterisks sits, and
+`addresses(text)` lists where it links. Words over a line break
+are a link only before a whole web address. The other way, `typed(runs)` is the copy that shows some
+runs, `escaped(words)` the copy that shows words as they are, and `join(lines, by)` joins lines of
+copy without two of them making a mark or a link between them; and `unread(text)` is a line from a
+spec written before v0.20.0 as copy that draws the same now. `text.py` and `versus`'s word floor measure
 `plain`, so an address never widens a line, and `figure_text` stores `alt:` as `plain`.
-`shapes.para()` writes one run per span, a link through `link_run`; `ManifestRecorder.record`
-stores the words and the addresses; `spec/_checks.py` refuses a bad address before anything is
-drawn; and `spec/_tree.py` writes a hyperlinked run back as markup for `extract`.
+`shapes.para()` writes one run per span, a link through `link_run` and a marked one bold in the
+colour of the `Emphasis` it was given; `ManifestRecorder.record` stores the words, the addresses
+and a marked line as typed; `spec/_checks.py` refuses a bad address, and a mark or a link in a
+chart, before anything is drawn; and `spec/_tree.py` writes a hyperlinked run back as markup for
+`extract`, `spec/_marks.py` a marked line nobody retyped.
 `para(links=False)` and `record(literal=True)` keep markup as written, which is what `code`
 asks for. `web_address_problem` is the one test of an address, shared by the spec check,
 `para()` and `qa`'s `link` check.

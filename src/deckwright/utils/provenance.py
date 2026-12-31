@@ -77,6 +77,17 @@ def _canvas(value: Any) -> bool:
     return isinstance(value, dict) and all(value.get(k) is None or _number(value[k]) for k in "wh")
 
 
+def _fill(value: Any) -> bool:
+    """One colour a chart draws: its series, the colour, the role it came from, if it is faded."""
+    return (
+        isinstance(value, dict)
+        and _text(value.get("series"))
+        and _colour(value.get("colour"))
+        and (value.get("role") is None or _text(value["role"]))
+        and (value.get("faded") is None or isinstance(value["faded"], bool))
+    )
+
+
 # What a build writes a field as: the test, and how a refusal names it.
 _KINDS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "text": (_text, "text"),
@@ -86,6 +97,7 @@ _KINDS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "flag": (lambda v: isinstance(v, bool), "true or false"),
     "texts": (_listed(_text), "a list of text"),
     "numbers": (_listed(_number), "a list of numbers"),
+    "fills": (_listed(_fill), "a list of chart colours, each with its series"),
     "steps": (_listed(_listed(_text)), "a list of steps, each a list of shape names"),
     "box": (_box, "a box of four numbers"),
     "canvas": (_canvas, "a slide size"),
@@ -103,6 +115,7 @@ TOP_FIELDS = {
     "theme_path": "text",
     "compose_layout": "text",
     "canvas": "canvas",
+    "room": "number",
 }
 SLIDE_FIELDS = {
     "background": "text",
@@ -128,14 +141,20 @@ RECORD_FIELDS: dict[str, tuple[str, str | None, dict[str, str]]] = {
             "font_pt": "number",
             "line_pt": "numbers",
             "space_after_pt": "numbers",
+            "line_advance": "numbers",
             "fg": "colour",
             "bg": "colour",
+            "glow": "colour",
+            "emphasis": "colour",
+            "typed": "texts",
+            "unseen": "texts",
             "rendered": "text",
             "bleed": "flag",
             "plate": "flag",
             "annotation": "flag",
             "fill": "colour",
             "ground": "colour",
+            "fills": "fills",
             "alt": "text",
             "decorative": "flag",
             "goto": "text",

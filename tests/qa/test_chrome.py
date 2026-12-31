@@ -9,7 +9,7 @@ import pytest
 from pptx import Presentation
 
 from deckwright.compile import build_deck
-from deckwright.qa.chrome import check_chrome_overlap
+from deckwright.qa.chrome import check_chrome_overlap, plated
 from tests.qa.test_geometry_bounds import _shape, _theme
 
 
@@ -85,6 +85,43 @@ def test_a_chrome_plate_over_any_placement_is_reported():
     found = check_chrome_overlap(_slide(plate, placements=[panel]), _theme())
     assert [f.check for f in found] == ["chrome-plate"]
     assert "chrome 'subtitle'" in found[0].detail and "s1.p1.panel (panel)" in found[0].detail
+
+
+@pytest.mark.parametrize(
+    ("plates", "hidden"),
+    [
+        ([[1.0, 1.0, 2.0, 2.5]], 1.5),
+        ([[5.5, 4.25, 3.0, 4.0]], 0.375),
+        ([[1.0, 1.0, 2.0, 2.5], [5.5, 4.25, 3.0, 4.0]], 1.875),
+        ([[6.0, 2.0, 1.0, 1.0]], None),
+        ([[3.0, 5.0, 1.0, 1.0]], None),
+        ([[7.0, 3.0, 1.0, 1.0]], None),
+        ([[7.0, 6.0, 1.0, 1.0]], None),
+    ],
+    ids=[
+        "top-left",
+        "bottom-right",
+        "two",
+        "touches-its-side",
+        "touches-its-foot",
+        "beside",
+        "clear",
+    ],
+)
+def test_what_a_plate_hides_is_measured_in_square_inches(plates, hidden):
+    drawn = [_shape(box, name="s1.chrome.title.plate") | {"plate": True} for box in plates]
+    whole = [2.0, 2.0, 4.0, 3.0]
+    other = [
+        _shape(whole, name="s1.chrome.title"),
+        _shape(whole, name="s1.p1.panel.plate") | {"plate": True},
+    ]
+    panel = ("s1.p1.panel", "panel", whole)
+    said = (
+        "chrome 'title' needed a plate of the slide's paper, which covers part of "
+        "s1.p1.panel (panel)"
+    )
+    found = plated(_slide(*drawn, *other, placements=[panel]))
+    assert found == ({} if hidden is None else {said: hidden})
 
 
 def test_a_title_printed_through_a_row_of_cards_is_reported_from_a_real_build(tmp_path):

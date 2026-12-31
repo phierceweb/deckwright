@@ -29,3 +29,7 @@ class MissingToolError(ConfigurationError):
 
 class RenderError(ClientError):
     """An external renderer (headless Chrome, LibreOffice) ran and failed."""
+
+
+class PictureSourceError(ClientError):
+    """A picture library could not be reached, or did not send what it lists."""

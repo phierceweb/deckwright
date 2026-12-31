@@ -369,7 +369,7 @@ nothing to set. Where the story needs the real thing, draw it as a picture:
 | Dot plot / lollipop, categorical | `bar` |
 | Bullet chart (actual vs target) | `bar` of actuals with the target in the title, or a two-series `column` |
 | Treemap, marimekko, sankey | `table`, or `column-stacked-100` for the share |
-| Map | Not as a chart: an `image` of a real one, a `table` of the places, or a schematic built from `box:` placements — `rule` streets, `icon` landmarks, `ellipse` marks — the way [`flows.md`](flows.md) builds a Venn. Placements may not overlap, so a street that crosses another, or a mark that sits on one, takes `bleed: true` ([placement.md](placement.md#what-is-rejected)), which also lets it past the margins: keep its box inside them by hand |
+| Map | Not as a chart: an `image` of a real one, a `table` of the places, or a sketch drawn from lines, discs and icons, which [`drawing.md`](drawing.md#a-map) builds |
 
 ## When a new chart kind lands
 

@@ -115,7 +115,9 @@ def bullets(ctx: SlideCtx) -> BodyResult:
         if heading and index == 0:
             tf = textbox(ctx.slide, x, rect.top, col_w, heading_h)
             head = ctx.style("head")
-            ink, paper = ctx.accent_at(Rect(x, rect.top, col_w, heading_h), size_pt=head.size)
+            band = Rect(x, rect.top, col_w, heading_h)
+            ink, paper = ctx.accent_at(band, size_pt=head.size)
+            marked = ctx.emphasis_at(band)
             para(
                 tf,
                 str(heading),
@@ -126,15 +128,23 @@ def bullets(ctx: SlideCtx) -> BodyResult:
                 first=True,
                 space_after=0,
                 font=ctx.theme.font_for(head),
+                emphasis=marked,
             )
-            ctx.manifest.record(tf._parent, text=str(heading), font_pt=head.size, fg=ink, bg=paper)
+            ctx.manifest.record(
+                tf._parent,
+                text=str(heading),
+                font_pt=head.size,
+                fg=ink,
+                bg=paper,
+                emphasis=marked,
+            )
             ids.append((tf._parent.shape_id, "text"))
         tf = textbox(
             ctx.slide, x, bullets_top, col_w, rect.bottom - bullets_top, anchor=ctx.text_anchor()
         )
-        ink, paper = ctx.text_ink(
-            Rect(x, bullets_top, col_w, rect.bottom - bullets_top), size_pt=style.size
-        )
+        column = Rect(x, bullets_top, col_w, rect.bottom - bullets_top)
+        ink, paper = ctx.text_ink(column, size_pt=style.size)
+        marked = ctx.emphasis_at(column)
         # A hanging indent, or a wrapped line starts left of its own first line — under
         # the dot instead of under the text.
         indent = Inches(hang(style.size, face))
@@ -148,6 +158,7 @@ def bullets(ctx: SlideCtx) -> BodyResult:
                 first=(i == 0),
                 space_after=BULLET_SPACE_AFTER_PT,
                 font=face,
+                emphasis=marked,
             )
             pPr = line._p.get_or_add_pPr()
             pPr.set("marL", str(int(indent)))
@@ -160,6 +171,7 @@ def bullets(ctx: SlideCtx) -> BodyResult:
             space_after_pt=[BULLET_SPACE_AFTER_PT] * len(chunk),
             fg=ink,
             bg=paper,
+            emphasis=marked,
         )
         if columns == 1:
             # One text box would be one click; its paragraphs are the beats a list stages.

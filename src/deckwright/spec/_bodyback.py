@@ -13,11 +13,12 @@ from deckwright.components.bullets import MARKER
 from deckwright.components.card import GHOST_OPACITY
 from deckwright.components.table import TABLE_DEFAULTS
 from deckwright.spec._chartback import chart_block
-from deckwright.spec._figures import said, words_for
+from deckwright.spec._figures import in_bold, said, words_for
 from deckwright.spec._glyphback import glyph_name, is_ghost, opacity
 from deckwright.spec._origin import origin_of
-from deckwright.spec._tree import flat, linked_text, table_grid
+from deckwright.spec._tree import SOFT_BREAK, flat, linked_text, table_grid
 from deckwright.theme.clrscheme import solid_colour
+from deckwright.utils.links import join
 from deckwright.utils.shapes import ALIGN, ANCHOR
 
 _CITE = "— "
@@ -89,7 +90,7 @@ def _caption(shapes: list[Any]) -> dict[str, str]:
         found = origin_of(str(shape.name))
         if found is not None and found.part == "caption" and shape.has_text_frame:
             if lines := text_lines(shape):
-                return {"caption": " ".join(lines)}
+                return {"caption": join(lines, " ")}
     return {}
 
 
@@ -187,10 +188,9 @@ def _card(
     lines = tuple(line for shape in texts for line in text_lines(shape))
     body: dict[str, Any] = {}
     if len(lines) >= 2:
-        body = {"heading": lines[0], "body": " ".join(lines[1:])}
+        body = {"heading": lines[0], "body": join(lines[1:], " ")}
     elif lines:
-        run = texts[0].text_frame.paragraphs[0].runs
-        body = {"heading" if run and run[0].font.bold else "body": lines[0]}
+        body = {"heading" if in_bold(texts[0]) else "body": lines[0]}
     marks = [s for s in shapes[1:] if s not in texts]
     ghosts = [s for s in marks if is_ghost(s)]
     unnamed = []
@@ -227,3 +227,9 @@ def text_lines(shape) -> tuple[str, ...]:
     return tuple(
         line for line in (flat(linked_text(p)) for p in shape.text_frame.paragraphs) if line
     )
+
+
+def broken_lines(shape) -> tuple[str, ...]:
+    """The lines :func:`text_lines` gives, each with its line breaks as typed newlines."""
+    shown = (linked_text(p).replace(SOFT_BREAK, "\n").strip() for p in shape.text_frame.paragraphs)
+    return tuple(line for line in shown if line)

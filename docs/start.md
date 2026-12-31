@@ -67,6 +67,9 @@ A slide can also take `id:`, for a `goto:` to open; `hide: true`, which keeps it
 until one does; `section:`, a name from the deck's `sections:`; and `transition:`, `carry:` and
 `drop:` for shapes that move from slide to slide.
 
+In any line of copy, `*words*` between asterisks come out bold, in the colour the theme sets apart,
+and `[words](https://example.com)` is a link. `\*` is an asterisk.
+
 ## Components
 
 Each line builds as it is, under `at: {cols: full}`.
@@ -87,7 +90,7 @@ Each line builds as it is, under `at: {cols: full}`.
 | `flow` | Steps in order, joined | `flow: {items: [{head: Ask}, {head: Build}]}` |
 | `grid` | The theme's own columns, for looking at a theme | `grid: {}` |
 | `icon` | A mark ([`glyphs.md`](glyphs.md)) | `icon: {name: train, alt: A train}` |
-| `image` | A picture, and words over it | `image: {src: harbour.jpg, alt: A harbour}` |
+| `image` | A picture, and words over it: `over: [A line]` dims it, `lettering: display` sets big lines as display type, and `scrim: {glow: true}` [keeps the picture bright](pictures.md#set-words-on-it) | `image: {src: harbour.jpg, alt: A harbour}` |
 | `nav` | The deck's sections, one marked | `nav: {items: [Why, How], active: Why}` |
 | `panel` | A block of colour, for other things to sit on | `panel: {pair: accent-1}` |
 | `prose` | Paragraphs, or one line at any size | `prose: {paragraphs: ["A line."], rung: lead}` |
@@ -117,14 +120,15 @@ with no `at:`.
 
 On `base`. This is what a build takes; a room reads far less
 ([`treatments.md`](treatments.md#what-the-room-can-read)). `bin/run new "<Name>" --theme <theme>`
-prints another theme's line lengths in the deck's header.
+prints another theme's line lengths in the deck's header. With `room: 5` in the deck document
+([`authoring.md`](authoring.md#type-for-a-room)) a line fits about four fifths as much.
 
 | | Fits about |
 |---|---|
 | A title, full width | 50 characters on a line |
-| `chrome: statement` | 35 characters on a line |
-| `prose` at `display`, full width | 37 characters on a line |
-| `prose` at `hero`, full width | 31 characters on a line |
+| `chrome: statement` | 33 characters on a line |
+| `prose` at `display`, full width | 35 characters on a line |
+| `prose` at `hero`, full width | 30 characters on a line |
 | `bullets` | 14 of one line |
 | `callouts` | 8 with a one-line body, 5 with two |
 | `table` | A header and 11 rows |

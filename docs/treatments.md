@@ -68,7 +68,7 @@ find these in it and ask:
 | Discs, cards and rules on slide after slide | What does this look like in the world? [Draw that](#drawing-what-no-component-draws). |
 | A `flow` | Is the order the point? If it is not, it is a list, and [a list costs less room](flows.md). |
 | A `callouts` | Does every item need its second line? If not, `bullets`. |
-| No photograph anywhere | Would one picture do more than three cards? |
+| No photograph anywhere | Would one picture do more than three cards? [`pictures find`](pictures.md#find-one-you-may-use) looks for one you may use. |
 | A `column` chart | Is the claim a ranking, a trend or one number? [Each has its own answer](choosing.md#the-intent-table). |
 | A click for every item | What does the room do on this click? [Reading the next item is not enough](lessons.md#choosing-between-them). |
 
@@ -89,7 +89,7 @@ anything here.
 | "Two paragraphs of argument" | `prose` | `bullets`, only if the lines are truly parallel items — prose in a bullet costume wraps ragged against its own dots |
 | "Someone said this, and who matters" | `prose` with `cite:` | `callouts`, if it is three short quotes rather than one voice |
 | "Look at the actual file" | `document` | `bullets`, if you are writing the words rather than quoting them |
-| "The picture is the point" | `image`, bled to the placement | `background:`, if the type is the point and the picture is only a surface |
+| "The picture is the point" | `image`, bled to the placement; with words on it, [left bright](pictures.md#set-words-on-it) | `background:`, if the type is the point and the picture is only a surface |
 | "Watch it happen" | `video`, wide enough to read | `image`, if one frame of it makes the point |
 | "Where are we in this deck" | `nav` | a divider slide, if the deck is short enough to afford one |
 | "These two regions are different" | `rule` between them | `panel`, if the region carries its own content rather than merely ending the one beside it |
@@ -118,6 +118,7 @@ changing, and repeating the composition is what lets Morph pair it.
 
 | The slide's job | Composition | Spec |
 |---|---|---|
+| The opening, a turn or the close, on something the room could see | One large line on a picture that fills the slide | `at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}`, `bleed: true`, and an `image` with its line in `over:` at `rung: hero`; `lettering: display` sets it as display type, and `scrim: {glow: true}` keeps the picture bright as well ([which suits](pictures.md#set-words-on-it)) |
 | A figure the title explains | The figure alone across the band | `at: {cols: full}`, and nothing under it |
 | One rule or result the room must keep | A statement: the title is the slide | `chrome: statement`, no `place:` |
 | A list or a figure read beside its claim | A side title | `chrome: side`; the body at `cols: full` takes the columns beside it |
@@ -185,16 +186,33 @@ Another theme writes other sizes: read them from its
 - **Write `body` and `caption` lines for the near seats and for whoever opens the file
   afterwards.** They support the claim, and the slide makes it without them. What the
   presenter will say goes in `notes:`, not in a body line.
+- **Mark the words that carry the point**, `*like this*`, where a line holds more than the point.
+  They come out bold in the theme's own colour ([`authoring.md`](authoring.md#emphasis-in-text)).
+  One phrase to a slide: a second one asks the room which matters.
+- **Use a `kicker:` to say where a slide belongs**: the part, the step, the subject. It takes the same
+  colour as a marked phrase, so it stands apart from the title without being large. Where the title
+  marks a phrase too and the two compete, keep the kicker plain with
+  [`chrome: {kicker: {ink: ink}}`](authoring.md#a-kickers-colour), or leave it out.
+- **Give the one line a slide is about `display` or `hero`**: `chrome: statement`, a `prose` with
+  `rung: hero`, or a picture's `over:` line. On the built-in theme those two rungs are in Georgia,
+  a serif at regular weight, so the line looks different from every other as well as larger (on a
+  picture, with `lettering: display` or a glow). That is worth having on the
+  opening, a turn and the close, and on a slide with nothing beside it to read; on every slide it is
+  only a second typeface.
 - **Treat a `table`, a `code` listing and a chart's axes as evidence to point at.** They are
   `body` or `caption` throughout, so say the finding in the title and cut the rows the finding
   does not need.
-- **When nobody can say how deep the room is, write for 5 screen heights**: the claim at
-  `head` or above. That is a default, not a measurement.
+- **When nobody can say how deep the room is, write for 5 screen heights**: `room: 5`, or the
+  claim at `head` or above. That is a default, not a measurement.
 
 **Do not** reach for a size to fix one slide. A component takes none of its own, apart from
 the few with a `rung:` (a line in a `chrome:` block, `prose`, `ellipse`, `equation`, an image's
-`over:` lines) and `code`'s `size:`. A deck for a deep room is a theme matter: raise `body` in the
-theme's `type.ramp` and every slide follows, and the build or `qa` names what no longer fits.
+`over:` lines) and `code`'s `size:`.
+
+**For a deep room, say `room:` in the deck document.** `room: 6` raises every size together, so that
+`body` reads from 6 screen heights back, and the build names each slide that no longer fits
+([`authoring.md`](authoring.md#type-for-a-room)). Read the last column of the table above as it is
+without one.
 
 A deck that is sent and read at a desk sits within 3 screen heights, where every rung carries,
 and none of this binds it. `qa`'s `min-font` holds a deck to the theme's own floor, 10.5pt at
@@ -406,6 +424,9 @@ deck then needs the folder named in front of it:
 DECKWRIGHT_ICON_DIR=authoring/night-trains/glyphs bin/run build authoring/night-trains/night-trains.deck.yaml
 ```
 
+**A scene, a map, a thing in its place: draw it from icons, lines and blocks.**
+[`drawing.md`](drawing.md) builds one, then changes it on the next slide.
+
 **Anything else, such as a Sankey or a cutaway: place a picture.** Write it as HTML or SVG, run
 [`bin/run shot`](cli.md#shot--screenshot-an-html-file) on it with `--out` beside the spec, and
 place the file: `image: {src: art.png, fit: contain, alt: …}`. Its words cannot be edited,
@@ -413,8 +434,10 @@ searched or checked by `qa`, and it keeps its colours when the theme changes. Se
 large as the slide's own.
 
 **A photograph comes from the person**: a file they give you, or one the project already holds.
-Where there is neither, ask for one, and say what it should show. Fitting it, and setting words
-on it, is [`image`](components.md#image--a-photograph-and-any-text-reversed-out-of-it).
+Where there is neither, ask for one, and say what it should show, or
+[find one whose licence allows it](pictures.md#find-one-you-may-use). Crediting it, cutting it
+round its subject with `focus:`, setting it in the theme's colours with `tone:` and putting words on
+it, dimmed or bright, is [`pictures.md`](pictures.md).
 
 ## When none of these is the shape
 

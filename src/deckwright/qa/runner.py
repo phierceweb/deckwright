@@ -23,7 +23,8 @@ from deckwright.qa.geometry import (
 )
 from deckwright.qa.charts import check_charts
 from deckwright.qa.chrome import check_chrome_overlap
-from deckwright.qa.fills import check_fill_ground
+from deckwright.qa.emphasis import check_emphasis
+from deckwright.qa.fills import check_chart_ground, check_fill_ground
 from deckwright.qa.fonts import check_faces
 from deckwright.qa.imagery import check_render_contrast
 from deckwright.qa.model import Finding, QaReport, Severity
@@ -39,6 +40,7 @@ from deckwright.qa.titles import check_slide_titles
 from deckwright.services.render import render_to_images, reuse_render
 from deckwright.theme import load_theme
 from deckwright.theme.model import Theme
+from deckwright.theme.room import for_room
 from deckwright.utils.provenance import read_manifest
 
 logger = get_logger(__name__)
@@ -148,7 +150,7 @@ def run_qa(
     theme_file = _theme_file(theme_path, data.get("theme_path"), manifest_path, data.get("theme"))
     if not theme_file:
         raise SpecError(f"{manifest_path.name}: no theme_path recorded — pass --theme")
-    theme = load_theme(theme_file)
+    theme = for_room(load_theme(theme_file), data.get("room"))
 
     findings: list[Finding] = []
     findings.extend(_substituted_theme(theme, data, theme_file))
@@ -169,6 +171,8 @@ def run_qa(
         check_type_sizes,
         check_contrast,
         check_fill_ground,
+        check_chart_ground,
+        check_emphasis,
         check_text_fit,
         check_placeholder,
         check_beats,

@@ -1847,6 +1847,77 @@ def test_a_click_sequence_with_a_chained_group_validates(schema):
     assert _validate(schema, prs) == []
 
 
+def _broken_line(*, properties_first: bool = True):
+    """A marked, linked line with a break typed in it, as an ``over:`` line is written."""
+    from pptx.dml.color import RGBColor
+
+    from deckwright.utils.shapes import Emphasis, break_lines, para, textbox
+
+    prs, slide, *_ = _deck()
+    frame = textbox(slide, 1, 5, 4, 1)
+    line = "Look up\non your *way\nhome* with [a map](https://example.com/map)"
+    written = para(
+        frame, line, 46, RGBColor(0, 0, 0), first=True, font="Georgia", emphasis=Emphasis()
+    )
+    break_lines(written)
+    if not properties_first:
+        for br in written._p.findall(qn("a:br")):
+            br.insert(0, br.makeelement(qn("a:t"), {}))
+    return prs, written
+
+
+def test_a_line_broken_where_it_was_typed_to_validates(schema):
+    prs, written = _broken_line()
+    assert len(written._p.findall(qn("a:br"))) == 2
+    assert _validate(schema, prs) == []
+
+
+def test_the_gate_catches_a_break_holding_text(schema):
+    """The negative control."""
+    assert _validate(schema, _broken_line(properties_first=False)[0]) != []
+
+
+def _glowing(schema, *, sound: bool = True):
+    """A marked, linked line with a halo round its letters."""
+    from pptx.dml.color import RGBColor
+
+    from deckwright.utils.shapes import Emphasis, glow, para, textbox
+
+    prs, slide, *_ = _deck()
+    line = "Look *up* with [a map](https://example.com/map)"
+    frame = textbox(slide, 1, 5, 4, 1)
+    written = para(frame, line, 46, RGBColor(0, 0, 0), first=True, emphasis=Emphasis())
+    glow(written, "12161B", radius_pt=13.8, opacity=0.85)
+    if not sound:
+        for run in written.runs:
+            run._r.rPr.append(run._r.rPr.find(qn("a:effectLst")))
+    return _validate(schema, prs)
+
+
+def test_a_line_with_a_glow_validates(schema):
+    assert _glowing(schema) == []
+
+
+def test_the_gate_catches_a_glow_after_the_typeface(schema):
+    """The negative control."""
+    assert _glowing(schema, sound=False) != []
+
+
+@pytest.mark.parametrize("sound", [True, False])
+def test_the_note_that_a_glow_was_not_needed_validates_on_a_shape_that_is_clicked(schema, sound):
+    from deckwright.components._over import glow_unneeded, note_glow_unneeded
+
+    prs, slide, *_ = _deck()
+    box = slide.shapes[0]
+    note_glow_unneeded(box)
+    box.click_action.target_slide = slide
+    assert glow_unneeded(box)
+    if not sound:
+        c_nv_pr = box._element._nvXxPr.cNvPr
+        c_nv_pr.insert(0, c_nv_pr.find(qn("a:extLst")))
+    assert (_validate(schema, prs) == []) is sound
+
+
 def _described(**counts) -> bytes:
     from deckwright.compile.docprops import describe
 

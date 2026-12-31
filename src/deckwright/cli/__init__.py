@@ -11,7 +11,7 @@ import sys
 
 from deckwright.cli._app import app
 from deckwright.cli._run import run_cli
-from deckwright.cli import build, glyphs, onboarding, reading  # noqa: F401 — import registers the commands
+from deckwright.cli import build, glyphs, onboarding, pictures, reading  # noqa: F401 — import registers the commands
 from deckwright.config import load_env
 
 __all__ = ["app", "main"]

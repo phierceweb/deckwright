@@ -8,7 +8,7 @@ from deckwright.compile.record import box_of, owns
 from deckwright.qa.model import Finding, Severity
 from deckwright.qa.walk import all_shapes, slides, unique_shapes
 from deckwright.theme.model import Rect, Theme
-from deckwright.utils.text import LINE_HEIGHT, wrapped_lines
+from deckwright.utils.text import LINE_HEIGHT, typed_rows, wrapped_lines
 from deckwright.utils.color import AA_LARGE, contrast_ratio, required_ratio
 
 _EDGE_TOLERANCE = 0.01
@@ -209,7 +209,8 @@ def check_text_fit(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
     A multi-line record without per-line sizes is skipped rather than guessed at:
     measuring a body paragraph at its heading's size over-reports badly, so a component
     owes a ``line_pt`` before this check can see it. Recorded ``space_after_pt`` counts
-    between paragraphs; the space after the last one sets no ink.
+    between paragraphs; the space after the last one sets no ink. Rows are 1.2 apart unless
+    ``line_advance`` says otherwise, and only a record with one breaks where a line was typed to.
     """
     findings: list[Finding] = []
     for slide in slides(manifest):
@@ -223,12 +224,17 @@ def check_text_fit(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
             width, height = box.get("w", 0.0), box.get("h", 0.0)
             if width <= 0 or height <= 0:
                 continue
+            advances = shape.get("line_advance") or []
+            broken = len(advances) == len(lines)
             needed = sum(
-                wrapped_lines(str(line), width_in=width, size_pt=pt, face=theme.face, links=False)
+                wrapped_lines(row, width_in=width, size_pt=pt, face=theme.face, links=False)
                 * pt
-                * LINE_HEIGHT
+                * advance
                 / 72
-                for line, pt in zip(lines, sizes, strict=True)
+                for line, pt, advance in zip(
+                    lines, sizes, advances if broken else [LINE_HEIGHT] * len(lines), strict=True
+                )
+                for row in (typed_rows(str(line), links=False) if broken else [str(line)])
             )
             spacing = shape.get("space_after_pt") or []
             if len(spacing) == len(lines):
@@ -261,13 +267,17 @@ def check_contrast(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
     findings: list[Finding] = []
     for slide in slides(manifest):
         for shape in all_shapes(slide):
-            fg, bg = shape.get("fg"), shape.get("bg")
-            if not fg or not bg or shape.get("rendered", "native") != "native":
+            # The pixels beside letters that glow are the glow's, whatever the picture is.
+            bg = shape.get("glow") or shape.get("bg")
+            if not bg or shape.get("rendered", "native") != "native":
                 continue
             size = shape.get("font_pt") or 0.0
             required = required_ratio(size) if size else AA_LARGE
-            ratio = contrast_ratio(fg, bg)
-            if ratio < required:
+            # The colour of its marked words stands on the same ground as its ink.
+            for fg in dict.fromkeys(c for k in ("fg", "emphasis") if (c := shape.get(k))):
+                ratio = contrast_ratio(fg, bg)
+                if ratio >= required:
+                    continue
                 # Below 3:1 no backdrop redeems it; above, the real one may be better.
                 severity = Severity.ERROR if ratio < AA_LARGE else Severity.WARN
                 findings.append(

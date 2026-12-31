@@ -14,7 +14,7 @@ from deckwright.utils.shapes import para, rrect, textbox
 from deckwright.utils.text import LINE_HEIGHT, wrapped_lines
 
 from deckwright.components._shape import known_fields
-from deckwright.components._shared import body as body_line
+from deckwright.components._shared import body as body_line, box_of
 
 _FIELDS = ("roles", "caption", "columns")
 _MAX_COLUMNS = 8
@@ -93,8 +93,9 @@ def swatches(ctx: SlideCtx) -> BodyResult:
             + ctx.theme.scale.y(_CAPTION_GAP_RUNG)
         )
         note = textbox(ctx.slide, rect.left, top, caption_w, caption_h)
-        body_line(ctx, note, caption, first=True)
-        ctx.manifest.record(note._parent, text=caption)
+        marked = ctx.emphasis_at(box_of(note._parent))
+        _, paper = body_line(ctx, note, caption, first=True, marked=marked)
+        ctx.manifest.record(note._parent, text=caption, bg=paper, emphasis=marked)
         groups.append([(note._parent.shape_id, "text")])
     return BodyResult(groups=groups, height=extent)
 

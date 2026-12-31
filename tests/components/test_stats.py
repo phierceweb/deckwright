@@ -261,3 +261,49 @@ def test_a_stat_label_word_wider_than_its_tile_is_refused(ctx_factory):
         LayoutError, match=r"'Pneumonoultramicroscopicsilicovolcanoconiosis' .*would break mid-word"
     ):
         get_component("stats")(ctx)
+
+
+def _row(label, value="7", **first):
+    """Four tiles across, 2.53in inside each, the first with ``label``: 36pt over 13pt."""
+    return [{"value": value, "label": label, **first}] + [{"value": "8", "label": "x"}] * 3
+
+
+def _depths(ctx_factory, items):
+    ctx = ctx_factory({"stats": {"items": items}})
+    result = get_component("stats")(ctx)
+    return [round(tile.height / 914400, 3) for tile in _tiles(ctx)], round(result.height, 3)
+
+
+def test_a_tile_is_as_deep_as_its_words_and_the_row_stays_level(ctx_factory):
+    """0.14in above, 0.6in of number, four 0.217in rows of label and 0.14in under them."""
+    deep = _depths(ctx_factory, _row(" ".join(["exports"] * 14)))
+    assert deep == ([1.747] * 4, 1.747)
+
+
+def test_a_number_that_wraps_deepens_its_tile(ctx_factory):
+    """Two 0.6in rows and one of label."""
+    assert _depths(ctx_factory, _row("exports", "12 of 34 in all"))[0] == [1.697] * 4
+
+
+def test_a_tile_whose_words_need_less_keeps_a_fifth_of_the_canvas(ctx_factory):
+    assert _depths(ctx_factory, _row("exports " * 6)) == ([1.5] * 4, 1.5)
+
+
+def test_a_mark_is_added_to_the_depth_the_words_need(ctx_factory):
+    label = " ".join(["exports"] * 14)
+    plain, marked = (_depths(ctx_factory, _row(label, **i))[1] for i in ({}, {"icon": "bolt"}))
+    short = _depths(ctx_factory, _row("exports", icon="bolt"))[1] - 1.5
+    assert marked - plain == pytest.approx(short, abs=0.002)
+    assert short > 0.3
+
+
+def test_labels_too_deep_for_the_placement_are_refused_with_the_way_out(ctx_factory):
+    ctx = ctx_factory({"stats": {"items": _row(" ".join(["exports"] * 120))}})
+    with pytest.raises(LayoutError, match="reduce the items or shorten the labels$"):
+        get_component("stats")(ctx)
+
+
+def test_an_item_that_is_no_mapping_is_refused_by_name(ctx_factory):
+    ctx = ctx_factory({"stats": {"items": ["42"]}})
+    with pytest.raises(LayoutError, match="item 1 needs a 'value'"):
+        get_component("stats")(ctx)

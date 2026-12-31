@@ -1,0 +1,24 @@
+cover.jpg:
+  page: https://wordpress.org/photos/photo/624675bd79/
+  author: Deepak Rajpal
+  licence: CC0 1.0
+  words: clear blue sky
+  served: 2048x1536
+  taken: 2026-12-29
+  sha256: 8329dab24d55ca5d6ad5c31745c24463d025d33c7991f9eecc88878de4622a31
+moon.jpg:
+  page: https://commons.wikimedia.org/wiki/File:Apollo_17_Harrison_H._Schmitt_and_Tracy%27s_Rock_-_AS17-140-21493%2BAS17-140-21497_2025.jpg
+  author: Eugene A. Cernan Photomontage by User:Grunpfnul
+  licence: Public domain
+  words: Apollo astronaut lunar surface
+  served: 3840x1830
+  taken: 2026-12-29
+  sha256: ef237eaa0eca527f37e9e16f7ba6045acf23eefe87ab8553ff7721a2d47fe92d
+close.jpg:
+  page: https://commons.wikimedia.org/wiki/File:Sunset_over_St%C3%A5ngehuvud_3.jpg
+  author: W.carter
+  licence: CC0
+  words: sunset sky horizon
+  served: 3840x2160
+  taken: 2026-12-29
+  sha256: 066b79acb03ec237cd33bb9e76a6de1a9f3fd8fd1dac0777bdbb7eb64c7fe9ae

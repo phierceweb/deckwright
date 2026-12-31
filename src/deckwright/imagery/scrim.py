@@ -20,16 +20,23 @@ from deckwright.utils.keys import refuse_unknown
 GRADIENTS = ("none", "top", "bottom")
 AUTO = "auto"
 
-_SCRIM_KEYS = ("pair", "opacity", "gradient")
+_SCRIM_KEYS = ("pair", "opacity", "gradient", "glow")
 
 
 @dataclass(frozen=True)
 class ScrimSpec:
-    """What an author asked for. ``opacity`` of None means "solve it from the pixels"."""
+    """What an author asked for. ``opacity`` of None means "solve it from the pixels", and
+    ``glow`` a halo round the letters in place of any sheet."""
 
     pair: str
     opacity: float | None = None
     gradient: str = "none"
+    glow: bool = False
+
+    @property
+    def auto(self) -> bool:
+        """Whether it is the default: one flat sheet, its opacity solved."""
+        return self.opacity is None and self.gradient == "none" and not self.glow
 
 
 @dataclass(frozen=True)
@@ -69,11 +76,25 @@ def scrim_spec(cfg: Any, *, default_pair: str, where: str) -> ScrimSpec:
         raise LayoutError(
             f"{where}: scrim gradient must be one of {', '.join(GRADIENTS)}, got {gradient!r}"
         )
-    return ScrimSpec(
-        pair=str(cfg.get("pair", default_pair)),
-        opacity=_opacity(cfg.get("opacity"), where=where),
-        gradient=gradient,
-    )
+    opacity = _opacity(cfg.get("opacity"), where=where)
+    glow = boolean(cfg.get("glow", False))
+    if not isinstance(glow, bool):
+        raise LayoutError(f"{where}: scrim glow is true or false, got {glow!r}")
+    if glow and (opacity is not None or gradient != "none"):
+        raise LayoutError(
+            f"{where}: 'glow: true' sets the letters on the picture with no sheet, so it takes no "
+            f"'opacity:' or 'gradient:'; drop those for the glow, or drop 'glow' for the sheet"
+        )
+    return ScrimSpec(str(cfg.get("pair", default_pair)), opacity, gradient, glow)
+
+
+def refuse_glow(spec: ScrimSpec, *, where: str) -> None:
+    """Refuse a glow asked of a picture with no words of its own to put it round."""
+    if spec.glow:
+        raise LayoutError(
+            f"{where}: 'glow: true' goes round the 'over' lines of an 'image', and there are none "
+            f"here; write the words as 'over' lines, or drop 'glow' for a sheet over the picture"
+        )
 
 
 def _opacity(value: Any, *, where: str) -> float | None:

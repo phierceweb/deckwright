@@ -189,3 +189,17 @@ def test_a_placement_too_narrow_for_any_plate_is_refused_by_its_width(ctx_factor
     ctx.rect = Rect(left=1.0, top=1.0, width=0.5, height=3.0)
     with pytest.raises(LayoutError, match=r"the placement is 0\.50in wide.* widen the placement"):
         get_component("code")(ctx)
+
+
+@pytest.mark.parametrize(("size", "band"), [(18, 0.42), (36, 0.65)], ids=["18pt", "36pt"])
+def test_the_plate_starts_below_the_line_of_its_heading(ctx_factory, theme, size, band):
+    """A 36pt line is 0.6in deep, over the 0.42in a heading takes at its least."""
+    head = dataclasses.replace(theme.ramp["head"], rung=size / 7.5)
+    look = dataclasses.replace(theme, ramp={**theme.ramp, "head": head})
+    ctx = ctx_factory({"code": {"heading": "Label", "lines": ["a"]}}, theme_override=look)
+    result = get_component("code")(ctx)
+    label, plate = (s for s in ctx.slide.shapes if s.has_text_frame)
+    assert label.text_frame.paragraphs[0].runs[0].font.size == Pt(size)
+    assert label.height / 914400 == pytest.approx(band, abs=0.001)
+    assert (plate.top - label.top) / 914400 == pytest.approx(band, abs=0.001)
+    assert result.height == pytest.approx(band + plate.height / 914400, abs=0.001)

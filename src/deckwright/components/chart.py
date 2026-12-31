@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from deckwright.errors import LayoutError
-from deckwright.charts.record import record_chart_text
+from deckwright.charts.record import drawn_fills, record_chart_text
 from deckwright.charts._kinds import _BUILDABLE_BY_CATEGORY
 from deckwright.charts.model import ChartSpec
 from deckwright.charts.native import add_native_chart
@@ -41,7 +41,10 @@ def chart(ctx: SlideCtx) -> BodyResult:
 
     frame = add_native_chart(ctx, spec, rect)
     describe(frame, alt=alt, decorative=decorative)
-    ctx.manifest.record(frame, rendered="native")
+    _, ground = ctx.text_ink(rect, size_pt=ctx.style("caption").size)
+    ctx.manifest.record(
+        frame, rendered="native", ground=ground, fills=drawn_fills(ctx, frame, spec)
+    )
     record_chart_text(ctx, frame, spec)
     height = frame.height / _EMU_PER_INCH
     group: list[RevealItem] = [(frame.shape_id, "datum")]

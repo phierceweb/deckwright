@@ -13,7 +13,7 @@ from deckwright.layouts.components import BodyResult, Measured, component
 from deckwright.layouts.registry import Disc, SlideCtx
 from deckwright.theme.model import TypeStyle
 from deckwright.theme.palette import Pair
-from deckwright.utils.shapes import ALIGN, ANCHOR, para
+from deckwright.utils.shapes import ALIGN, ANCHOR, Emphasis, para
 from deckwright.utils.text import LINE_HEIGHT, estimate_caveat, wrapped_lines
 
 from deckwright.components._shape import (
@@ -58,8 +58,9 @@ def ellipse(ctx: SlideCtx) -> BodyResult:
     disc = anchored(rect, diameter, diameter, align=ctx.align, anchor=ctx.anchor)
     shape = oval(ctx, disc, ctx.rgb(pair.bg), line=visible_edge(ctx, pair))
     label = None if ctx.body.get("label") is None else str(ctx.body["label"])
+    marked = ctx.emphasis_on(pair.bg)
     if label:
-        _label(ctx, shape, label, diameter=diameter, ink=pair.fg, style=style)
+        _label(ctx, shape, label, diameter=diameter, ink=pair.fg, style=style, marked=marked)
     shadow(ctx, shape)
     ctx.manifest.record(
         shape,
@@ -69,12 +70,22 @@ def ellipse(ctx: SlideCtx) -> BodyResult:
         bg=pair.bg,
         fill=pair.bg if str(ctx.body.get("pair", _PAIR_DEFAULT)) != "surface" else None,
         ground=ctx.behind(disc, ink=pair.bg),
+        emphasis=marked,
     )
     ctx.painted.append((disc, Disc(pair.bg)))
     return BodyResult(groups=[[(shape.shape_id, "surface")]], height=diameter)
 
 
-def _label(ctx: SlideCtx, shape, text: str, *, diameter: float, ink: str, style: TypeStyle) -> None:
+def _label(
+    ctx: SlideCtx,
+    shape,
+    text: str,
+    *,
+    diameter: float,
+    ink: str,
+    style: TypeStyle,
+    marked: Emphasis,
+) -> None:
     """Centre a label in the disc, refusing a disc the label does not fit inside."""
     measure = diameter * _INSCRIBED
     line_h = style.size * LINE_HEIGHT / 72
@@ -104,4 +115,5 @@ def _label(ctx: SlideCtx, shape, text: str, *, diameter: float, ink: str, style:
         first=True,
         space_after=0,
         font=ctx.theme.font_for(style),
+        emphasis=marked,
     )

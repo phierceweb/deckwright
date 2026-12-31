@@ -97,6 +97,7 @@ def fanout(ctx: SlideCtx) -> BodyResult:
     )
     ctx.painted.append((Rect(r.left, src_y, src_w, src_h), accent_hex))
     tf = textbox(ctx.slide, r.left + 0.16, src_y, src_w - 0.32, src_h, anchor=MSO_ANCHOR.MIDDLE)
+    marked = ctx.emphasis_on(accent_hex)
     para(
         tf,
         source,
@@ -107,6 +108,7 @@ def fanout(ctx: SlideCtx) -> BodyResult:
         first=True,
         space_after=0,
         font=ctx.theme.mono,
+        emphasis=marked,
     )
     ctx.manifest.record(
         tf._parent,
@@ -114,6 +116,7 @@ def fanout(ctx: SlideCtx) -> BodyResult:
         font_pt=caption.size * 1.3,
         fg=ctx.ink_on(accent_hex),
         bg=accent_hex,
+        emphasis=marked,
     )
 
     first_y = r.top + lane / 2
@@ -179,9 +182,22 @@ def fanout(ctx: SlideCtx) -> BodyResult:
         chip = textbox(
             ctx.slide, chip_x, mid - chip_h / 2, chip_w, chip_h, anchor=MSO_ANCHOR.MIDDLE
         )
-        ink, paper = ctx.text_ink(Rect(chip_x, mid - chip_h / 2, chip_w, chip_h), size_pt=body.size)
-        para(chip, text, body.size, ctx.rgb(ink), first=True, space_after=0, font=ctx.theme.face)
-        ctx.manifest.record(chip._parent, lines=[text], font_pt=body.size, fg=ink, bg=paper)
+        box = Rect(chip_x, mid - chip_h / 2, chip_w, chip_h)
+        ink, paper = ctx.text_ink(box, size_pt=body.size)
+        marked = ctx.emphasis_at(box)
+        para(
+            chip,
+            text,
+            body.size,
+            ctx.rgb(ink),
+            first=True,
+            space_after=0,
+            font=ctx.theme.face,
+            emphasis=marked,
+        )
+        ctx.manifest.record(
+            chip._parent, lines=[text], font_pt=body.size, fg=ink, bg=paper, emphasis=marked
+        )
         ids.append((chip._parent.shape_id, "text"))
         groups.append(ids)
 

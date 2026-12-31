@@ -8,6 +8,7 @@ from pptx.oxml.ns import qn
 import deckwright.components  # noqa: F401 — registers the built-ins
 from deckwright.errors import LayoutError
 from deckwright.layouts.components import get_component
+from deckwright.theme import load_theme
 from deckwright.theme.model import Rect
 
 _MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -88,6 +89,13 @@ def test_the_rung_sets_the_size_of_both_branches(ctx_factory):
     choice, fallback = list(_alternate(ctx))
     assert {r.get("sz") for r in choice.iter(qn("a:rPr"))} == {"3200"}
     assert {r.get("sz") for r in fallback.iter(qn("a:rPr"))} == {"3200"}
+
+
+def test_a_rung_with_a_face_of_its_own_leaves_the_line_in_the_body_face(ctx_factory):
+    """`base` sets `display` in Georgia, whose figures drop below the line."""
+    ctx = _set(ctx_factory, {"tex": "x^4", "rung": "display"}, theme_override=load_theme("base"))
+    _, fallback = list(_alternate(ctx))
+    assert [f.get("typeface") for f in fallback.iter(qn("a:latin"))] == ["Helvetica"]
 
 
 def test_a_stacked_fraction_reserves_a_second_row(ctx_factory):

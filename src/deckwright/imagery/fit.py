@@ -16,6 +16,7 @@ MASKS = ("none", "circle", "rounded")
 
 _ALIGN_U = {"left": 0.0, "center": 0.5, "right": 1.0}
 _ANCHOR_V = {"top": 0.0, "middle": 0.5, "bottom": 1.0}
+CENTRE = (0.5, 0.5)
 
 
 @dataclass(frozen=True)
@@ -96,12 +97,15 @@ def fit_image(
     crop: float | None = None,
     align: str = "center",
     anchor: str = "middle",
+    focus: tuple[float, float] = CENTRE,
 ) -> ImageFit:
     """Fit a source of ``source_aspect`` into ``box``.
 
-    ``crop`` trims the source to that aspect first, centred, so a portrait shot can
-    be told to read as a 16:9 band before the box gets a say. ``align``/``anchor``
-    only matter for ``contain``, where the fitted picture is smaller than the box.
+    ``crop`` trims the source to that aspect first, so a portrait shot can be told to read
+    as a 16:9 band before the box gets a say. ``focus`` is the point of the source, as
+    fractions from its top left, that each cut keeps as near its own middle as the edges
+    allow. ``align``/``anchor`` only matter for ``contain``, where the fitted picture is
+    smaller than the box.
     """
     if fit not in FITS:
         raise LayoutError(f"unknown fit {fit!r}; expected one of {', '.join(FITS)}")
@@ -110,10 +114,11 @@ def fit_image(
     trim = (0.0, 0.0, 0.0, 0.0)
     aspect = source_aspect
     if crop is not None:
-        trim = _centre_trim(aspect, crop)
+        trim = _trim(aspect, crop, focus=focus)
         aspect = crop
     if fit == "cover":
-        return ImageFit(box, _compose(trim, _centre_trim(aspect, box.width / box.height)))
+        within = _carried(focus, trim)
+        return ImageFit(box, _compose(trim, _trim(aspect, box.width / box.height, focus=within)))
     return ImageFit(_inset(box, aspect, align=align, anchor=anchor), trim)
 
 
@@ -162,15 +167,31 @@ def _inset(box: Rect, aspect: float, *, align: str, anchor: str) -> Rect:
     )
 
 
-def _centre_trim(aspect: float, target: float) -> tuple[float, float, float, float]:
+def _trim(
+    aspect: float, target: float, *, focus: tuple[float, float]
+) -> tuple[float, float, float, float]:
     """Fractions to cut off each edge of a window of ``aspect`` to leave ``target``."""
     if abs(aspect - target) < 1e-9:
         return (0.0, 0.0, 0.0, 0.0)
     if aspect > target:
-        cut = (1.0 - target / aspect) / 2
-        return (cut, 0.0, cut, 0.0)
-    cut = (1.0 - aspect / target) / 2
-    return (0.0, cut, 0.0, cut)
+        left, right = _split(1.0 - target / aspect, focus[0])
+        return (left, 0.0, right, 0.0)
+    top, bottom = _split(1.0 - aspect / target, focus[1])
+    return (0.0, top, 0.0, bottom)
+
+
+def _split(cut: float, focus: float) -> tuple[float, float]:
+    """``cut`` shared between two edges so that what is left is centred on ``focus``."""
+    before = min(max(cut / 2 + focus - 0.5, 0.0), cut)
+    return before, cut - before
+
+
+def _carried(
+    focus: tuple[float, float], trim: tuple[float, float, float, float]
+) -> tuple[float, float]:
+    """``focus`` as a point of the window ``trim`` leaves."""
+    left, top, right, bottom = trim
+    return (focus[0] - left) / (1.0 - left - right), (focus[1] - top) / (1.0 - top - bottom)
 
 
 def _compose(

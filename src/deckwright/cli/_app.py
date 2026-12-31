@@ -18,7 +18,7 @@ app = typer.Typer(
 
 def _print_version(show: bool) -> None:
     if show:
-        from deckwright.doctor import installed_version
+        from deckwright.utils.version import installed_version
 
         typer.echo(f"deckwright {installed_version()}")
         raise typer.Exit()

@@ -40,7 +40,7 @@ from deckwright.theme.defaults import (
 )
 from deckwright.theme.model import Theme
 from deckwright.theme.palette import build_palette
-from deckwright.theme.resolve import beside
+from deckwright.theme.resolve import beside, builtin_dir
 from deckwright.theme.resolve import resolve_theme, theme_dir, theme_file  # noqa: F401 — re-exported
 from deckwright.theme.scale import Scale
 from deckwright.theme.surface import Surface, inherited_surface
@@ -238,6 +238,7 @@ def load_theme(
         icons=blocks.icons(raw.get("icons"), path=path),
         compose_layout=(str(raw["compose_layout"]) if raw.get("compose_layout") else None),
         surface=surface,
+        built_in=path.resolve().parent == builtin_dir().resolve(),
         hash=_hash(path, template),
     )
     logger.info(

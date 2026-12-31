@@ -10,7 +10,7 @@ from pptx import Presentation
 from pptx.oxml.ns import qn
 
 from deckwright.compile import build_deck
-from deckwright.compile.build import _drop_template_slides
+from deckwright.compile.drawing import _drop_template_slides
 from deckwright.errors import LayoutError, SpecError, ThemeError
 from deckwright.theme.chartstyle import ChartStyle
 from deckwright.theme import Grid, Scale, load_theme

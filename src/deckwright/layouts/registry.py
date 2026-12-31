@@ -24,7 +24,7 @@ from deckwright.theme.scale import (
     Grid,
 )  # not via deckwright.theme: theme/load.py imports this module
 from deckwright.utils.color import AA_LARGE, contrast_ratio, required_ratio
-from deckwright.utils.shapes import ALIGN, ANCHOR
+from deckwright.utils.shapes import ALIGN, ANCHOR, Emphasis
 
 if TYPE_CHECKING:  # deckwright.imagery.paint takes a ctx, so the name stays annotation-only
     from deckwright.imagery.backdrop import Backdrop
@@ -137,20 +137,23 @@ class SlideCtx:
         if rect is None:
             return [paper]
         probe = ink or self.pair.fg
-        candidates = [paper if self.backdrop is None else self.backdrop.behind(rect, ink=probe)]
-        for frame, surface in self.painted:
-            shared = _overlap(frame, rect)
+        return [
+            surface if isinstance(surface, str) else surface.behind(shared, ink=probe)
+            for shared, surface in self._under(rect, paper)
+        ]
+
+    def _under(self, rect: Rect, paper: str) -> list[tuple[Rect, str | Backdrop]]:
+        """Each fill and picture painted under ``rect``, lowest first, with the part of it
+        ``rect`` crosses."""
+        under: list[tuple[Rect, str | Backdrop]] = [(rect, self.backdrop or paper)]
+        for frame, painted in self.painted:
+            shared = frame.overlap(rect)
             if shared is None:
                 continue
-            solid = frame
-            if isinstance(surface, Disc):
-                colour, solid = surface.fill, _inscribed(frame)
-            elif isinstance(surface, str):
-                colour = surface
-            else:
-                colour = surface.behind(shared, ink=probe)
-            candidates = [colour] if _covers(solid, rect) else [*candidates, colour]
-        return candidates
+            solid = _inscribed(frame) if isinstance(painted, Disc) else frame
+            surface = painted.fill if isinstance(painted, Disc) else painted
+            under = [(shared, surface)] if _covers(solid, rect) else [*under, (shared, surface)]
+        return under
 
     def ink_at(self, rect: Rect, *, preferred: str, required: float = AA_LARGE) -> tuple[str, str]:
         """The ink that really reads at ``rect``, and the colour it reads on.
@@ -242,6 +245,20 @@ class SlideCtx:
         paper = self.behind(box, ink=self.theme.palette.role(name))
         return self.accent_on(paper, size_pt=size_pt, name=name), paper
 
+    def emphasis_on(self, background: str) -> Emphasis:
+        """How words marked ``*so*`` are set on a fill this component painted itself."""
+        return Emphasis(self.theme.palette.emphasis_on(background))
+
+    def emphasis_at(self, box: Rect) -> Emphasis:
+        """How words marked ``*so*`` are set in ``box``: across more than one colour, in
+        their line's own ink."""
+        grounds = {
+            surface if isinstance(surface, str) else surface.flat_under(shared)
+            for shared, surface in self._under(box, self.pair.bg)
+        }
+        ground = grounds.pop()
+        return Emphasis() if grounds or ground is None else self.emphasis_on(ground)
+
     def text_align(self):
         """The placement's ``align:`` as a paragraph alignment."""
         return ALIGN[self.align]
@@ -300,16 +317,3 @@ def _inscribed(frame: Rect) -> Rect:
     return Rect(
         frame.left + (frame.width - side) / 2, frame.top + (frame.height - side) / 2, side, side
     )
-
-
-def _overlap(outer: Rect, inner: Rect) -> Rect | None:
-    """The part of ``inner`` that lies over ``outer``, or None if they miss.
-
-    Text half over a photograph is measured against the half that is, because the
-    unreadable part is the part that decides whether the line can be read.
-    """
-    left, top = max(outer.left, inner.left), max(outer.top, inner.top)
-    right, bottom = min(outer.right, inner.right), min(outer.bottom, inner.bottom)
-    if right <= left or bottom <= top:
-        return None
-    return Rect(left, top, right - left, bottom - top)

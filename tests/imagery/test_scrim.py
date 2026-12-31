@@ -112,6 +112,8 @@ def test_the_word_auto_means_the_same():
         ({"gradient": "sideways"}, r"scrim gradient must be one of .*, got 'sideways'"),
         ({"opacity": "dark"}, r"scrim opacity is a fraction 0\.\.1 or 'auto', got 'dark'"),
         ({"opacity": 1.5}, r"scrim opacity is a fraction 0\.\.1 or 'auto', got 1\.5"),
+        ({"glow": "soft"}, "scrim glow is true or false, got 'soft'"),
+        ({"glow": None}, "scrim glow is true or false, got None"),
     ],
 )
 def test_a_scrim_the_build_cannot_draw_is_refused_by_name(cfg, match):

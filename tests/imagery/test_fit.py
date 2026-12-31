@@ -78,3 +78,41 @@ def test_a_crop_is_taken_before_the_box_gets_a_say():
     """A 1:2 portrait cropped to 1:1 then covering a 1:1 box loses only the crop."""
     fit = fit_image(source_aspect=0.5, box=Rect(0, 0, 3, 3), crop=1.0)
     assert fit.trim == (0.0, 0.25, 0.0, 0.25)
+
+
+@pytest.mark.parametrize(
+    ("aspect", "focus", "trim"),
+    [
+        (2.0, (0.4, 0.9), (0.15, 0.0, 0.35, 0.0)),
+        (2.0, (0.1, 0.5), (0.0, 0.0, 0.5, 0.0)),
+        (2.0, (1.0, 0.5), (0.5, 0.0, 0.0, 0.0)),
+        (0.5, (0.9, 0.6), (0.0, 0.35, 0.0, 0.15)),
+        (0.5, (0.5, 0.0), (0.0, 0.0, 0.0, 0.5)),
+    ],
+    ids=["centred-on-it", "left-edge", "right-edge", "down", "top-edge"],
+)
+def test_a_cut_keeps_its_focus_as_near_the_middle_as_the_edges_allow(aspect, focus, trim):
+    """Each source covers a square, so half of its longer side is cut."""
+    fit = fit_image(source_aspect=aspect, box=Rect(0, 0, 3, 3), focus=focus)
+    assert fit.trim == pytest.approx(trim)
+
+
+def test_a_crop_keeps_the_focus_where_the_picture_is_shown_whole():
+    fit = fit_image(
+        source_aspect=2.0, box=Rect(0, 0, 3, 3), fit="contain", crop=1.0, focus=(0.4, 0.5)
+    )
+    assert fit.trim == pytest.approx((0.15, 0.0, 0.35, 0.0))
+
+
+@pytest.mark.parametrize(
+    ("focus", "start"),
+    [(0.6, 0.475), (0.2, 0.075), (0.1, 0.0)],
+    ids=["mid-crop", "crop-at-the-edge", "both-at-the-edge"],
+)
+def test_a_second_cut_is_centred_on_the_same_point_of_the_picture(focus, start):
+    """2:1 cropped to 1:1 leaves half the width, and a 1:2 box half of that. Then the same
+    down a 1:2 picture."""
+    across = fit_image(source_aspect=2.0, box=Rect(0, 0, 2, 4), crop=1.0, focus=(focus, 0.5))
+    assert across.window == pytest.approx((start, 0.0, start + 0.25, 1.0))
+    down = fit_image(source_aspect=0.5, box=Rect(0, 0, 4, 2), crop=1.0, focus=(0.5, focus))
+    assert down.window == pytest.approx((0.0, start, 1.0, start + 0.25))

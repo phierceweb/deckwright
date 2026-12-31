@@ -239,7 +239,7 @@ repo ends up with 378MB nobody dares delete.
 | Directory | Holds | Committed |
 |---|---|---|
 | `authoring/` | **Decks you are writing**, and whatever they read. Your content, not the library's. | no |
-| `examples/` | **deckwright's own demonstration specs** — the feature tour, the chart catalogue, the table and shape tours. They exist to exercise the library, so they are part of it. | yes |
+| `examples/` | **deckwright's own demonstration specs** — a lesson with photographs, the feature tour, the chart catalogue, the table and shape tours. They exist to exercise the library, so they are part of it. | yes |
 | `templates/` | **Brand `.pptx` files and the themes derived from them**, side by side. A theme is not deck-specific, so it never lives beside one deck's source. | `README.md` only |
 | `out/` | **Everything a command writes** — builds, manifests, renders, PDFs, `qa.md`, `conform/` output. | no |
 
@@ -296,8 +296,9 @@ indistinguishable from output that matters a week later.
   stay behind.
 - **Fonts are *not* embedded.** The built-in faces travel because every viewer has a
   metric clone of them: Helvetica (Arial on Windows, Liberation Sans under LibreOffice)
-  and Courier New for code chips (Liberation Mono under LibreOffice). A brand face is a
-  different matter — for guaranteed fidelity on any machine, use PowerPoint → *Save* →
+  and Courier New for code chips (Liberation Mono under LibreOffice). Georgia, which `base`
+  sets its two largest rungs in, comes with macOS and Windows and is substituted elsewhere.
+  A brand face is a different matter — for guaranteed fidelity on any machine, use PowerPoint → *Save* →
   **Embed fonts in the file** before sharing.
 
 ## Hand-editing a delivered deck — carry the edits back
@@ -318,13 +319,18 @@ has no position in the spec to correct: give one that was moved on purpose a `bo
 file for what it states and the spec the build kept for the rest: on a slide matched to its
 build by the number in its shapes' names, so a slide moved by hand still counts, a placement
 whose words were not touched comes back with its component and most of its fields, and one
-whose words were edited is read from the file. An edited `prose` line keeps its `rung:`; a
-size set by hand is not read back. A line that is now too long for its box is refused at the
-next build, which names the slide: give it a deeper `box:` or fewer words. **A placement
-that was moved comes back where it was built**, so type its new place in from `diff`. A
-field the file shows but `extract` cannot read, such as a re-cropped picture, comes back as
-the spec had it, so check the render of a rebuild against the edited deck. The draft's
-`out:` starts a folder of its own. See [`docs/cli.md`](cli.md#a-deck-deckwright-built).
+whose words were edited is read from the file. A `prose` paragraph split in two comes
+back split, and an edited `prose` keeps its `rung:`; a size set by hand is not read back.
+An edited `prose` that no longer fits its box comes back in a deeper one. Where that would
+overlap something or run off the slide it keeps its box, a comment says how deep it needs to
+be, and the next build refuses the slide: move what is in the way, or use fewer words. Any other
+words that no longer fit, such as a card's, are refused at the next build, which names the slide:
+give them a deeper `box:` or fewer words. A placement that was moved comes back where it was
+put, unless the build would refuse the slide so, as where it now overlaps another: a comment then
+gives its new place and the build's reason, for you to settle. A placement that was resized comes
+back at its old size. A field the file shows but `extract` cannot read, such as a re-cropped picture,
+comes back as the spec had it, so check the render of a rebuild against the edited deck. The
+draft's `out:` starts a folder of its own. See [`docs/cli.md`](cli.md#a-deck-deckwright-built).
 
 **An edit no spec can state, or a deck with no spec: edit the file.** Work on the latest
 `.pptx` with python-pptx, and save it as the next version:

@@ -8,17 +8,21 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from deckwright.errors import SpecError
+from deckwright.spec._marks import restore_marks
 from deckwright.spec._recover import Box
 from deckwright.spec._snapshot import Kept, kept_placements
-from deckwright.spec.matching import drawn, matched_slides, recorded
+from deckwright.spec.matching import NEAR, Drawn, drawn, matched_slides, recorded
 from deckwright.spec.resaved import (
     name_titles_by_size,
     restore_movie_names,
     restore_title_names,
 )
+from deckwright.theme.room import is_room
 from deckwright.utils.provenance import find_manifest, read_manifest
 
+Size = tuple[float, float]  # a slide's width and height
 _T = TypeVar("_T")
+_EMU_PER_INCH = 914400
 
 
 @dataclass(frozen=True)
@@ -32,7 +36,12 @@ class Built:
     presets: dict[int, str] = field(default_factory=dict)  # each slide's `chrome:` preset
     bleeds: dict[int, frozenset[str]] = field(default_factory=dict)  # origins that bleed
     theme: str | None = None
+    room: float | None = None
     kept: dict[int, dict[str, Kept]] = field(default_factory=dict)  # by slide, then origin
+    # Each shape's recorded box and words, in a deck still at the slide size it was built at.
+    shapes: dict[int, Drawn] = field(default_factory=dict)
+    # The slide size it was built at and the one it has, in inches, where they differ.
+    sizes: tuple[Size, Size] | None = None
 
 
 def from_manifest(deck: Path, prs) -> Built:
@@ -77,15 +86,29 @@ def from_manifest(deck: Path, prs) -> Built:
         }
     except (ValueError, KeyError, TypeError, OverflowError):
         return Built()
-    matched = matched_slides(deck_slides, {s["index"]: recorded(s.get("shapes")) for s in slides})
+    shapes = {s["index"]: recorded(s.get("shapes")) for s in slides}
+    matched = matched_slides(deck_slides, shapes)
+    restore_marks(prs, [s for s in slides if shapes[s["index"]] is not None], matched)
+    built_at, now = (width, height), _size(prs)
+    room = data.get("room")
+    same = all(abs(a - b) <= NEAR for a, b in zip(built_at, now, strict=True))
     return Built(
         boxes=_moved(boxes, matched),
         sections=_moved(sections, matched),
         presets=_moved(presets, matched),
         bleeds=_moved(bleeds, matched),
         theme=str(data["theme"]) if data.get("theme") else None,
+        room=room if is_room(room) else None,
         kept=kept_placements(found, data, identifier, matched),
+        shapes={at: said for at, said in _moved(shapes, matched).items() if said is not None}
+        if same
+        else {},
+        sizes=None if same else (built_at, now),
     )
+
+
+def _size(prs) -> Size:
+    return prs.slide_width / _EMU_PER_INCH, prs.slide_height / _EMU_PER_INCH
 
 
 def _read(path: Path) -> dict[str, Any] | None:

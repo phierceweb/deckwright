@@ -55,6 +55,7 @@ def place_caption(ctx: SlideCtx, caption: Caption, *, left: float, top: float, w
     box = Rect(left, top + caption.gap, width, caption.height)
     tf = textbox(ctx.slide, box.left, box.top, box.width, box.height)
     ink, paper = ctx.text_ink(box, size_pt=style.size, muted=True)
+    marked = ctx.emphasis_at(box)
     para(
         tf,
         caption.text,
@@ -64,8 +65,15 @@ def place_caption(ctx: SlideCtx, caption: Caption, *, left: float, top: float, w
         first=True,
         space_after=0,
         font=ctx.theme.font_for(style),
+        emphasis=marked,
     )
     ctx.manifest.record(
-        tf._parent, part="caption", text=caption.text, font_pt=style.size, fg=ink, bg=paper
+        tf._parent,
+        part="caption",
+        text=caption.text,
+        font_pt=style.size,
+        fg=ink,
+        bg=paper,
+        emphasis=marked,
     )
     return tf._parent

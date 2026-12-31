@@ -101,3 +101,4 @@ class DeckSpec:
     extends: Path | None = None
     lang: str | None = None  # a BCP 47 tag; compile.language says which runs take it
     numbers: bool = False  # every slide carries its number
+    room: float | None = None  # how many screen heights back the farthest seat is

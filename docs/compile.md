@@ -197,7 +197,7 @@ records each cell through a `_CellBox` standing in for one, because a cell has n
 position of its own and QA would otherwise see a table as a single box and never measure a
 column.
 
-Four refusals, all `InvalidInputError` or `PreconditionError`:
+Five refusals, all `InvalidInputError` or `PreconditionError`:
 
 - `rendered` outside `native` / `image` / `picture`.
 - `record()` before `begin_slide()`.
@@ -206,6 +206,7 @@ Four refusals, all `InvalidInputError` or `PreconditionError`:
   size, so the two are not allowed to drift.
 - a `space_after_pt` whose length does not match `lines`, for the same reason: `text-fit`
   pairs each spacing with its line.
+- a `line_advance` whose length does not match `lines`, likewise.
 
 Two flags are set around a call rather than passed to it. `bleeding` is set by
 `layouts/compose.py`'s `_draw` for the duration of a placement the author declared
@@ -352,7 +353,7 @@ claims neither `s1.chrome.subtitle` set low on the slide nor `s1.chrome.kicker.p
 no words, no fill or outline of its own, and no name a build gave it — is skipped: the build
 never records one.
 
-A move must exceed `_MOVED` (0.01in, twenty times the largest error three-decimal rounding
+A move must exceed `NEAR` (0.01in, twenty times the largest error three-decimal rounding
 can introduce) to count, so float dust is not a move. All four of left, top, width and height
 are compared, so a pure resize is caught — and reported as `moved`, which is the label to
 search for when a shape changed size but not position. Geometry, a shape's words where the
@@ -391,9 +392,11 @@ A component records through `ctx.manifest.record(...)`. What to pass:
 
 - **A text shape** — `lines=` (one entry per rendered line) plus `font_pt`, `line_pt`
   when the lines sit at different rungs, and `space_after_pt` when its paragraphs are
-  spaced apart, or `text-fit` measures them touching. Pass `fg` and `bg`, both resolved: `contrast`
+  spaced apart, or `text-fit` measures them touching. A shape whose rows are not 1.2 of their
+  size apart, or whose typed line breaks are breaks, passes `line_advance`, and one whose letters glow `glow`. Pass `fg` and `bg`, both resolved: `contrast`
   skips any record missing either, silently, so an unpassed colour is not a neutral
-  default but a check that never ran.
+  default but a check that never ran. Pass `emphasis=` the `Emphasis` that `para()` was given,
+  so marked words are held to the ground too.
 - **A picture** — `rendered="picture"` when it is a photograph text may sit on, and
   `rendered="image"` when it is rasterized content that *was* text (a panel). The two are
   not interchangeable: `image` is what tells the overflow check to skip a row it could

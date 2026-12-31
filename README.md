@@ -201,11 +201,12 @@ for catching. Details:
 - 29 native chart kinds
 - ~4,000 Material Symbols glyphs
 - Display equations from a LaTeX subset, written as Office Math with a one-line text fallback
-- Imagery with fit/crop and automatic scrims
+- Imagery with fit/crop, and words on a picture made to read against it
+- A search of two open libraries for public-domain pictures, each saved with its credit
 - HTML panels rendered through headless Chrome
 - Animation: builds, click-to-reveal, and slide transitions including morph
 
-127 capability exercises cover them, and the test suite drives all of them against every brand
+136 capability exercises cover them, and the test suite drives all of them against every brand
 template present, so "it works under your brand" is something the suite checks. `conform`
 reuses the same set to report on a template it has just met.
 
@@ -256,6 +257,8 @@ same index, maintained in the docs directory itself.
 - [treatments.md](https://github.com/phierceweb/deckwright/blob/main/docs/treatments.md) — you have no data: what shape the slide earns, what it costs, and whether the deck already looks like that
 - [changing.md](https://github.com/phierceweb/deckwright/blob/main/docs/changing.md) — a deck that exists: shorter, reordered, on another theme, edited by hand, reworked or sent to be read
 - [flows.md](https://github.com/phierceweb/deckwright/blob/main/docs/flows.md) — processes, steps, branches, anything with arrows — and when a flow is a bulleted list in a costume
+- [drawing.md](https://github.com/phierceweb/deckwright/blob/main/docs/drawing.md) — a scene, a map or a mechanism drawn from icons, lines and blocks, then changed on the next slide
+- [pictures.md](https://github.com/phierceweb/deckwright/blob/main/docs/pictures.md) — a photograph or an engraving: when to use one, how to credit it, cut it, set it in the theme's colours and put words on it
 - [lessons.md](https://github.com/phierceweb/deckwright/blob/main/docs/lessons.md) — a deck to teach or to present live: what to settle before the plan, presented against read, and what each click is for
 - [glyphs.md](https://github.com/phierceweb/deckwright/blob/main/docs/glyphs.md) — which `icon:` name to reach for, grouped by what the slide is about
 - [errors.md](https://github.com/phierceweb/deckwright/blob/main/docs/errors.md) — every build error beside its fix. Arrive with the message in hand
@@ -276,7 +279,7 @@ same index, maintained in the docs directory itself.
 **Engine internals** — behaviour, not wire format; the format is always `authoring.md`
 
 - [placement.md](https://github.com/phierceweb/deckwright/blob/main/docs/placement.md) — `at:` to a rectangle: the grid, reserved regions, chrome bands
-- [imagery.md](https://github.com/phierceweb/deckwright/blob/main/docs/imagery.md) — photographs: fit and crop, pixel sampling, and the scrim that keeps text readable over them
+- [imagery.md](https://github.com/phierceweb/deckwright/blob/main/docs/imagery.md) — photographs: fit and crop, pixel sampling, and what keeps text readable over them
 - [charts.md](https://github.com/phierceweb/deckwright/blob/main/docs/charts.md) — the chart renderer: per-type options, the categorical palette, chart build animation
 - [panels.md](https://github.com/phierceweb/deckwright/blob/main/docs/panels.md) — HTML rendered to a picture: the theme-as-CSS-variables contract, the cache, the canvas ceiling
 - [icons.md](https://github.com/phierceweb/deckwright/blob/main/docs/icons.md) — SVG to DrawingML: the glyph search order, what an SVG must contain, how a glyph is coloured

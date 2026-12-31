@@ -26,7 +26,8 @@ from deckwright.compile.record import (
     _slim,
 )
 from deckwright.utils.a11y import described
-from deckwright.utils.links import addresses, plain
+from deckwright.utils.links import addresses, marks, plain
+from deckwright.utils.shapes import Emphasis
 
 if TYPE_CHECKING:
     from deckwright.theme.model import Rect
@@ -45,6 +46,7 @@ class ManifestRecorder:
         slide_h: float = 0.0,
         theme_path: str = "",
         compose_layout: str = "",
+        room: float | None = None,
     ) -> None:
         self.deck = deck
         self.theme = theme
@@ -59,6 +61,7 @@ class ManifestRecorder:
         self.goto: str | None = None
         # Which layout the template resolved to; nothing else in the deck records it.
         self.compose_layout = compose_layout
+        self.room = room
         self.provenance = Provenance()
         self.slides: list[SlideRecord] = []
         self._origin: str | None = None
@@ -115,16 +118,20 @@ class ManifestRecorder:
         font_pt: float | None = None,
         line_pt: list[float] | None = None,
         space_after_pt: list[float] | None = None,
+        line_advance: list[float] | None = None,
         fg: str | None = None,
         bg: str | None = None,
+        glow: str | None = None,
         rendered: Rendered = "native",
         plate: bool = False,
         annotation: bool = False,
         fill: str | None = None,
         ground: str | None = None,
+        fills: list[dict[str, str | bool]] | None = None,
         literal: bool = False,
         clip: str | None = None,
         starts: bool = False,
+        emphasis: Emphasis | None = None,
     ) -> ShapeRecord:
         """Record a placed shape against the current slide, naming it for its origin.
 
@@ -133,12 +140,15 @@ class ManifestRecorder:
         passes ``r1c1``; without one an origin's shapes are numbered as drawn.
         ``line_pt`` is one size per line, for a shape mixing rungs, which ``font_pt``
         alone would over-report; ``space_after_pt`` is the space set after each line's
-        paragraph. ``annotation`` marks a shape that *depicts* geometry —
-        a drawn reserved region — so the geometry checks do not report it against the
-        thing it is a picture of. ``text`` and ``lines`` are recorded as they show, their
-        ``[words](address)`` links as words, unless ``literal`` says the shape sets markup as
-        written. ``clip`` is the content hash of the movie a poster stands for, and ``starts``
-        says that movie starts with its slide.
+        paragraph, and ``line_advance`` how far apart its rows are set, in its own sizes, for a
+        shape whose typed line breaks are breaks. ``glow`` is the colour of the halo round its
+        letters. ``annotation`` marks a shape that *depicts* geometry — a drawn reserved region —
+        so the geometry checks do not report it against the thing it is a picture of. ``text`` and ``lines`` are recorded as they show, their
+        ``[words](address)`` links and ``*words*`` marks as words, unless ``literal`` says the
+        shape sets markup as written; one holding a mark keeps its lines as typed too.
+        ``emphasis`` is what :func:`para` was given for them. ``fills`` is each colour a chart
+        draws a series in, a gradient's by its first stop. ``clip`` is the content hash of the movie a
+        poster stands for, and ``starts`` says that movie starts with its slide.
         """
         if rendered not in _RENDERED_VALUES:
             raise InvalidInputError(
@@ -149,6 +159,8 @@ class ManifestRecorder:
         alt, decorative = described(shape)
         written = [text] if text is not None else list(lines or [])
         links = [] if literal else [a for line in written for a in addresses(line)]
+        marked = not literal and any(marks(line) for line in written)
+        set_as = (emphasis if marked else None) or Emphasis()
         if not literal:
             text = None if text is None else plain(text)
             lines = None if lines is None else [plain(line) for line in lines]
@@ -162,6 +174,11 @@ class ManifestRecorder:
                 f"space_after_pt has {len(space_after_pt)} spacing(s) for "
                 f"{len(lines or [])} line(s) — it is one per recorded line, or omitted"
             )
+        if line_advance is not None and len(line_advance) != len(lines or []):
+            raise InvalidInputError(
+                f"line_advance has {len(line_advance)} advance(s) for {len(lines or [])} "
+                f"line(s) — it is one per recorded line, or omitted"
+            )
         rec = ShapeRecord(
             shape_id=int(shape.shape_id),
             name=self._name(shape, part),
@@ -171,14 +188,20 @@ class ManifestRecorder:
             font_pt=None if font_pt is None else round(font_pt, _POINT_DP),
             line_pt=[round(pt, _POINT_DP) for pt in (line_pt or [])],
             space_after_pt=[round(pt, _POINT_DP) for pt in (space_after_pt or [])],
+            line_advance=list(line_advance or []),
             fg=fg,
             bg=bg,
+            glow=glow,
+            emphasis=set_as.colour,
+            typed=written if marked else [],
+            unseen=set_as.unseen,
             rendered=rendered,
             bleed=self.bleeding,
             plate=plate,
             annotation=annotation,
             fill=fill,
             ground=ground,
+            fills=list(fills or []),
             alt=alt,
             decorative=decorative,
             goto=self.goto,
@@ -292,6 +315,7 @@ class ManifestRecorder:
                 "unit": "in",
             },
             "compose_layout": self.compose_layout,
+            **({} if self.room is None else {"room": self.room}),
             "slides": [_slim(s) for s in self.slides],
         }
 

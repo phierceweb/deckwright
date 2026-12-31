@@ -256,3 +256,38 @@ def test_a_palette_without_an_inverse_role_is_not_checked_for_one(caplog):
     with caplog.at_level(logging.WARNING):
         _palette(roles=roles, pairs={})
     assert "theme_inverse_matches_page" not in caplog.text
+
+
+# --- the colour of emphasised words -----------------------------------------
+
+
+def _accents(*hexes, **roles):
+    named = {f"accent-{n}": colour for n, colour in enumerate(hexes, 1)}
+    base = {k: v for k, v in _ROLES.items() if k != "accent-1"}
+    return build_palette({**base, **named, **roles}, pairs={"page": ("ink", "page")})
+
+
+def test_emphasis_takes_the_first_accent_that_reads_and_not_the_one_that_reads_best():
+    # On white: FFC000 is 1.64:1, 1F5FA8 6.44:1 and 2D0937 above both.
+    assert _accents("FFC000", "1F5FA8", "2D0937").emphasis_on("FFFFFF") == "1F5FA8"
+
+
+def test_emphasis_asks_the_ratio_of_body_text_at_every_size():
+    # E8641B on white is 3.28:1: enough for large type, not for this.
+    assert _accents("E8641B", "1F5FA8").emphasis_on("FFFFFF") == "1F5FA8"
+
+
+def test_where_no_accent_reads_the_nearest_is_mixed_a_twentieth_at_a_time_towards_the_ink():
+    # Black over FF9900 at 35% first reads there, at 4.88:1; at 30% it is 4.31:1.
+    palette = _accents("FFC000", "FF9900", ink="000000")
+    assert palette.emphasis_on("FFFFFF") == "A66300"
+
+
+def test_where_only_the_ink_is_left_there_is_no_colour_to_give():
+    """1A1D21 is 4.46:1 on FE2635, and nothing else declared reads better there."""
+    palette = _accents("FE2635", ink="1A1D21", inverse="1A1D21")
+    assert palette.emphasis_on("FE2635") is None
+
+
+def test_a_theme_with_no_accents_gives_no_colour_to_emphasis():
+    assert _accents().emphasis_on("FFFFFF") is None

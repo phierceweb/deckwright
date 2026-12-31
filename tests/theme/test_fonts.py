@@ -19,9 +19,9 @@ def _fake_fc_list(tmp_path, stdout: str, *, code: int = 0):
 
 
 def test_theme_faces_lists_body_heading_and_mono_without_duplicates():
-    """base sets body and headings in the same face, so a second Helvetica would mean
-    the de-duplication is gone."""
-    assert theme_faces(_base()) == ("Helvetica", "Courier New")
+    """base sets body and headings in the same face, and two rungs in another, so a second of
+    either would mean the de-duplication is gone."""
+    assert theme_faces(_base()) == ("Helvetica", "Georgia", "Courier New")
 
 
 def test_theme_faces_includes_a_face_named_only_by_a_type_rung():
@@ -46,7 +46,7 @@ def test_installed_families_is_none_when_fontconfig_fails(tmp_path):
 
 
 def test_missing_faces_names_the_face_the_machine_lacks():
-    assert missing_faces(_base(), frozenset({"courier new"})) == ("Helvetica",)
+    assert missing_faces(_base(), frozenset({"courier new", "georgia"})) == ("Helvetica",)
 
 
 def test_missing_faces_reports_nothing_when_the_machine_cannot_be_asked():

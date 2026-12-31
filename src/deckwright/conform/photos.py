@@ -23,6 +23,48 @@ SLIDES["photo"] = {
         }
     ],
 }
+SLIDES["photo-headline"] = {
+    "place": [
+        {
+            "at": {"cols": "full"},
+            "anchor": "bottom",
+            "image": {
+                "src": "{photo}",
+                "alt": "The exercise photograph",
+                "lettering": "display",
+                "over": [
+                    {
+                        "text": "Two rows of a headline\nbroken where they were typed",
+                        "rung": "display",
+                    },
+                    {"text": "A smaller line under it", "rung": "lead"},
+                ],
+            },
+        }
+    ],
+}
+# Right across the photograph's bright bloom and the dark beside it, so neither ink carries it.
+SLIDES["photo-glow"] = {
+    "place": [
+        {
+            "at": {"box": {"x": "0%", "y": "0%", "w": "100%", "h": "88%"}},
+            "bleed": True,
+            "anchor": "bottom",
+            "image": {
+                "src": "{photo}",
+                "alt": "The exercise photograph",
+                "scrim": {"glow": True},
+                "over": [
+                    {"text": "A headline laid over the light and the dark", "rung": "display"},
+                    {
+                        "text": "Its *small* line, [with a link](https://example.com)",
+                        "rung": "lead",
+                    },
+                ],
+            },
+        }
+    ],
+}
 SLIDES["photo-background"] = {
     "title": "A title over a full-bleed photograph",
     "subtitle": "And the line beneath it",
@@ -43,6 +85,25 @@ SLIDES["photo-gradient"] = {
         }
     ],
 }
+# Plain lines on a masked picture: the heading face, a typed break and no space between sizes.
+SLIDES["photo-rounded-headline"] = {
+    "place": [
+        {
+            "at": {"cols": "full"},
+            "anchor": "bottom",
+            "image": {
+                "src": "{photo}",
+                "alt": "The exercise photograph",
+                "mask": "rounded",
+                "scrim": {"gradient": "bottom"},
+                "over": [
+                    {"text": "Low water\nat noon", "rung": "display"},
+                    {"text": "A smaller line under it", "rung": "lead"},
+                ],
+            },
+        }
+    ],
+}
 SLIDES["photo-crop"] = {
     "title": "A portrait shot cropped to a band",
     "place": [
@@ -50,6 +111,29 @@ SLIDES["photo-crop"] = {
             "at": {"cols": "full", "rows": "top-third"},
             "image": {"src": "{portrait}", "alt": "The exercise portrait", "crop": "16:9"},
         }
+    ],
+}
+SLIDES["photo-toned"] = {
+    "title": "A picture in two of the theme's colours",
+    "place": [
+        {
+            "at": {"cols": "left-half", "rows": {"from": 0, "to": 8}},
+            "image": {
+                "src": "{portrait}",
+                "alt": "The exercise portrait, toned",
+                "focus": [0.4, 0.2],
+                "tone": ["inverse", "page"],
+                "over": [{"text": "Set over the copy"}],
+            },
+        },
+        {
+            "at": {"cols": "right-half", "rows": {"from": 0, "to": 8}},
+            "image": {
+                "src": "{photo}",
+                "alt": "The exercise photograph, toned through a filter",
+                "tone": {"dark": "ink", "light": "surface", "filter": "red"},
+            },
+        },
     ],
 }
 SLIDES["photo-circles"] = {

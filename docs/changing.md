@@ -15,6 +15,7 @@ Not how to plan a new deck — that is [`lessons.md`](lessons.md#before-the-plan
 - [Make it shorter](#make-it-shorter)
 - [Change the order](#change-the-order)
 - [Put it on another theme](#put-it-on-another-theme)
+- [Take a deck to a deeper room](#take-a-deck-to-a-deeper-room)
 - [Make a point land harder](#make-a-point-land-harder)
 - [Keep edits made in PowerPoint](#keep-edits-made-in-powerpoint)
 - [Rework an old deck](#rework-an-old-deck)
@@ -81,12 +82,17 @@ onboarded comes first through [`conform.md`](conform.md#onboarding-a-template-en
 - The new theme's type may be wider, or its title deeper, so copy that fitted can be refused. The
   build names every slide it could not lay out. Shorten the copy or give the placement more room.
 - An accent can be the new theme's page colour. A `rule` or a `connector` in it is refused, and
-  `qa` names a disc or a plate as `fill-ground`, but a chart's bars build, vanish into the page
-  and are reported by nothing. Look at every slide. Give a line or a disc another role, and put
-  a chart that vanished on another `background:`.
+  `qa` names a disc or a plate as `fill-ground` and a chart's bars as `chart-ground`. Give a line
+  or a disc another role, and put a chart that vanished on another `background:`.
 - Words that name a colour, on a slide or in its notes: "the blue bars".
 - `font-substituted` in `qa`: the new typeface is not on this machine, so the render shows
   another one and its widths are approximate.
+
+## Take a deck to a deeper room
+
+**Do:** add [`room:`](authoring.md#type-for-a-room) to the deck document and build. Every size goes up
+together. Shorten or split each slide the build names, and look at the others again: a title may
+take another line.
 
 ## Make a point land harder
 
@@ -108,8 +114,9 @@ onboarded comes first through [`conform.md`](conform.md#onboarding-a-template-en
 
 **Do:** carry the edits into the spec before the next build, which draws the deck from the spec
 alone. For a few, type in what `diff` reports. For many, draft a spec from the edited file with
-`extract`, while the file is still beside its build; it puts a placement that was moved back where it
-was built, so take the moves from `diff` as well. Both are set out in
+`extract`, while the file is still beside its build, and read its comments: they name each placement
+that was moved, each `prose` made deeper to hold its edited lines, and each one left as it was
+built and why. Both are set out in
 [Hand-editing a delivered deck](pptx-deck-building.md#hand-editing-a-delivered-deck--carry-the-edits-back).
 
 **Watch for:**

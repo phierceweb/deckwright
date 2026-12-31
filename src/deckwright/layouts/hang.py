@@ -27,9 +27,13 @@ _HUGS = ("table", "equation", "callouts", "prose")
 _COLUMN_AIR = 1 / 12
 # Inches. Two tops this close are one height, and a depth this small is none.
 _LEVEL = 0.005
-# Inches. A measured depth goes up past itself to the thousandth, as the manifest records it, so no
-# component's own fit check turns on a rounding, here or in a deck drafted back from there.
 _SNUG = 0.0006
+
+
+def snug(depth: float) -> float:
+    """A measured ``depth`` in inches, up past itself to the thousandth, as the manifest records
+    it, so no component's own fit check turns on a rounding, here or in a deck drafted back."""
+    return round(depth + _SNUG, 3)
 
 
 def place_all(ctx: SlideCtx, area: Rect) -> list[Placed | None]:
@@ -274,7 +278,7 @@ class _Slide:
         if measure is None:
             return None
         measured = measure(self._in(i, rect))
-        return dataclasses.replace(measured, depth=round(measured.depth + _SNUG, 3))
+        return dataclasses.replace(measured, depth=snug(measured.depth))
 
     def _in(self, i: int, rect: Rect) -> SlideCtx:
         p = self.items[i]

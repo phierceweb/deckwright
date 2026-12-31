@@ -19,7 +19,7 @@ from deckwright.spec._tree import Unreadable, leaves, slide_box
 
 _NUMBERED = re.compile(r"s(\d+)\.")
 _EMU_PER_INCH = 914400
-_NEAR = 0.01  # inches: the manifest records a box to the thousandth
+NEAR = 0.01  # inches a shape may sit from its record unmoved, which holds thousandths
 _NOWHERE = (math.nan,) * 4  # a box that matches none
 Drawn = dict[str, tuple[tuple[float, ...], str]]  # each shape's box, in inches, and words
 _FILLS = frozenset(
@@ -152,7 +152,7 @@ def same(drawn: Drawn, recorded: Drawn, *, words: bool = True) -> bool:
     ``words``, holding the same words."""
     return drawn.keys() == recorded.keys() and all(
         (not words or drawn[name][1] == recorded[name][1])
-        and all(abs(a - b) <= _NEAR for a, b in zip(drawn[name][0], recorded[name][0], strict=True))
+        and all(abs(a - b) <= NEAR for a, b in zip(drawn[name][0], recorded[name][0], strict=True))
         for name in drawn
     )
 

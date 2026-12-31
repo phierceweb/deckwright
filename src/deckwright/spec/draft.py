@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING
 
 import yaml
 
 from deckwright.spec._bodyback import table_unset
 from deckwright.spec._fit import column_up, content_band, lay_out, loose
+from deckwright.spec._kicker import kicker_field
+from deckwright.spec._moves import deepen, settle
 from deckwright.spec._themeback import (
     _background,
     _box,
@@ -26,6 +30,7 @@ from deckwright.spec._themeback import (
 from deckwright.theme.load import load_theme
 from deckwright.theme.model import Rect, Theme
 from deckwright.theme.palette import Pair
+from deckwright.theme.room import for_room
 from deckwright.utils.naming import NO_FOLD, deck_filename, slug_and_title
 
 if TYPE_CHECKING:
@@ -43,15 +48,30 @@ _ELSEWHERE = (
     "#\n# Built with theme '{built}' and drafted against '{drafted}', which stacks its chrome\n"
     "# elsewhere: no slide's moved chrome is drafted. Draft against '{built}' to keep it.\n"
 )
+_RESIZED = (
+    "#\n# Built at {0[0]:.2f}in x {0[1]:.2f}in, and its slides are {1[0]:.2f}in x {1[1]:.2f}in now:\n"
+    "# no placement is compared with the build for a move or a new size.\n"
+)
 
 _HEADER = """\
 # Drafted by `deckwright extract` from {source}.
 #
 # A starting point: check it against the file. Its comments name much of what is missing, not
 # all: a link to a slide, a chart's highlight and a slide's id: go without one. Beside its
-# build, a placement moved by hand is drafted where the build put it; `deckwright diff` names it.
+# build, a placement resized by hand is drafted at the size the build gave it, and an arrow
+# moved by hand between its two ends; `deckwright diff` names both. A line retyped by hand has
+# lost the *emphasis* its spec gave it.
 # Its shapes are the old deck's: plan again from docs/treatments.md before keeping them.
 """
+
+
+# What the build says as it refuses the last slide of a spec, given its text and its files.
+Tried = Callable[[str, Mapping[str, bytes]], str | None]
+# The ink a build gives the lines over each image of that slide, in its order.
+Letters = Callable[[str, Mapping[str, bytes]], list[str]]
+# How much the slide's chrome hides of its placements, in square inches, by a clause for each.
+Covered = Callable[[str, Mapping[str, bytes]], dict[str, float]]
+_HIDES_AS_MUCH = 0.005  # square inches, more than the rounding of two boxes makes
 
 
 @dataclass(frozen=True)
@@ -73,6 +93,7 @@ class _SlideDoc:
     spilled: _Lines
     painted: str | None = None
     remarks: _Lines = ()
+    edited: frozenset[str] = frozenset()  # what of a hand's was kept: its ``moves``, its ``depths``
 
 
 def _comment(text: str) -> str:
@@ -110,10 +131,17 @@ def _deck_language(slides: list[SlideContent]) -> str | None:
 
 
 def _slide_doc(
-    slide: SlideContent, *, theme: Theme, rect: Rect, own: bool, language: str | None
+    slide: SlideContent,
+    *,
+    theme: Theme,
+    rect: Rect,
+    own: bool,
+    language: str | None,
+    refused: Mapping[str, str],
 ) -> _SlideDoc:
     """``own`` where no manifest names another theme than ``theme``: a slide's moved chrome and
-    its tables' colours are then read against the one that built it."""
+    its tables' colours are then read against the one that built it. ``refused`` is what the
+    build said of the slide with its ``moves``, or its ``depths``, kept."""
     doc: dict = {}
     if slide.section:
         doc["section"] = slide.section
@@ -129,14 +157,26 @@ def _slide_doc(
     if slide.hidden:
         doc["hide"] = True
     chrome = _chrome(slide, theme) if own else {}
+    remarks: list[str] = []
+    if own:
+        ink, why = kicker_field(slide, theme=theme, on=theme.palette.pair(pair or "page"))
+        if ink:
+            chrome["kicker"] = {**chrome.get("kicker", {}), **ink}
+        remarks += [f"kicker: {why}"] if why else []
     if slide.chrome_preset:
         doc["chrome"] = slide.chrome_preset
     elif chrome:
         doc["chrome"] = chrome
-    remarks: list[str] = []
+    kept: dict[str, bool] = {}
     if slide.placed:
         on = theme.palette.pair(pair or "page") if own else None
-        place = [_entry(item, theme=theme, remarks=remarks, on=on) for item in slide.placed]
+        settled, moves = settle(slide.placed, theme=theme, area=rect, refused=refused.get("moves"))
+        placed, depths = deepen(
+            settled, index=slide.index, theme=theme, area=rect, refused=refused.get("depths")
+        )
+        kept = {"moves": settled is not slide.placed, "depths": placed is not settled}
+        remarks += moves + depths
+        place = [_entry(item, theme=theme, remarks=remarks, on=on) for item in placed]
         # What no placement drew was added by hand: named, since there is no band to set
         # it in that the placements read back do not already use.
         spilled = loose(slide) + column_up(place, theme=theme, band=rect)
@@ -156,14 +196,20 @@ def _slide_doc(
         )
         doc["animate"] = "one_at_a_time"
     painted = slide.background_rgb if slide.background_rgb and pair is None else None
-    return _SlideDoc(doc or {"title": "(empty slide)"}, spilled, painted, tuple(remarks))
+    return _SlideDoc(
+        doc or {"title": "(empty slide)"},
+        spilled,
+        painted,
+        tuple(remarks),
+        frozenset(what for what in kept if kept[what]),
+    )
 
 
 def _entry(item: Recovered, *, theme: Theme, remarks: list[str], on: Pair | None) -> dict:
     """A placement read back, at the box it sat in, named as it was. ``on`` is what its slide is
     painted in, where ``theme`` can name a table's colours, and say which fill has no name."""
     entry: dict = {}
-    if "connector" not in item.body or item.bleed:  # an arrow goes where its two ends are
+    if item.stands:
         entry["at"] = {"box": _box(*item.box)}
     if item.bleed:
         entry["bleed"] = True
@@ -201,18 +247,29 @@ def draft_spec(
     out: str | None = None,
     source: str = "a deck",
     media: str | None = None,
+    tried: Tried | None = None,
+    letters: Letters | None = None,
+    covered: Covered | None = None,
 ) -> Draft:
     """The draft ``.deck.yaml`` for ``slides`` — valid, buildable, undesigned.
 
     ``theme`` is loaded, not just named: a placement's ``rows:`` indexes that theme's
     own grid, which ``scale: {rows: N}`` moves. A picture drafted as an ``image:`` names
     its file in ``media``, a folder beside the draft; the files are :attr:`Draft.media`.
+    ``tried`` puts a slide holding a hand's move, or a box made deeper, to the build, and what
+    it refuses is drafted as it was built; without it those are judged by their boxes alone.
+    ``letters`` says what ink a build would set the lines over each image in, and a picture whose
+    letters would change is given the pair that keeps them.
+    ``covered`` says what a build's chrome hides, and a move that has it hide more is not kept.
 
     Raises:
         ThemeError: ``theme`` names no theme file and no packaged theme.
     """
-    loaded = load_theme(theme)
+    room = next((s.room for s in slides if s.room is not None), None)
+    loaded = for_room(load_theme(theme), room)
     config: dict = {"theme": theme, "title": title, "out": out or _default_out(title)}
+    if room is not None:
+        config["room"] = room
     sections = list(dict.fromkeys(s.section for s in slides if s.section))
     if sections:
         config["sections"] = sections
@@ -225,6 +282,8 @@ def draft_spec(
     header = _HEADER.format(source=source)
     if other:
         header += _ELSEWHERE.format(built=_comment(other), drafted=_comment(loaded.name))
+    if sizes := next((s.sizes for s in slides), None):
+        header += _RESIZED.format(*sizes)
     parts = [header + _dump(config)]
     unplaced = 0
     folder = media or f"{slug_and_title(title, fallback=_UNNAMEABLE)[0]}.media"
@@ -233,17 +292,64 @@ def draft_spec(
         slide, found = _filed(harvested, folder=folder)
         files.update(found)
         rect = content_band(slide, loaded)
-        drafted = _slide_doc(slide, theme=loaded, rect=rect, own=other is None, language=language)
+        refused: dict[str, str] = {}
+
+        def alone(doc: dict) -> str:
+            before = ["title: '-'\n"] * (len(parts) - 1)  # so the build counts to this slide
+            return "---\n".join([_dump(config), *before, _dump(doc)])
+
+        doc_of = partial(
+            _slide_doc, slide, theme=loaded, rect=rect, own=other is None, language=language
+        )
+        while True:
+            drafted = doc_of(refused=refused)
+            # Its moves first: a box is deepened where they leave room.
+            held = next((what for what in ("moves", "depths") if what in drafted.edited), None)
+            if tried is None or held is None:
+                break
+            why = tried(alone(drafted.doc), found)
+            if why is not None:
+                refused[held] = f"the build refuses the slide: {why}"
+                continue
+            hides = covered(alone(drafted.doc), found) if covered and held == "moves" else {}
+            was: dict[str, float] = {}
+            if hides and covered:
+                home = doc_of(refused={**refused, held: "not kept"})
+                was = covered(alone(home.doc), found)
+                hides = {k: v for k, v in hides.items() if v > was.get(k, 0.0) + _HIDES_AS_MUCH}
+            if not hides:
+                break
+            refused[held] = min(hides, key=was.__contains__)  # one it did not touch, if any
+        if letters is not None and any(item.lettered for item in slide.placed):
+            built = letters(alone(drafted.doc), found)
+            _keep_letters(drafted.doc, slide.placed, built, theme=loaded)
         unplaced += len(drafted.spilled)
         comments = "".join(f"# not converted: {_comment(it)}\n" for it in _losses(slide.dropped))
         comments += "".join(f"# alt text on {_comment(it)}\n" for it in slide.alt)
-        comments += "".join(f"# {_comment(it)}\n" for it in slide.remarks + drafted.remarks)
+        comments += "".join(f"# {_comment(it)}\n" for it in (*slide.remarks, *drafted.remarks))
         if drafted.painted:
             comments += _PAINTED.format(rgb=_comment(drafted.painted))
         if drafted.spilled:
             comments += _SPILLED + "".join(f"#   {_comment(line)}\n" for line in drafted.spilled)
         parts.append(comments + _dump(drafted.doc))
     return Draft("---\n".join(parts), unplaced, files)
+
+
+def _keep_letters(
+    doc: dict, placed: Sequence[Recovered], built: list[str], *, theme: Theme
+) -> None:
+    """Name in ``doc`` the pair of each image whose lines the file sets in the ink of one pair of
+    ``theme`` and the build would set in another's, given the ink it ``built`` each with."""
+    over = [item for item in placed if item.sizes]
+    drawn = [e["image"] for e in doc.get("place", []) if e.get("image", {}).get("over")]
+    if not len(over) == len(built) == len(drawn):
+        return
+    named = {theme.palette.pair(name).fg: name for name in ("page", "inverse")}
+    for item, image, ink in zip(over, drawn, built, strict=True):
+        if item.lettered in named and item.lettered != ink:
+            scrim = image.get("scrim")
+            asked = scrim if isinstance(scrim, dict) else {}
+            image["scrim"] = {**asked, "pair": named[item.lettered]}
 
 
 def _filed(slide: SlideContent, *, folder: str) -> tuple[SlideContent, dict[str, bytes]]:

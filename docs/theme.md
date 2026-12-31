@@ -297,8 +297,11 @@ These ten names are the complete vocabulary; a spec may not name a rung outside 
 `kicker`, `head`, `title`, `stat`, `display` and `hero` are bold; `subtitle`, `title`,
 `stat`, `display` and `hero` render in the heading face. A theme's own `ramp:` entry
 inherits both for its rung — `title: {pt: 34}` resizes the title without un-bolding
-it — and states `bold:` or `face:` to override. The minimum readable size is
-`MIN_RUNG_DEFAULT = 1.40` — 10.5pt at 7.5in — and `Theme.min_pt` holds it resolved.
+it — and states `bold:` or `face:` to override, as `base` does for its two largest:
+`display: {pt: 46, face: Georgia, bold: false}`. An
+[`equation`](components.md#equation--one-display-equation) takes a rung's size and not its face.
+The minimum readable size is `MIN_RUNG_DEFAULT = 1.40` — 10.5pt at 7.5in — and `Theme.min_pt`
+holds it resolved.
 
 A rung's `face:` names one of the theme's own faces by role — `face: body`, `face: heading`,
 `face: mono` — or a literal typeface. The three aliases are the whole vocabulary; a value
@@ -321,19 +324,29 @@ type:
     stat: {pt: 34, face: mono}
 ```
 
-The built-in faces are body `Helvetica`, headings `Helvetica`, monospace `Courier New`.
+The built-in faces are body `Helvetica`, headings `Helvetica`, monospace `Courier New`; `base`
+sets `display` and `hero` in Georgia. Over an `image` those two rungs take it with
+[`lettering: display` or a glow](components.md#image--a-photograph-and-any-text-reversed-out-of-it),
+and are otherwise in the heading face, bold.
 A theme's own `type: face` / `heading_face` / `mono` overrides them; failing that, a
 template's `fontScheme` supplies the face — which is why a theme derived by `conform`
 counts the faces its slides really use rather than trusting that scheme.
 
-Those defaults are chosen to survive the trip to another machine. A `.pptx` names one
-face and the viewer substitutes whatever it has, so the only safe names are the ones
-that land on a metric clone everywhere a deck gets opened: Helvetica is native on
-macOS/Keynote, mapped to Arial by Windows Office, and Liberation Sans under
-LibreOffice; Courier New is native on macOS and Windows, and Liberation Mono under
-LibreOffice. **Never default to a Microsoft-only face** — Calibri, Aptos and Consolas
-have no counterpart off Windows, so they substitute to something unrelated without
-saying so.
+Those defaults are chosen to survive the trip to another machine. A `.pptx` names one face
+and the viewer substitutes whatever it has, so the only safe names are the ones that land on
+a metric clone everywhere a deck gets opened: Helvetica is native on macOS/Keynote, mapped
+to Arial by Windows Office, and Liberation Sans under LibreOffice; Courier New is native on
+macOS and Windows, and Liberation Mono under LibreOffice. Georgia is native on macOS and
+Windows; a machine with neither it nor its clone, Gelasio, draws those two rungs in another
+face. **Never default to a Microsoft-only face** — Calibri, Aptos and Consolas have no
+counterpart off Windows, so they substitute to something unrelated without saying so.
+
+### At a deck's `room:`
+
+A deck document's [`room:`](authoring.md#type-for-a-room) raises every rung by one factor, in
+`theme/room.py`'s `for_room()`, after the theme is resolved. `min_pt`, the grid and every other
+setting stay as the theme has them, and the raised theme has a `hash` of its own, so a panel drawn for
+one size is not reused at another.
 
 ### CJK faces
 
@@ -379,6 +392,7 @@ per-character advances. deckwright ships those advances for these families:
 | Calibri / Carlito | Calibri, and the metric clone LibreOffice substitutes for it |
 | Arial / Helvetica / Liberation | Arial, Helvetica, and Liberation Sans, the clone that stands in for both |
 | Courier New / Liberation Mono / Cousine | the default `mono` face and its two metric clones |
+| Georgia | Georgia — not Georgia Pro, another family |
 | Poppins, Open Sans, Montserrat | the families of those names |
 | Amatic | Amatic and Amatic SC |
 | Sniglet, Bebas Neue | the families of those names |
@@ -408,9 +422,9 @@ saying so, so a refusal of copy that would have fitted names its reason:
 ... split the slide or shorten the copy ('Segoe UI' has no width table, so this estimate errs wide)
 ```
 
-**A heavy or black weight is unmeasured on purpose.** Its advances are wider than the
-regular's, so the ceiling is the honest answer rather than a table that would under-size
-every line.
+**A heavy or black weight is unmeasured on purpose**, as Georgia Pro is. Its advances are not those
+of the family whose name it carries, so the ceiling is the honest answer rather than a table that
+would under-size every line.
 
 ### `theme_face_unmeasured` and `font-substituted`
 
@@ -497,6 +511,10 @@ The keys are `at`, `align`, `anchor`, `rung`, `pair` and `ink`, documented for a
 [Moving the chrome](authoring.md#moving-the-chrome) — a slide's own `chrome:` block
 takes the same keys and merges over the theme's, key by key. A slide's block also takes
 `build`, which a theme's refuses: it would hold back that line on every slide.
+
+A kicker with no `ink` and no `pair` takes the slide's
+[emphasis colour](authoring.md#a-kickers-colour); `kicker: {ink: ink}` here sets every kicker in the
+page's ink instead, and a slide on `inverse` may then need `ink: inverse-ink` of its own.
 
 **Fractions only.** A `box` outside 0..1 on either axis is a `ThemeError`, because a
 theme declaring inches is a transcription of one deck at one canvas size, which is

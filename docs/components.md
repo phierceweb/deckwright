@@ -97,7 +97,7 @@ every item in it.
 | Field | Required | Default | What it does |
 |---|---|---|---|
 | `items` | **yes** | — | Non-empty list of mappings. |
-| `heading` | no | — | A label above the rows, in the `head` rung — the same band `bullets` reserves, so the two line up in a `split:`. |
+| `heading` | no | — | A label above the rows, in the `head` rung, in a band that grows with it. It lines up with a `bullets` heading in a `split:`. |
 | `items[].head` | **yes** | — | The bold heading for that row. |
 | `items[].body` | no | — | One line of supporting copy under it. |
 | `items[].icon` | no | — | A glyph name, drawn in place of the accent dot. A list may mix marked and unmarked rows; the text indents to clear whichever mark it sits beside. |
@@ -131,7 +131,7 @@ One reveal group per row. Keep to about six rows — past that the rows are thin
 |---|---|---|---|
 | `items` | **yes** | — | Non-empty list of mappings. |
 | `items[].value` | **yes** | — | The big number, printed as you wrote it — `4.50` stays `4.50`. |
-| `items[].label` | no | — | Small caption inside the tile. |
+| `items[].label` | no | — | Small caption inside the tile. One that wraps past the tile's usual depth, a fifth of the slide's height, deepens every tile. |
 | `items[].icon` | no | — | A glyph name, drawn above the number. Every tile in the row grows to fit it, so the row stays level. |
 | `columns` | no | one per item | Tiles per row. **Hard maximum 4**; a larger number is silently reduced. |
 | `caption` | no | — | An italic line under the tiles. |
@@ -332,7 +332,7 @@ its first check.
 |---|---|---|---|
 | `lines` | one of the two | — | A list, one entry per line. Blank entries are blank lines. |
 | `text` | one of the two | — | The same thing as a block scalar, for pasting a listing in whole. |
-| `heading` | no | — | A label above the plate, set in the `head` rung, like `bullets`. |
+| `heading` | no | — | A label above the plate, set in the `head` rung, like `bullets`. The plate starts below its line, whatever the rung's size. |
 | `pair` | no | `surface` | Any declared palette pair. The plate takes that pair's background, and the text the ink that reads on it. |
 | `accent` | no | — | Line prefixes to emphasise. A line starting with one is drawn bold in the accent that reads on the plate. |
 | `wrap` | no | `false` | Whether a long line wraps. Off by default — a wrapped listing lies about its own indentation. Off, a line wider than the plate is refused; on, the plate is as deep as the rows the lines wrap to, broken where LibreOffice breaks them — at spaces and after hyphens, not at a no-break space or inside `-1` or `--` — indentation included. |
@@ -649,7 +649,7 @@ measures, so a fit check never trusts maths it cannot see.
 | Field | Required | Default | What it does |
 |---|---|---|---|
 | `tex` | **yes** | — | The equation, in the subset below. Single-quote it: in double quotes YAML reads `\f`, `\t`, `\n`, `\b` and `\r` as escapes, so `\frac` arrives as a form feed. |
-| `rung` | no | `lead` | The type rung both the maths and its line are set at. |
+| `rung` | no | `lead` | The type rung whose size both the maths and its line are set at. The line keeps the theme's body face, whatever face the rung has. |
 | `alt` | no | the line | What a screen reader says. Left out, it reads the UnicodeMath line. |
 | `decorative` | no | `false` | `true` marks the equation for a screen reader to skip. Refused beside `alt`. |
 
@@ -806,9 +806,9 @@ check, on the grounds that an author who names a colour means it.
 
 ### `image` — a photograph, and any text reversed out of it
 
-The corpus's commonest slide by a wide margin. Picture and caption are one component,
-not two, because the scrim between them is solved against the pixels the caption
-actually covers: write `over:` and you get a measured scrim by default.
+Picture and caption are one component, not two, because the caption is read against the pixels it
+actually covers: write `over:` and the picture is dimmed as much as its lines need, or stays as it is
+with a glow round the letters when `scrim: {glow: true}` asks for one.
 
 | Field | Required | Default | What it does |
 |---|---|---|---|
@@ -816,12 +816,15 @@ actually covers: write `over:` and you get a measured scrim by default.
 | `alt` | no | — | What a screen reader says in place of the picture. Without it, or `decorative`, `qa` warns. |
 | `decorative` | no | `false` | `true` marks the picture for a screen reader to skip. Refused beside `alt`. |
 | `fit` | no | `cover` | `cover` fills the placement and crops the source; `contain` shrinks the picture to fit whole, letterboxing it. |
-| `crop` | no | — | Trim the source to this aspect first, centred — `16:9`, `4/3`, or a bare `1.78`. Applied *before* `fit`. |
+| `crop` | no | — | Trim the source to this aspect first, round its `focus` — `16:9`, `4/3`, or a bare `1.78`. Applied *before* `fit`. |
+| `focus` | no | `[0.5, 0.5]` | The point of the picture a cut keeps, across then down, as fractions from its top left. Refused where nothing is cut: `fit: contain` with no `crop`. |
+| `tone` | no | — | Two colour roles, `[dark, light]`: the picture's greys between them. Or `{dark:, light:, filter:}`, below. |
 | `mask` | no | `none` | `none`, `circle`, or `rounded`. |
 | `radius` | no | `0.08` | Corner radius for `mask: rounded`, as a fraction `0`–`0.5` of the picture's short side. |
 | `inset` | no | `0.025` | Gap between the picture's edge and its `over:` text, as a fraction of canvas width. |
-| `scrim` | no | on when `over:` is present | `false` to suppress it, `true` to solve one, or the mapping below. |
+| `scrim` | no | — | A sheet of colour over the whole picture, or a glow round its letters, by the mapping below. Under `over:` lines a sheet is laid without it, and `false` lays none. A picture with no lines gets one only from `true` or a mapping. |
 | `over` | no | — | Lines of type reversed out of the picture. Each is a string, or a mapping of `text`, `rung`, `align`. |
+| `lettering` | no | `plain`; `display` with `glow: true` | How the `over:` lines are set, below. `display` sets a big line's rows close, gives a smaller line room above it and, on the built-in theme, puts `display` and `hero` in Georgia. |
 
 ```yaml
 place:
@@ -836,29 +839,134 @@ place:
         - {text: Book XII, rung: caption}
 ```
 
+**`over:` lines are set plain unless you ask for display lettering.** Plain lines that need more
+height than the picture has run past its lower edge, so look at the render. In display lettering,
+with a glow or without, they are refused.
+
+| | `lettering: plain` | `lettering: display` |
+|---|---|---|
+| Rows | 1.2 of the size apart | 1.02 for a line of 40 pt or more on a slide 7.5 in tall, and in proportion on another; 1.2 for a smaller one |
+| A smaller line under a larger | Directly under it | Three quarters of its own size below it |
+| `display` and `hero` on the built-in theme | The heading face, bold | Georgia, regular |
+| A line break typed in a line | Is given no room: write each row as a line of its own | Starts a row: `"Look up\non your way home"` is two rows of one line |
+
+`scrim: {glow: true}` brings display lettering with it. Under a `gradient:`, and on a picture with a
+`mask:` and no glow, lines are plain and `lettering: display` is refused; so is `lettering: plain`
+beside a glow.
+
+```yaml
+place:
+  - at: {cols: full}
+    anchor: top
+    image:
+      src: harbour.jpg
+      alt: The harbour wall at low tide
+      lettering: display
+      over:
+        - {text: "The wall kept\nthe harbour open", rung: display}
+        - {text: What the storm of 1953 left standing, rung: lead}
+```
+
+**A sheet of colour makes the lines read, unless you ask for a glow.** With no `scrim:`, the letters
+take the ink of the theme's `inverse` pair, and a flat sheet of that pair's ground covers the
+picture. It is only as opaque as the part of the picture the lines stand on needs, at 3:1 for type of
+18 pt and over and 4.5:1 under it, held to the smallest line. Where the picture carries the lines
+already, there is no sheet. `scrim: {pair: page}` takes the other pair, dark letters on a light
+sheet in most themes.
+
+**`scrim: {glow: true}` leaves the picture as bright as it is.** Each row is read where its own words
+land, at the ratio its own size needs:
+
+- The letters take the ink of the `inverse` or the `page` pair, whichever stands off the picture
+  better. `pair:` names one. Where words run off the picture, past a `mask:` or over a clear part of
+  it, what they run onto picks the pair instead.
+- Where every row reads, nothing is added.
+- Where one falls short, every line gets a soft glow round its letters in that pair's ground:
+  dark round light letters, light round dark ones, and one width for them all, set by the
+  smallest line.
+
+A glow raises the contrast beside the letters and promises no ratio, as a sheet does.
+[`pictures.md`](pictures.md#set-words-on-it) says which look suits a slide.
+
+```yaml
+place:
+  - at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}
+    bleed: true
+    anchor: top
+    image:
+      src: harbour.jpg
+      alt: The harbour wall at low tide
+      scrim: {glow: true}
+      over:
+        - {text: "The wall kept\nthe harbour open", rung: hero}
+```
+
+`scrim: false` keeps the slide's own ink and adds nothing.
+
+**`focus:` says which part of the picture survives a cut.** `fit: cover` and `crop:` both
+trim, and what they keep is centred on this point as nearly as the picture's edges allow:
+`[0.5, 0]` keeps the top, `[0.7, 0.4]` the area right of the middle. It moves the cut and
+never tightens it. To show less of a picture, `crop:` it, or cut the file first. A slide's
+`background:` picture and a movie's `poster:` are cut round their centre.
+
+```yaml
+place:
+  - at: {cols: right-third}
+    image: {src: harbour.jpg, focus: [0.7, 0.4], alt: The harbour wall at low tide}
+```
+
+**`tone:` sets the picture in two of the theme's colours.** The darkest greys take the first
+role and the lightest the second, with 1% clipped at each end so a stray speck does not set
+the range. The roles are the palette's (`inverse`, `page`, `ink`, `accent-3`), so the
+picture follows a change of theme. Its file is not touched: the deck holds a toned copy, a
+JPEG for a JPEG and otherwise a PNG that keeps its transparency.
+
+| Field | Default | What it does |
+|---|---|---|
+| `dark` | — | The role the darkest greys take. |
+| `light` | — | The role the lightest take. |
+| `filter` | the picture's lightness | `red`, `green` or `blue`: the greys of that channel alone. A colour is light through its own filter and dark through the others, so one can part tones that run together. |
+
+```yaml
+place:
+  - at: {cols: left-half}
+    image: {src: harbour.jpg, tone: [inverse, page], alt: The harbour wall at low tide}
+  - at: {cols: right-half}
+    image:
+      src: engraving.jpg
+      tone: {dark: ink, light: accent-3, filter: red}
+      alt: A ship at anchor, engraved
+```
+
+Text set over the picture is measured on the toned copy. Which two roles to
+name, and when to leave a picture alone, is [`docs/pictures.md`](pictures.md#tone-it-to-the-theme).
+
 **`mask: circle` squares the placement first.** An ellipse drawn on an oblong box is an
 oval, so the box is reduced to the largest square inside it, positioned by the
 placement's `align`/`anchor`. For the same reason `mask: circle` refuses `fit: contain`
 — that would re-oblong the box to the source's own aspect. Crop to `1:1` instead.
 
+`over:` lines on a masked picture may cross its edge. A sheet is a rectangle, so it covers the corners
+the mask cuts away too, and shows as a box on a ground of another colour. On `background: inverse`
+the `inverse` sheet is the ground's own colour and does not show.
+
 **An animated GIF** goes into the deck unchanged, every frame, whatever `fit:`, `crop:` or
-`mask:` it takes. `render` draws its first frame, and the ink and scrim under `over:` are
+`mask:` it takes. It refuses a `tone:`, whose copy would hold one frame. `render` draws its first frame, and `over:` lines are
 measured on that frame.
 
 **The `scrim` mapping.**
 
 | Field | Default | What it does |
 |---|---|---|
-| `pair` | `inverse` | The contrast-checked palette pair the scrim's colour and its ink come from. |
-| `opacity` | `auto` | A fraction `0`–`1`, or `auto` to solve the least opacity that clears WCAG AA over these pixels. |
-| `gradient` | `none` | `none`, `top`, or `bottom` — which edge the scrim is opaque at, fading to clear at the other. |
+| `pair` | `inverse`; with `glow: true`, whichever of `inverse` and `page` stands off better, as above | The contrast-checked palette pair the letters take their ink from, and the sheet or the glow its colour. |
+| `opacity` | `auto` | `auto` solves the least opacity that clears WCAG AA under the lines, or over the whole picture where it has none. A fraction `0`–`1` lays a sheet that opaque. |
+| `gradient` | `none` | `top` or `bottom` lays a sheet that is opaque at that edge and fades to clear at the other. |
+| `glow` | `false` | `true` lays no sheet: a glow round the letters where the picture does not carry them. The lines take display lettering. Only for `over:` lines, and refused beside an `opacity:` number or a `gradient:`. |
 
-An `auto` opacity is solved against the sampled photograph at the band the text
-occupies, so a caption in a picture's dark third gets far less scrim than the same
-caption across all of it. Under a gradient it is solved at the band's *weakest* point.
-A light photograph with white `over:` text will be scrimmed nearly flat — that is the
-honest answer, and the fix is a `gradient:`, a darker crop, or a `pair:` whose ink is
-dark.
+A gradient's `auto` opacity is solved for the band the lines stand in, at the smallest line's ratio,
+where the fade is weakest in it. A band that reaches too far into the clear end is refused. On a
+picture with no lines it is solved over the whole picture, and a light photograph is covered nearly
+flat.
 
 ### `video` — a movie, shown as its poster
 

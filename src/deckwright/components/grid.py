@@ -84,11 +84,9 @@ def grid(ctx: SlideCtx) -> BodyResult:
         ctx.slide, rect.left, rect.top + bars_h + _CAPTION_GAP, ctx.grid.span_w(9), caption_h
     )
     size = ctx.style("caption").size
-    ink, paper = ctx.text_ink(
-        Rect(rect.left, rect.top + bars_h + _CAPTION_GAP, ctx.grid.span_w(9), caption_h),
-        size_pt=size,
-        muted=True,
-    )
+    box = Rect(rect.left, rect.top + bars_h + _CAPTION_GAP, ctx.grid.span_w(9), caption_h)
+    ink, paper = ctx.text_ink(box, size_pt=size, muted=True)
+    marked = ctx.emphasis_at(box)
     para(
         frame,
         text,
@@ -97,8 +95,9 @@ def grid(ctx: SlideCtx) -> BodyResult:
         first=True,
         space_after=0,
         font=ctx.theme.mono,
+        emphasis=marked,
     )
-    ctx.manifest.record(frame._parent, text=text, font_pt=size, fg=ink, bg=paper)
+    ctx.manifest.record(frame._parent, text=text, font_pt=size, fg=ink, bg=paper, emphasis=marked)
     groups.append([(frame._parent.shape_id, "text")])
     return BodyResult(groups=groups, height=bars_h + _CAPTION_GAP + caption_h)
 

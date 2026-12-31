@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from deckwright.motion.read import clicks, self_starting, sequences
+from deckwright.utils.links import spans
 
 Kind = Literal[
     "moved",
@@ -50,13 +51,24 @@ def style_drift(shape, claimed: list[dict[str, Any]], index: int, name: str) -> 
         for v in (r.get("line_pt") or [r.get("font_pt")])
         if v is not None
     }
-    was_inks = {str(r["fg"]).upper() for r in claimed if r.get("fg")}
+    was_inks = {ink.upper() for r in claimed for ink in _inks(r)}
     parts = []
     if sizes and was_sizes and sizes != was_sizes:
         parts.append(f"size {_pts(was_sizes)} → {_pts(sizes)}")
     if colours and was_inks and not was_inks & colours:
         parts.append(f"colour {', '.join(sorted(was_inks))} → {', '.join(sorted(colours))}")
     return [Change("restyled", index, name, "; ".join(parts))] if parts else []
+
+
+def _inks(record: dict[str, Any]) -> list[str]:
+    """The colours one of which some run was set in: the recorded ink, but a line marked whole
+    is set in its emphasis, and the record does not say which line had the ink."""
+    ink, emphasis = record.get("fg"), record.get("emphasis")
+    lines = [[s for s in spans(line) if s.words.strip()] for line in record.get("typed") or []]
+    whole = [all(s.marked for s in line) for line in lines if line]
+    if emphasis and any(whole):
+        return [emphasis] if all(whole) or not ink else [ink, emphasis]
+    return [ink] if ink else []
 
 
 def _run_styles(shape) -> tuple[set[float], set[str]]:

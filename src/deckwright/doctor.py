@@ -9,7 +9,6 @@ from __future__ import annotations
 import shutil
 import sys
 from collections.abc import Callable
-from importlib import metadata
 from pathlib import Path
 
 from pw_foundation.doctor import CheckResult
@@ -21,6 +20,7 @@ from deckwright.services.render import install_hint
 from deckwright.theme import load_theme
 from deckwright.theme.fonts import installed_families, missing_faces, theme_faces
 from deckwright.utils.env import env_str
+from deckwright.utils.version import installed_version
 
 _TOOLS = (
     ("soffice", "DECKWRIGHT_SOFFICE", "soffice", "render, and QA's render-based checks"),
@@ -33,14 +33,6 @@ _TOOLS = (
 def _sample_path() -> Path:
     """Where `deckwright sample` writes, resolved now — the theme dir is env-tunable."""
     return theme_dir() / "sample.pptx"
-
-
-def installed_version() -> str:
-    """The version of the installed distribution, or a marker for an uninstalled tree."""
-    try:
-        return metadata.version("deckwright")
-    except metadata.PackageNotFoundError:
-        return "0.0.0.dev0"
 
 
 def _present(binary: str) -> str | None:

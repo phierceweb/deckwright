@@ -15,6 +15,7 @@ out/
     My Deck v1.content.md      the same build as words, for a human to read
     My Deck v1.beats.md        the same build as its reveal order, click by click
     render/My Deck v1/         slide-NNN.jpg, the PDF, qa.md, qa.json, contact sheets
+    pictures/<words>/          what `pictures find` listed: sheet.jpg, previews, candidates.json
     .build/                    generated inputs and intermediates, hidden on purpose
   conform/<template>/          a derived theme, the exercise deck, and its .build/
 ```

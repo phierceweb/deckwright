@@ -9,7 +9,7 @@ from deckwright.errors import LayoutError
 from deckwright.layouts.chrome import ChromeBand
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import Rect
-from deckwright.utils.color import contrast_ratio, required_ratio
+from deckwright.utils.color import AA_NORMAL, contrast_ratio, required_ratio
 from deckwright.utils.shapes import ALIGN, ANCHOR, para, textbox
 from deckwright.utils.text import LINE_HEIGHT, text_em, wrapped_lines
 from deckwright.utils.title import mark_title
@@ -56,7 +56,9 @@ def write_chrome(ctx: SlideCtx, bands: tuple[ChromeBand, ...]) -> Written:
         frame = _stack(run)
         tf = textbox(ctx.slide, frame.left, frame.top, frame.width, frame.height)
         for i, band in enumerate(run):
-            _chrome_para(ctx, tf, band, paint[band.name], first=(i == 0), part=band.name)
+            _chrome_para(
+                ctx, tf, band, paint[band.name], reach[band.name], first=(i == 0), part=band.name
+            )
         if any(band.name == "title" for band in run):
             mark_title(tf._parent)
     framed: dict[str, int] = {}
@@ -72,7 +74,7 @@ def write_chrome(ctx: SlideCtx, bands: tuple[ChromeBand, ...]) -> Written:
             rect.height,
             anchor=ANCHOR[band.field.anchoring],
         )
-        _chrome_para(ctx, tf, band, paint[band.name], first=True, part=band.name)
+        _chrome_para(ctx, tf, band, paint[band.name], reach[band.name], first=True, part=band.name)
         if band.name == "title":
             mark_title(tf._parent)
         framed[band.name] = tf._parent.shape_id
@@ -128,7 +130,8 @@ def _chrome_paint(ctx: SlideCtx, band: ChromeBand, reach: Rect) -> tuple[str, st
 
     A named pair lends its ink only: the paper stays whatever the slide actually painted,
     so borrowed ink cannot go invisible while the manifest claims paper never laid down.
-    An unasked-for colour may move to suit where the line landed.
+    An unasked-for colour may move to suit where the line landed, and a kicker is offered the
+    colour marked words take on this slide's ground first, held to 4.5:1 at any size.
     """
     pair = ctx.theme.palette.pair(band.field.pair) if band.field.pair else ctx.pair
     ink = ctx.theme.palette.role(band.field.ink) if band.field.ink else pair.fg
@@ -146,6 +149,9 @@ def _chrome_paint(ctx: SlideCtx, band: ChromeBand, reach: Rect) -> tuple[str, st
                 f"suits this background, or place a panel behind the line."
             )
         return ink, paper
+    offered = ctx.theme.palette.emphasis_on(ctx.pair.bg) if band.name == "kicker" else None
+    if offered and contrast_ratio(offered, paper := ctx.behind(reach, ink=offered)) >= AA_NORMAL:
+        return offered, paper
     ink, paper = ctx.ink_at(reach, preferred=ink, required=need)
     if contrast_ratio(ink, paper) < need:
         return ctx.pair.fg, ctx.plate(reach, part=f"{band.name}.plate")
@@ -157,12 +163,14 @@ def _chrome_para(
     tf,
     band: ChromeBand,
     paint: tuple[str, str],
+    reach: Rect,
     *,
     first: bool,
     part: str | None = None,
 ) -> None:
     """Write one chrome line in the ink :func:`_chrome_paint` settled on."""
     ink, paper = paint
+    marked = ctx.emphasis_at(reach)
     style = ctx.style(band.field.rung or band.name)
     para(
         tf,
@@ -175,8 +183,17 @@ def _chrome_para(
         first=first,
         space_after=0,
         font=ctx.theme.font_for(style),
+        emphasis=marked,
     )
-    ctx.manifest.record(tf._parent, part=part, text=band.text, font_pt=style.size, fg=ink, bg=paper)
+    ctx.manifest.record(
+        tf._parent,
+        part=part,
+        text=band.text,
+        font_pt=style.size,
+        fg=ink,
+        bg=paper,
+        emphasis=marked,
+    )
 
 
 def _runs(bands: list[ChromeBand]) -> list[list[ChromeBand]]:

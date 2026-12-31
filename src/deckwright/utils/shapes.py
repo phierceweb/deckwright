@@ -5,9 +5,12 @@ Colors are ``RGBColor``; positions and sizes are in inches.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
+from lxml import etree
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
@@ -15,7 +18,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from deckwright.errors import LayoutError
-from deckwright.utils.links import link_run, spans, web_address_problem
+from deckwright.utils.links import link_run, marks, plain, spans, web_address_problem
 
 DEFAULT_FONT = "Helvetica"
 
@@ -67,6 +70,16 @@ def drop_theme_effects(shape) -> None:
         ref.set("idx", "0")
 
 
+@dataclass
+class Emphasis:
+    """How the words marked ``*so*`` in a shape's lines are set: bold, in ``colour``, or in the
+    line's own ink without one. :func:`para` adds to ``unseen`` each marked phrase that this
+    leaves looking like the words round it, its line being bold in that colour already."""
+
+    colour: str | None = None
+    unseen: list[str] = field(default_factory=list)
+
+
 def para(
     tf,
     text: str,
@@ -79,13 +92,15 @@ def para(
     space_after: float = 6,
     font: str = DEFAULT_FONT,
     links: bool = True,
+    emphasis: Emphasis | None = None,
 ):
-    """Append a styled paragraph to text frame ``tf``, one run per ``[words](address)`` link
-    and per stretch between them.
+    """Append a styled paragraph to text frame ``tf``, one run per ``[words](address)`` link,
+    per phrase marked ``*so*`` and per stretch between them.
 
     When ``first`` is set and the frame's first paragraph is still empty, that
     paragraph is reused instead of adding a new one. ``links=False`` sets ``text`` exactly
-    as written, for a listing that shows markup. Returns the paragraph.
+    as written, for a listing that shows markup. ``emphasis`` is how marked words are set, for
+    the ground ``tf`` stands on. Returns the paragraph.
 
     Raises:
         LayoutError: a link's address is not a web address.
@@ -94,20 +109,54 @@ def para(
     p.alignment = align
     p.space_after = Pt(space_after)
     p.space_before = Pt(0)
-    for words, address in spans(text) if links else [(text, None)]:
+    marked_ink = color
+    if emphasis is not None and emphasis.colour is not None:
+        marked_ink = RGBColor.from_string(emphasis.colour)
+    if emphasis is not None and links and bold and marked_ink == color:
+        emphasis.unseen += [plain(text[a : b + 1]) for a, b in marks(text)]
+    for words, address, marked in spans(text) if links else [(text, None, False)]:
         r = p.add_run()
         r.text = words
         r.font.size = Pt(size)
-        r.font.bold = bold
+        r.font.bold = bold or marked
         r.font.italic = italic
         r.font.name = font
-        r.font.color.rgb = color
+        r.font.color.rgb = marked_ink if marked else color
         if address is not None:
             problem = web_address_problem(address)
             if problem is not None:
                 raise LayoutError(f"the link [{words}]({address}): {problem}")
             link_run(r, address)
     return p
+
+
+def glow(paragraph, colour: str, *, radius_pt: float, opacity: float) -> None:
+    """Put a soft halo of ``colour`` round every letter of ``paragraph``."""
+    for run in paragraph.runs:
+        effects = etree.Element(qn("a:effectLst"))
+        halo = etree.SubElement(effects, qn("a:glow"), rad=str(round(Pt(radius_pt))))
+        shade = etree.SubElement(halo, qn("a:srgbClr"), val=colour)
+        etree.SubElement(shade, qn("a:alpha"), val=str(round(opacity * 100_000)))
+        run._r.rPr.find(qn("a:solidFill")).addnext(effects)
+
+
+def break_lines(paragraph) -> None:
+    """Turn each newline typed in ``paragraph``'s runs into an ``a:br`` set as its run is:
+    LibreOffice draws one left inside a run as a new paragraph."""
+    for run in list(paragraph._p.findall(qn("a:r"))):
+        pieces = run.find(qn("a:t")).text.split("\n")
+        if len(pieces) == 1:
+            continue
+        for n, piece in enumerate(pieces):
+            if n:
+                br = etree.Element(qn("a:br"))
+                br.append(copy.deepcopy(run.find(qn("a:rPr"))))
+                run.addprevious(br)
+            if piece:
+                said = copy.deepcopy(run)
+                said.find(qn("a:t")).text = piece
+                run.addprevious(said)
+        paragraph._p.remove(run)
 
 
 def textbox(

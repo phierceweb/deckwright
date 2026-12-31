@@ -48,6 +48,8 @@ is unconvincing. Never overwrite a deck you have sent someone — bump `v1` to `
 | A story and some data, no idea what to draw | [`docs/choosing.md`](../docs/choosing.md) |
 | A story and no data, or a deck of one shape repeated | [`docs/treatments.md`](../docs/treatments.md) |
 | A process, steps, or anything with arrows | [`docs/flows.md`](../docs/flows.md) |
+| A scene, a map or a mechanism to draw | [`docs/drawing.md`](../docs/drawing.md) |
+| A photograph or an engraving to use | [`docs/pictures.md`](../docs/pictures.md) |
 | A deck to teach, or to present live | [`docs/lessons.md`](../docs/lessons.md) |
 | A shape in mind, and you need the syntax | [`docs/authoring.md`](../docs/authoring.md) |
 | A component to place | [`docs/components.md`](../docs/components.md) |

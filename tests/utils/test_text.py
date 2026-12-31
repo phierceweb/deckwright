@@ -1,6 +1,6 @@
 import pytest
 
-from deckwright.utils.text import closest_match, inches_apart, text_em, wrapped_lines
+from deckwright.utils.text import closest_match, inches_apart, row_widths, text_em, wrapped_lines
 
 # The band a 13.333x7.5in deck gives a chrome line, and the title rung on it.
 WIDTH_IN = 11.87
@@ -313,3 +313,12 @@ def test_two_lengths_that_round_alike_get_the_decimals_that_tell_them_apart():
     assert inches_apart(0.5312, 0.5288) == ("0.531in", "0.529in")
     assert inches_apart(0.53121, 0.53082) == ("0.5312in", "0.5308in")
     assert inches_apart(1.234, 0.5) == ("1.23in", "0.50in")
+
+
+def test_a_word_wider_than_its_line_ends_on_a_row_of_what_is_left_of_it():
+    rows = row_widths("W" * 10 + " on", width_in=2.0, size_pt=36, face="Helvetica")
+    assert len(rows) == 3
+    assert rows[:2] == pytest.approx([2.08, 2.08])
+    assert rows[2] == pytest.approx(
+        10 * 0.944 * 1.04 / 2 - 4.16 + (0.278 + 1.222) * 1.04 / 2, abs=0.02
+    )

@@ -61,6 +61,18 @@ class Rect:
         """Shrink by ``dx`` on each side and ``dy`` top and bottom."""
         return Rect(self.left + dx, self.top + dy, self.width - 2 * dx, self.height - 2 * dy)
 
+    def overlap(self, inner: Rect) -> Rect | None:
+        """The part of ``inner`` that lies over this, or None if they miss.
+
+        Text half over a photograph is measured against the half that is, because the
+        unreadable part is the part that decides whether the line can be read.
+        """
+        left, top = max(self.left, inner.left), max(self.top, inner.top)
+        right, bottom = min(self.right, inner.right), min(self.bottom, inner.bottom)
+        if right <= left or bottom <= top:
+            return None
+        return Rect(left, top, right - left, bottom - top)
+
 
 @dataclass(frozen=True)
 class Transition:
@@ -127,6 +139,7 @@ class Theme:
     compose_layout: str | None = None  # the template layout named by the theme, if any
     surface: Surface | None = None  # what the template already paints behind a slide
     icons: Path | None = None  # a directory of .svg glyphs searched before the built-in set
+    built_in: bool = False  # read from a file inside the package, so no brand's own
     ea: dict[str, str] = field(default_factory=dict)  # CJK face per script key in EA_SCRIPTS
 
     def font_for(self, style: TypeStyle) -> str:

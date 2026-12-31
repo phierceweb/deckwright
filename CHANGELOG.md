@@ -3,6 +3,92 @@
 Notable changes to deckwright, newest first. The project is pre-1.0 — pin to a tagged
 release; `main` is the development line.
 
+## v0.20.0 — 2026-12-31
+
+- `*words*` in any line that takes a link are set bold and in the slide's emphasis colour: the
+  theme's first accent that reads on that line's ground at 4.5:1, else the nearest one mixed
+  towards the ink. Where only the ink reads, or a line lies over more than one colour, they are
+  bold. `\*` is an asterisk. A line that already holds a word between two asterisks changes on its
+  next build. A chart takes a mark in its caption, and its labels
+  show asterisks as they are written.
+- **A `kicker` takes the emphasis colour of its slide's ground**, where it reads there, so most
+  kickers change colour on their next build. `chrome: {kicker: {ink: ink}}` on a slide keeps its
+  kicker plain, and `ink: inverse-ink` does on `inverse`. In a theme the line holds for every
+  slide, so one with the other kind of background then names its own.
+- **`pictures find "<words>" --deck <spec>`** searches Wikimedia Commons and Openverse for
+  public-domain and CC0 pictures and saves a numbered sheet of up to 12 in the deck's output.
+  **`pictures take <folder> <number>`** downloads one, measures the file that arrives and refuses one
+  under `--min` (1280x720), saves a copy beside the spec, records its page, author and licence in
+  `pictures.yaml`, and prints the `image:` lines and a credit. `DECKWRIGHT_PICTURES_TIMEOUT_S` and
+  `DECKWRIGHT_PICTURES_MAX_MB` set the wait and the largest download.
+- `image` takes `focus: [x, y]`, the point of the picture a cut keeps. Without it a cut is centred,
+  as before.
+- `image` takes `tone: [dark, light]`, which sets the picture between two of the theme's colours,
+  with a `filter:` of `red`, `green` or `blue` for tones that run together. The deck holds a toned
+  copy, kept under `DECKWRIGHT_CACHE_DIR`; the picture's own file is not touched.
+- **`scrim: {glow: true}` leaves the picture bright under an `image`'s `over:` lines.** It lays no
+  sheet: the letters take the ink of the theme's `inverse` or `page` pair, as the build picks, or of
+  the `pair:` named, with a soft glow round them only where the picture does not carry them. The
+  lines are in display lettering. Without it they get a sheet, as before.
+- **`lettering: display` on an `image` sets its `over:` lines as display type** and keeps the sheet.
+  Lines of 40 pt or more have their rows 1.02 of the size apart, a line smaller than the one above it
+  stands three quarters of its size below it, a line break typed in a line is a break, and on `base`
+  `display` and `hero` are in Georgia. Refused under a `gradient:`, and on a `mask:` with no glow.
+  Without it, lines are set as before. `docs/pictures.md` shows the three looks and what each suits.
+- **`room:` in the deck document sizes the type for the farthest seat**, given in screen heights.
+  Every size the theme sets is raised by one factor, so that `body` can be read from there: on
+  `base`, `room: 5` sets `body` at 20 pt and `title` at 42.5. A slide that no longer fits is
+  refused, and the message names the `room:` where the whole deck fits without it. The manifest
+  records it, `qa` checks at those sizes, and `extract` writes it back.
+- A `stats` tile is at least as deep as its words, so a label of three rows or more no longer runs past
+  the plate. A row of tiles stays level.
+- The `heading` of `code` and `callouts` takes a band that grows with the `head` rung. On a theme whose
+  `head` is larger than 22 pt, the plate or the rows start a little lower.
+- With `lettering: display` or `glow: true`, `over:` lines that need more height than their picture are
+  refused. Plain ones run past it, as before.
+- **`base` sets `display` and `hero` in Georgia, regular weight**, so those lines change on the next
+  build and may wrap at another word. An `image`'s `over:` lines keep the faces and weights they had,
+  unless they are in display lettering. Georgia has a width table, so a title a theme sets in it can
+  take a shallower box. An `equation` takes its rung's size and keeps the theme's body face.
+- `extract` drafts a placement moved by hand where it sits now, where a build accepts the slide so and
+  lays no plate over a placement for it, and names in a comment each one it moved, each it left where it was built, and why. A line
+  between two points of the slide is moved the same way. In a deck set to another slide size than
+  its build's no move is read, and the draft's header gives both sizes.
+- `extract` leaves out an arrow whose end was deleted and names it in a comment. The draft was
+  refused before.
+- `extract` keeps a `prose` paragraph split in two, or joined to the next, by hand. An edited
+  `prose` keeps its `align:`, `anchor:` and `bleed:`, and an edited placement with a `morph:` name
+  keeps its `id:`.
+- `extract` drafts a `prose` retyped, split or joined by hand in a box as deep as its paragraphs
+  need, and says so in a comment. Where the build would refuse the slide with a deeper box,
+  every box on it keeps its depth, a comment gives the depth needed and the reason, and the next
+  build refuses the slide.
+- `[words](address)` is a link where its words run over a line break, before a whole `http://`,
+  `https://` or `mailto:` address. It was drawn as typed.
+- `extract` gives a line nobody retyped its asterisks back, escapes asterisks typed into a deck, and
+  asterisks and links over a line break that an earlier version drew as typed, names a kicker's
+  `ink:` where a build would give it another colour, and drafts a toned picture as the copy the deck
+  holds. A sheet laid by a `scrim:` is named in a comment as left out. Display lettering and a glow
+  are drafted as such where the file shows them, and so is a glow asked for and not needed, by a note
+  the build leaves. A glow added by hand to plain lines is left out, as before. A picture whose
+  `over:` lines were edited keeps its `lettering: display` and its `scrim:`, or the `pair:` alone where its sheet fades or was deleted, and
+  where a build would set the lines in another colour the draft names the pair that keeps theirs.
+- `extract` keeps a picture with a `mask:` and lines over it that LibreOffice has saved. It drafted the
+  lines without the picture.
+- `qa` has two checks more, both `warn`, so `--fail-on warn` can fail a deck it passed:
+  `chart-ground`, a series drawn in the colour it stands on, and `emphasis-unseen`, marked words
+  that look like the words round them.
+- The manifest records a chart's `ground` and `fills`, and a marked line's `typed`, `emphasis` and
+  `unseen`, and the `line_advance` and `glow` of the lines over a picture. A `callouts` heading and
+  a `swatches` caption record the `bg` they stand on.
+- The deck `new` writes marks one phrase, and says in comments how to size its type for a room and
+  how to find a picture for its cover.
+- `examples/blue-sky/`, a twelve-slide lesson with three photographs, to look at first.
+- `docs/drawing.md`, on drawing a scene or a map from icons, lines and blocks, and changing it on
+  the slides after it.
+- `docs/pictures.md`, on choosing a picture, crediting it, cutting it, toning it and setting words
+  on it.
+
 ## v0.19.0 — 2026-12-25
 
 - `at: {below: <id>}` puts a placement under another, as wide as it, under one column of a table

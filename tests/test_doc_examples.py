@@ -98,7 +98,8 @@ def desk(tmp_path, monkeypatch):
     """A folder holding every file the examples name, and a theme directory with their `brand`."""
     folder = tmp_path / "authoring"
     folder.mkdir()
-    Image.new("RGB", (1600, 900), "#3A6EA5").save(folder / "harbour.jpg")
+    for picture in ("harbour.jpg", "engraving.jpg"):
+        Image.new("RGB", (1600, 900), "#3A6EA5").save(folder / picture)
     Image.new("RGB", (1600, 900), "#3A6EA5").save(folder / "demo-poster.png")
     (folder / "demo.mp4").write_bytes(_TWO_SECONDS)
     module = re.search(r"^```python\n(# my_components\.py.*?)^```", AUTHORING, re.S | re.M)
@@ -111,6 +112,7 @@ def desk(tmp_path, monkeypatch):
         ROOT / "src/deckwright/theme/builtin/base.yaml", tmp_path / "themes/brand.theme.yaml"
     )
     monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path / "themes"))
+    monkeypatch.setenv("DECKWRIGHT_CACHE_DIR", str(tmp_path / "cache"))
     return folder
 
 

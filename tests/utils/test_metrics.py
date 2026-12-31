@@ -32,6 +32,8 @@ _SOURCES = {
     "ARIAL": (_LO / "LiberationSans-Regular.ttf", _LO / "LiberationSans-Bold.ttf"),
 }
 _CEILING_EXTRA = (_SYS / "Verdana.ttf", _SYS / "Verdana Bold.ttf", _LO / "DejaVuSans.ttf")
+# Outside ``_ALL`` too, so a family's table never moves CEILING.
+_GEORGIA = (_SYS / "Georgia.ttf", _SYS / "Georgia Bold.ttf")
 _ALL = tuple(p for pair in _SOURCES.values() for p in pair) + _CEILING_EXTRA
 # Outside ``_ALL``: a monospace advance would widen every narrow glyph in CEILING.
 _MONO = (_LO / "LiberationMono-Regular.ttf", _LO / "LiberationMono-Bold.ttf")
@@ -39,6 +41,10 @@ _MONO = (_LO / "LiberationMono-Regular.ttf", _LO / "LiberationMono-Bold.ttf")
 fonts_present = pytest.mark.skipif(
     not all(p.is_file() for p in _ALL + _MONO),
     reason="the measuring fonts (LibreOffice bundle + Verdana) are not present",
+)
+
+georgia_present = pytest.mark.skipif(
+    not all(p.is_file() for p in _GEORGIA), reason="Georgia is not present"
 )
 
 # Google Fonts' OFL files, fetched by hand into a cache outside the repo; see docs/utils.md.
@@ -109,6 +115,22 @@ def test_the_baked_courier_table_matches_liberation_mono():
     fresh = _measured(_MONO)
     off = {ch: (COURIER[ch], fresh[ch]) for ch in fresh if abs(COURIER[ch] - fresh[ch]) > 1e-3}
     assert off == {}
+
+
+@georgia_present
+def test_the_baked_georgia_table_matches_the_fonts_it_was_measured_from():
+    baked, fresh = _metrics_faces.GEORGIA, _measured(_GEORGIA)
+    assert list(baked) == list(fresh)
+    off = {ch: (baked[ch], fresh[ch]) for ch in fresh if abs(baked[ch] - fresh[ch]) > 1e-3}
+    assert off == {}
+
+
+@georgia_present
+@pytest.mark.parametrize("cut", _GEORGIA, ids=lambda p: p.stem)
+def test_georgia_is_never_under_charged(cut):
+    real = _font(cut)
+    short = [s for s in _STRINGS if text_em(s, "Georgia") < real.getlength(s) / 1000]
+    assert short == []
 
 
 # ``(file, index)``: the cuts whose shared repertoire a monospaced table charges one column.
@@ -375,6 +397,7 @@ def test_the_courier_family_routes_to_its_own_table_not_arials():
         ("Sniglet", "SNIGLET"),
         ("Bebas Neue", "BEBAS_NEUE"),
         ("Barlow Semi Condensed Light", "BARLOW_SEMI_CONDENSED"),
+        ("Georgia", "GEORGIA"),
     ],
 )
 def test_a_face_a_bundled_theme_names_routes_to_its_own_table(face, name):
@@ -384,6 +407,10 @@ def test_a_face_a_bundled_theme_names_routes_to_its_own_table(face, name):
 
 def test_plain_barlow_is_not_its_semi_condensed_cut():
     assert table_for("Barlow") is CEILING
+
+
+def test_georgia_pro_is_not_georgia():
+    assert table_for("Georgia Pro Light") is CEILING
 
 
 def test_an_unmeasured_face_and_none_route_to_the_ceiling():
@@ -415,6 +442,8 @@ if __name__ == "__main__":
     for name, paths in tables + tuple((n, _face_paths(n)) for n in _FACE_SOURCES):
         packed = " ".join(f"{v:g}" for v in _measured(paths).values())
         print(f'{name} = _packed("{packed}")\n')
+    packed = " ".join(f"{v:g}" for v in _measured(_GEORGIA).values())
+    print(f'GEORGIA = _packed("{packed}")\n')
     print(f"COURIER advance = {max(_measured(_MONO).values()):g}\n")
     for name, cuts, below in (
         ("COURIER", _COURIER_CUTS, 0x110000),

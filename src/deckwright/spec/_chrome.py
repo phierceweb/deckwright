@@ -18,6 +18,7 @@ from pptx.enum.shapes import PP_PLACEHOLDER
 
 from deckwright.layouts.chrome import CHROME_ORDER
 from deckwright.spec._tree import Unreadable, flat, linked_text, members
+from deckwright.utils.links import join
 
 Lines = tuple[str, ...]
 
@@ -80,7 +81,7 @@ def _stacked(shape, taken: frozenset[str]) -> dict[str, str]:
         return {"title": lines[0]}
     if len(lines) >= len(CHROME_ORDER):
         kicker, title, *subtitle = lines
-        return {"kicker": kicker, "title": title, "subtitle": " ".join(subtitle)}
+        return {"kicker": kicker, "title": title, "subtitle": join(subtitle, " ")}
     if "title" in taken:
         return {"kicker": lines[0], "subtitle": lines[1]}
     sizes = _paragraph_sizes(shape)
@@ -142,7 +143,7 @@ def _texts(shape, lines: Lines, taken: frozenset[str]) -> list[_Text]:
     largest = _largest(shape)
     if _CHROME_NAME.match(shape.name):
         if (named := _named_field(shape)) is not None:
-            return [_Text((" ".join(lines),), largest, named, _NAMED)]
+            return [_Text((join(lines, " "),), largest, named, _NAMED)]
         stacked = _stacked(shape, taken)
         return [_Text((text,), largest, field, _STACKED) for field, text in stacked.items()]
     kind = _placeholder_type(shape)
@@ -162,14 +163,14 @@ def _resolve(texts: list[_Text]) -> tuple[dict[str, str], list[_Text]]:
         for position, text in enumerate(texts):
             if text.rank != rank or text.field is None or text.field in fields:
                 continue
-            fields[text.field] = " ".join(text.lines)
+            fields[text.field] = join(text.lines, " ")
             claimed.add(position)
     return fields, [t for i, t in enumerate(texts) if i not in claimed]
 
 
 _OWN_FRAME = re.compile(rf"^s\d+\.chrome\.({'|'.join(CHROME_ORDER)})$")
-_ANCHORS = {"t": "top", "ctr": "middle", "b": "bottom"}
-_ALIGNS = {"l": "left", "ctr": "center", "r": "right"}
+ANCHORS_READ = {"t": "top", "ctr": "middle", "b": "bottom"}
+ALIGNS_READ = {"l": "left", "ctr": "center", "r": "right"}
 
 
 @dataclass(frozen=True)
@@ -209,8 +210,8 @@ def own_frames(
                     shape.height / height,
                 ),
                 size_pt=max(sizes) if sizes else None,
-                anchor=_ANCHORS.get(shape.text_frame._txBody.bodyPr.get("anchor", "")),
-                align=_ALIGNS.get(algn or ""),
+                anchor=ANCHORS_READ.get(shape.text_frame._txBody.bodyPr.get("anchor", "")),
+                align=ALIGNS_READ.get(algn or ""),
                 built=int(shape.shape_id) in revealed,
             )
         )

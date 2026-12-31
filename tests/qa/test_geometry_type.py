@@ -49,12 +49,36 @@ def test_a_pair_no_backdrop_could_save_is_an_error():
     assert findings[0].severity is Severity.ERROR
 
 
+def test_letters_with_a_glow_are_judged_on_the_glow():
+    """White on white is saved by a dark one, and by nothing paler."""
+    shape = _coloured("FFFFFF", "FFFFFF")
+    shape["glow"] = "12161B"
+    assert check_contrast(_manifest(shape), _theme()) == []
+    shape["glow"] = "9A9A9A"
+    (found,) = check_contrast(_manifest(shape), _theme())
+    assert "FFFFFF on 9A9A9A is 2.81:1" in found.detail
+
+
 def test_a_marginal_shortfall_only_warns():
     """8A8A8A on FFFFFF is 3.45:1 — short of AA, but the manifest records the pair a
     component asked for and the real backdrop may be darker."""
     findings = check_contrast(_manifest(_coloured("8A8A8A", "FFFFFF")), _theme())
     assert len(findings) == 1
     assert findings[0].severity is Severity.WARN
+
+
+def test_the_colour_of_marked_words_is_held_to_the_same_ground_as_the_ink():
+    shape = _coloured("111111", "FFFFFF")
+    shape["emphasis"] = "CCCCCC"
+    [found] = check_contrast(_manifest(shape), _theme())
+    assert (found.check, found.severity) == ("contrast", Severity.ERROR)
+    assert "CCCCCC" in found.detail
+
+
+def test_marked_words_in_the_ink_of_their_line_are_reported_once():
+    shape = _coloured("CCCCCC", "FFFFFF")
+    shape["emphasis"] = "CCCCCC"
+    assert len(check_contrast(_manifest(shape), _theme())) == 1
 
 
 def test_large_type_uses_the_looser_threshold():

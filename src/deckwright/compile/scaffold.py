@@ -11,6 +11,7 @@ from pw_foundation.log import get_logger
 from pw_foundation.utils.io import atomic_write_text
 
 from deckwright.compile.build import BuildResult, build_deck
+from deckwright.compile.trial import Trial
 from deckwright.errors import SpecError, ThemeError
 from deckwright.layouts.chrome import ChromeField, chrome_bands, statement_fields
 from deckwright.theme import Theme, load_theme
@@ -34,6 +35,17 @@ SCAFFOLD_WORDS = (
     "Saturday beats any two weekdays together",
 )
 
+_ASK = """\
+background: inverse
+kicker: WHAT WE NEED FROM YOU
+title: Vote for {ask}, from March
+subtitle: The count comes back to this room in June
+chrome:
+  kicker: {{at: {{cols: full, rows: {{from: 2, to: 3}}}}, anchor: bottom}}
+  title: {{at: {{cols: full, rows: {{from: 3, to: 9}}}}, rung: display}}
+  subtitle: {{at: {{cols: left-two-thirds, rows: {{from: 9, to: 11}}}}}}
+"""
+
 # Ordinary words, measured to say how long a line of them can be.
 _SENTENCE = "A line this long can be read by the people at the back of the room"
 
@@ -46,7 +58,7 @@ class Scaffold:
     built: BuildResult | None = None
 
 
-def _scalar(text: str) -> str:
+def scalar(text: str) -> str:
     """``text`` as a YAML scalar: a title holding a colon or a hash comes back quoted."""
     return yaml.safe_dump(text, width=NO_FOLD).removesuffix("...\n").strip()
 
@@ -87,6 +99,17 @@ def _about(theme: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _marks_show(theme: str) -> bool:
+    """Whether the marked words of the last thing asked look unlike the line they are in, which
+    can turn on what the theme's own artwork puts behind it."""
+    try:
+        loaded = load_theme(theme)
+    except ThemeError:
+        return True
+    slide = _ASK.format(ask="*ten Sundays*")
+    return not Trial(loaded).unseen(f"theme: {theme}\ntitle: A deck\n---\n{slide}")
+
+
 def _line_length(theme: Theme, field: ChromeField) -> int:
     """How many characters of ordinary English one line of a title placed by ``field`` holds."""
     style = theme.style(field.rung or "title")
@@ -98,7 +121,11 @@ def _line_length(theme: Theme, field: ChromeField) -> int:
 def _spec_text(slug: str, title: str, theme: str) -> str:
     """A deck that builds, annotated with what each slide is for."""
     deck = f"{deck_filename(title)} v1.pptx"
-    name = _scalar(title)
+    name = scalar(title)
+    marked, ask = "", "ten Sundays"
+    if _marks_show(theme):
+        marked = "# Words between asterisks come out bold, in the colour this ground sets apart.\n"
+        ask = "*ten Sundays*"
     return f"""\
 # {title} — a deck that already builds. It is a worked example: keep the shapes
 # your plan can use, and replace every word and every number.
@@ -126,9 +153,11 @@ def _spec_text(slug: str, title: str, theme: str) -> str:
 title: {name}
 lang: en-US      # the language your words are in
 numbers: true    # people will ask about a slide by its number
-out: {_scalar(f"../../out/{slug}/{deck}")}
+# room: 5        # farthest seat, in screen heights; past 4 type grows; past 5, cut words to fit
+out: {scalar(f"../../out/{slug}/{deck}")}
 ---
 # The cover: who it is for, and what the deck asks of them. The mark is a ghost behind it.
+# A photograph for it: deckwright pictures find "town library" --deck authoring/{slug}/{slug}.deck.yaml
 background: inverse
 kicker: FOR THE TOWN COUNCIL
 title: {name}
@@ -179,7 +208,7 @@ place:
     - {{category: Fri, value: 310}}
     - {{category: Sat, value: 620, highlight: true}}
 - at: {{cols: right-third, rows: {{from: 0, to: 4}}}}
-  card: {{heading: Sunday is missing, body: "We are shut, so nobody is counted."}}
+  card: {{heading: Sunday is missing, body: "We are shut."}}
 - at: {{cols: {{from: 8, to: 9}}, rows: {{from: 10, to: 11}}}}
   animate: none
   goto: counts
@@ -218,15 +247,7 @@ place:
     - {{head: "Can we staff it?", body: "In ten weeks somebody will be ill."}}
 ---
 # The ask: what, who and when. It is the last thing on the screen, so not "Thank you".
-background: inverse
-kicker: WHAT WE NEED FROM YOU
-title: Vote for ten Sundays, from March
-subtitle: The count comes back to this room in June
-chrome:
-  kicker: {{at: {{cols: full, rows: {{from: 2, to: 3}}}}, anchor: bottom}}
-  title: {{at: {{cols: full, rows: {{from: 3, to: 9}}}}, rung: display}}
-  subtitle: {{at: {{cols: left-two-thirds, rows: {{from: 9, to: 11}}}}}}
----
+{marked}{_ASK.format(ask=ask)}---
 # Hidden: the show passes over it, and the mark on slide 3 opens it. For the question
 # somebody may ask. Clicking the table goes back.
 id: counts

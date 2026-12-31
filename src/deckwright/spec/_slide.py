@@ -262,7 +262,7 @@ def _image_background(value: dict, *, where: str) -> Background:
     """An image backdrop and how it fills the canvas. Late imports: ``deckwright.imagery``
     reaches back into ``deckwright.theme``, which imports this package's model."""
     from deckwright.imagery.fit import FITS, parse_aspect
-    from deckwright.imagery.scrim import scrim_spec
+    from deckwright.imagery.scrim import refuse_glow, scrim_spec
 
     refuse_unknown(
         value,
@@ -283,6 +283,8 @@ def _image_background(value: dict, *, where: str) -> Background:
             if value.get("scrim") is None
             else scrim_spec(value["scrim"], default_pair="inverse", where=place)
         )
+        if scrim is not None:
+            refuse_glow(scrim, where=place)
     except LayoutError as e:
         raise SpecError(str(e)) from None
     return Background(kind="image", image=str(value["image"]), fit=fit, crop=crop, scrim=scrim)

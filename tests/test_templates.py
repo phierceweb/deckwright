@@ -320,6 +320,39 @@ def test_no_text_is_unreadable_on_what_was_really_painted_behind_it(built):
     assert unreadable == [], f"{built.template}: {[f.detail for f in unreadable]}"
 
 
+def test_words_no_ink_carries_over_a_photograph_glow_in_the_grounds_opposite(built):
+    """Across a bright bloom and the dark beside it, whatever the brand's two inks are."""
+    import json
+
+    slides = json.loads(built.deck.with_suffix(".manifest.json").read_text())["slides"]
+    at = built.passed.index("photo-glow")
+    (words,) = [s for s in slides[at]["shapes"] if s.get("line_advance")]
+    assert _wcag(words["fg"], words["bg"]) < 4.5 <= _wcag(words["fg"], words["glow"])
+
+
+def test_every_emphasis_colour_the_build_chose_reads_as_body_text_does(built):
+    """AA for body text at every size, on the ground the marked words were recorded on."""
+    import json
+
+    slides = json.loads(built.deck.with_suffix(".manifest.json").read_text())["slides"]
+    coloured = [s for slide in slides for s in slide["shapes"] if s.get("emphasis")]
+    assert len(coloured) >= 10, f"{built.template}: {len(coloured)} shapes record a colour"
+    ratios = {(s["emphasis"], s["bg"]): _wcag(s["emphasis"], s["bg"]) for s in coloured}
+    assert {pair: r for pair, r in ratios.items() if r < 4.5} == {}
+
+
+def _wcag(one: str, other: str) -> float:
+    """WCAG 2's contrast ratio, worked out apart from `utils/color.py`."""
+
+    def luminance(colour: str) -> float:
+        channels = [int(colour[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    dark, light = sorted((luminance(one), luminance(other)))
+    return (light + 0.05) / (dark + 0.05)
+
+
 def test_a_template_that_paints_a_picture_has_its_pixels_read_not_its_page_role(built):
     """A photograph is not one colour, so a deck on one cannot record only one. Without this,
     dropping the inherited-backdrop path leaves the check comparing the palette against itself."""
@@ -350,6 +383,31 @@ def test_a_template_that_paints_a_picture_has_its_pixels_read_not_its_page_role(
         f"{built.template}: every slide recorded the same background {papers} — the "
         f"master's picture was never sampled, only its page role read"
     )
+
+
+def test_a_room_sets_body_text_to_be_read_from_the_back_of_it(built, tmp_path):
+    """A point to four screen heights on a 7.5in slide, whatever the theme's own sizes are and
+    whatever its slide's height is. 10 screen heights is past what any `body` here carries."""
+    import json
+
+    from pptx import Presentation
+
+    from deckwright.compile import build_deck
+    from deckwright.qa.runner import run_qa
+
+    spec = tmp_path / "room.deck.yaml"
+    spec.write_text(
+        f"theme: {built.theme}\nroom: 10\n---\ntitle: Far\nplace:\n"
+        "  - at: {cols: full}\n    prose: {paragraphs: [To the back]}\n"
+    )
+    deck = build_deck(spec, theme_path=built.theme, out=tmp_path / "room.pptx").deck
+    prs = Presentation(str(deck))
+    (words,) = [s for s in prs.slides[0].shapes if s.name.startswith("s1.p1.prose")]
+    size = words.text_frame.paragraphs[0].runs[0].font.size.pt
+    assert size == pytest.approx(40 * prs.slide_height / 914400 / 7.5, abs=0.011)
+    assert json.loads(deck.with_suffix(".manifest.json").read_text())["room"] == 10
+    found = {f.check for f in run_qa(deck, theme_path=built.theme, render=False).findings}
+    assert not found & {"min-font", "contrast", "theme-substituted"}
 
 
 def test_no_shape_the_build_drew_takes_the_templates_effects(built):

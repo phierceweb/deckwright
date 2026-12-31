@@ -493,7 +493,13 @@ def test_an_explicit_bold_false_still_wins(tmp_path):
 def test_a_bare_theme_name_loads_the_packaged_builtin(tmp_path, monkeypatch):
     """`deckwright.load_theme("base")` is the advertised way in."""
     monkeypatch.setenv("DECKWRIGHT_THEME_DIR", str(tmp_path / "no-such-dir"))
-    assert load_theme("base").name == "base"
+    base = load_theme("base")
+    assert base.name == "base"
+    big = [
+        (base.style(rung).size, base.font_for(base.style(rung)), base.style(rung).bold)
+        for rung in ("display", "hero")
+    ]
+    assert big == [(46.0, "Georgia", False), (54.0, "Georgia", False)]
 
 
 def test_a_bare_name_prefers_the_theme_directory_over_the_packaged_builtin(tmp_path, monkeypatch):

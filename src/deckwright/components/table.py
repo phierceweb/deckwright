@@ -22,7 +22,7 @@ from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import Rect, TypeStyle
 from deckwright.theme.palette import Pair, lum
 from deckwright.utils.color import relative_luminance
-from deckwright.utils.shapes import ALIGN, ANCHOR, ANCHORS, para
+from deckwright.utils.shapes import ALIGN, ANCHOR, ANCHORS, Emphasis, para
 
 from deckwright.components._caption import Caption, caption_of, place_caption
 from deckwright.components._shape import flag, known_fields, stroke, weight_pt
@@ -255,6 +255,7 @@ def _draw(
             target.merge(frame.table.cell(spot.last_row, spot.last_col))
         row = rows[spot.row]
         pair = ctx.theme.palette.pair(cell.pair) if cell.pair else fills[spot.row]
+        marked = ctx.emphasis_at(box) if pair is None else ctx.emphasis_on(pair.bg)
         ink = _cell(
             ctx,
             target,
@@ -265,6 +266,7 @@ def _draw(
             row=row,
             align=cell.align or columns_align[spot.col],
             edges=_edges(rows, spot, look.rules, columns=columns),
+            marked=marked,
         )
         _record(
             ctx,
@@ -275,6 +277,7 @@ def _draw(
             size_pt=look.style.size,
             behind=pair.bg if pair is not None else ctx.behind(box),
             at=(spot.row, spot.col),
+            marked=marked,
         )
 
 
@@ -385,6 +388,7 @@ def _cell(
     row: Row,
     align: str,
     edges: tuple[bool, bool, bool],
+    marked: Emphasis,
 ) -> str:
     """Paint one cell and set its type; returns the ink it was written in."""
     if pair is None:
@@ -411,6 +415,7 @@ def _cell(
             first=True,
             space_after=0,
             font=ctx.theme.font_for(look.style),
+            emphasis=marked,
         )
     below, above, right = edges
     # Each rule goes to the front of a:tcPr, so they are written back to front: the
@@ -444,6 +449,7 @@ def _record(
     size_pt: float,
     behind: str,
     at: tuple[int, int],
+    marked: Emphasis,
 ) -> None:
     row, col = at
     box = _CellBox(
@@ -458,4 +464,6 @@ def _record(
     if not text:
         ctx.manifest.record(box, part=cell)
         return
-    ctx.manifest.record(box, part=cell, lines=[text], font_pt=size_pt, fg=ink, bg=behind)
+    ctx.manifest.record(
+        box, part=cell, lines=[text], font_pt=size_pt, fg=ink, bg=behind, emphasis=marked
+    )

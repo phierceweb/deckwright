@@ -10,11 +10,14 @@ from deckwright.icons.draw import place_icon
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import Rect
 from deckwright.utils.color import AA_LARGE, contrast_ratio
-from deckwright.utils.shapes import para
+from deckwright.utils.shapes import Emphasis, para
 from deckwright.utils.text import LINE_HEIGHT  # noqa: F401 — re-exported for components
 
 HEAD_SPACE_AFTER_PT = 3
 BULLET_SPACE_AFTER_PT = 8
+# The least band a heading over a listing or over rows takes, and the space kept under its line.
+_HEADING_H = 0.42
+_UNDER_HEADING = 0.05
 
 
 def _part(ctx: SlideCtx) -> str:
@@ -55,7 +58,7 @@ def box_of(shape) -> Rect:
     return Rect(*(v / 914400 for v in (shape.left, shape.top, shape.width, shape.height)))
 
 
-def head(ctx: SlideCtx, tf, text: str, *, first: bool) -> tuple[str, str]:
+def head(ctx: SlideCtx, tf, text: str, *, first: bool, marked: Emphasis) -> tuple[str, str]:
     """Write a body heading paragraph in the theme's ``head`` style; return its ink and ground."""
     style = ctx.style("head")
     ink, paper = ctx.text_ink(box_of(tf._parent), size_pt=style.size)
@@ -69,11 +72,12 @@ def head(ctx: SlideCtx, tf, text: str, *, first: bool) -> tuple[str, str]:
         first=first,
         space_after=HEAD_SPACE_AFTER_PT,
         font=ctx.theme.font_for(style),
+        emphasis=marked,
     )
     return ink, paper
 
 
-def body(ctx: SlideCtx, tf, text: str, *, first: bool = False) -> tuple[str, str]:
+def body(ctx: SlideCtx, tf, text: str, *, first: bool = False, marked: Emphasis) -> tuple[str, str]:
     """Write a body paragraph in the theme's ``body`` style; return its ink and ground."""
     style = ctx.style("body")
     ink, paper = ctx.text_ink(box_of(tf._parent), size_pt=style.size, muted=True)
@@ -86,6 +90,7 @@ def body(ctx: SlideCtx, tf, text: str, *, first: bool = False) -> tuple[str, str
         first=first,
         space_after=0,
         font=ctx.theme.font_for(style),
+        emphasis=marked,
     )
     return ink, paper
 
@@ -186,6 +191,11 @@ def place_mark(ctx: SlideCtx, name: str, box: Rect) -> int:
     shape = place_icon(ctx.slide, name, box, fill=fill, theme=ctx.theme)
     ctx.manifest.record(shape, fg=fill, bg=ctx.behind(box, ink=fill))
     return shape.shape_id
+
+
+def heading_band(ctx: SlideCtx) -> float:
+    """The depth in inches a one-line heading takes above what it names."""
+    return max(_HEADING_H, ctx.style("head").size * LINE_HEIGHT / 72 + _UNDER_HEADING)
 
 
 def mark_side(ctx: SlideCtx, lines: float = 1.0) -> float:

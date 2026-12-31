@@ -139,7 +139,7 @@ brand.pptx
   · ink came from dk2, not dk1 — dk1 is not this template's darkest
   ok    cover
   FAIL  panel: <the error, first line, truncated>
-  <passed>/127 exercises
+  <passed>/136 exercises
 ```
 
 The `·` notes are what a reader of the theme needs to know about this template: its
@@ -251,7 +251,7 @@ the template at all, so there is nothing worth installing under a project name. 
 report says so and names the derived file to read:
 
 ```
-  0/127 exercises
+  0/136 exercises
   not adopted: no exercise built, so the derived theme does not describe brand.pptx —
   read out/conform/brand/brand.theme.yaml and fix its bind: before adopting
 ```
@@ -344,7 +344,8 @@ one slide.
    | `tables.py` | every shape a table takes |
    | `marks.py` | icons, and every component carrying one |
    | `figures.py` | `diverge`, `fanout`, `versus`, `nav` |
-   | `photos.py` | imagery, fit and crop, and a movie |
+   | `photos.py` | imagery, fit, crop and tone, and a movie |
+   | `emphasis.py` | a marked phrase in every component whose copy can carry one |
 
    Key it by a short slug that will appear in the report, and position it within its
    family by how common the shape is, not by when you added it. A new family is a new

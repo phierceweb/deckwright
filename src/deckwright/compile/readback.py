@@ -22,7 +22,7 @@ from deckwright.compile.record import box_of
 from deckwright.errors import SpecError
 from deckwright.layouts.chrome import is_number
 from deckwright.motion.transition import read_kind
-from deckwright.spec.matching import drawn, first_number, placed, recorded, unplaced
+from deckwright.spec.matching import NEAR, drawn, first_number, placed, recorded, unplaced
 from deckwright.spec.resaved import notes_of, restore_movie_names, restore_title_names
 from deckwright.utils.a11y import described
 from deckwright.utils.deck import is_hidden, open_presentation
@@ -31,8 +31,6 @@ from deckwright.utils.provenance import find_manifest, read_manifest
 logger = get_logger(__name__)
 
 _EMU_PER_INCH = 914400
-# Inches — twenty times the manifest's rounding, so float dust is not a move.
-_MOVED = 0.01
 _CAPTION = ".caption"
 
 
@@ -228,7 +226,7 @@ def _shape_drift(
     was = box_of(claimed[0])
     if was is not None and box is not None:
         now = tuple(round(v / _EMU_PER_INCH, 3) for v in box)
-        if any(abs(a - b) > _MOVED for a, b in zip(was, now, strict=True)):
+        if any(abs(a - b) > NEAR for a, b in zip(was, now, strict=True)):
             out.append(Change("moved", index, name, f"{_fmt(was)} → {_fmt(now)}"))
     before = " ".join(t for t in (_text(r) for r in claimed) if t).strip()
     after = _shape_text(shape)

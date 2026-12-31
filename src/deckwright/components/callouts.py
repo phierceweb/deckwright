@@ -22,7 +22,9 @@ from deckwright.components._shared import (
     HEAD_SPACE_AFTER_PT,
     LINE_HEIGHT,
     body,
+    box_of,
     head,
+    heading_band,
     mark_side,
     place_mark,
     require_list,
@@ -39,9 +41,6 @@ def _min_row(ctx: SlideCtx) -> float:
     """A row is never shorter than one heading line plus its space-after."""
     return (LINE_HEIGHT * ctx.style("head").size + HEAD_SPACE_AFTER_PT) / 72
 
-
-# Matches the band `bullets` reserves, so the two read alike in a split.
-_HEADING_H = 0.42
 
 _FIELDS = ("items", "heading")
 _ITEM_FIELDS = frozenset({"head", "body", "icon"})
@@ -100,7 +99,7 @@ def _lead(ctx: SlideCtx, slack: float, rows: int) -> float:
 
 def _measure(ctx: SlideCtx) -> Measured:
     items = _items(ctx)
-    above = _HEADING_H if str(ctx.body.get("heading", "")) else 0.0
+    above = heading_band(ctx) if str(ctx.body.get("heading", "")) else 0.0
     needed = sum(_heights(ctx, items))
     slack = max(ctx.body_rect.height - above - needed, 0.0)
     return Measured(above + needed + _lead(ctx, slack, len(items)) * (len(items) - 1))
@@ -123,7 +122,7 @@ def callouts(ctx: SlideCtx) -> BodyResult:
     lead = _lead(ctx, rect.height - needed, len(items))
     groups: list[list[RevealItem]] = []
     if heading is not None:
-        groups.append([(_heading(ctx, heading, rect.top - _HEADING_H), "text")])
+        groups.append([(_heading(ctx, heading, rect.top - heading_band(ctx)), "text")])
     top = rect.top
 
     for index, item in enumerate(items):
@@ -150,9 +149,10 @@ def callouts(ctx: SlideCtx) -> BodyResult:
             frame_h,
             anchor=ANCHOR["top"],
         )
-        ink, paper = head(ctx, tf, str(item["head"]), first=True)
+        marked = ctx.emphasis_at(box_of(tf._parent))
+        ink, paper = head(ctx, tf, str(item["head"]), first=True, marked=marked)
         if has_text(item.get("body")):
-            body(ctx, tf, str(item["body"]))
+            body(ctx, tf, str(item["body"]), marked=marked)
         ctx.manifest.record(
             tf._parent,
             lines=[str(item["head"])] + ([str(item["body"])] if has_text(item.get("body")) else []),
@@ -163,6 +163,7 @@ def callouts(ctx: SlideCtx) -> BodyResult:
             # it's the dominant, larger-and-bolder run, matching the font_pt above.
             fg=ink,
             bg=paper,
+            emphasis=marked,
         )
         groups.append([marker, (tf._parent.shape_id, "text")])
         top += frame_h + lead
@@ -174,18 +175,20 @@ def _below_heading(ctx: SlideCtx, rect: Rect, heading: str | None) -> Rect:
     """The rows' rect, with a band taken off the top when a heading is set."""
     if heading is None:
         return rect
-    if rect.height <= _HEADING_H:
+    band = heading_band(ctx)
+    if rect.height <= band:
         raise LayoutError(
             f"slide {ctx.spec.index} (component 'callouts'): a 'heading' needs "
-            f"{_HEADING_H:.2f}in and the placement is only {rect.height:.2f}in tall"
+            f"{band:.2f}in and the placement is only {rect.height:.2f}in tall"
         )
-    return Rect(rect.left, rect.top + _HEADING_H, rect.width, rect.height - _HEADING_H)
+    return Rect(rect.left, rect.top + band, rect.width, rect.height - band)
 
 
 def _heading(ctx: SlideCtx, text: str, top: float) -> int:
-    frame = textbox(ctx.slide, ctx.body_rect.left, top, ctx.body_rect.width, _HEADING_H)
-    head(ctx, frame, text, first=True)
-    ctx.manifest.record(frame._parent, text=text)
+    frame = textbox(ctx.slide, ctx.body_rect.left, top, ctx.body_rect.width, heading_band(ctx))
+    marked = ctx.emphasis_at(box_of(frame._parent))
+    _, paper = head(ctx, frame, text, first=True, marked=marked)
+    ctx.manifest.record(frame._parent, text=text, bg=paper, emphasis=marked)
     return frame._parent.shape_id
 
 

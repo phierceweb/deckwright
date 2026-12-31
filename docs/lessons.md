@@ -40,7 +40,7 @@ has only the slide.
 | | Presented | Read: sent as a file, or left behind |
 |---|---|---|
 | The support for a claim | In `notes:`, spoken. The slide carries the claim and its evidence. | On the slide, in `body` lines. Nobody is there to say it. |
-| Type | The claim in a line that reaches the farthest seat. | Every rung carries at a desk. |
+| Type | The claim in a line that reaches the farthest seat, and `room:` where the rest should reach it too. | Every rung carries at a desk. |
 | Clicks | One for each thing the room should take in turn: [the moves](#the-moves). | None the argument depends on. Plan each slide to make sense with everything on it at once, which is how `bin/run render` and a PDF show it. |
 | An answer held back | `animate: one_at_a_time` and placement order, from a clicker. | `reveals:` on the question, where the reader will run the file as a show. Otherwise the answer goes on the next slide. |
 | A table | Only one you will walk the room through; otherwise its one row in `stats` and the table on an appendix slide. | Fine where each reader wants their own row. |
@@ -50,9 +50,10 @@ A deck that has to do both is written for the room and sent with its words:
 `<deck>.content.md`, which every build writes beside the deck, is each slide's text with its
 speaker notes.
 
-**Two fields in the deck document depend on the same facts.** Set `numbers: true` on a deck
+**Three fields in the deck document depend on the same facts.** Set `numbers: true` on a deck
 people will read, review or ask questions about, so they can name a slide. Set `lang:` on every
-deck: it marks the words with [the language they are in](authoring.md#language).
+deck: it marks the words with [the language they are in](authoring.md#language). Set `room:` on a
+deck shown in one: it sizes [every line for the farthest seat](authoring.md#type-for-a-room).
 
 **Plan the close as you plan the opening.** End on what you want from the room: the ask, who
 does it, and by when. That slide stays up through the questions, so it should not be
@@ -68,8 +69,8 @@ say the same thing are one slide.
 |---|---|---|---|
 | **Predict, then see** | The room can commit to a guess before it is told | A question as the title, the evidence on the slide; the claim as the next slide's title, the evidence carried by `transition: morph` and `carry: previous` — or repeated, for a chart, which takes no `morph:` | none on the slide; the advance is the reveal |
 | **Step through** | The order is the lesson: a process, a derivation, a chain of causes | `animate: one_at_a_time` on a `flow` or `callouts` | one per step |
-| **Build the picture** | Each layer earns a sentence of its own | A morph sequence: one slide per layer, each titled with what the new layer adds, `carry: previous` so each names only the new shape | none; one slide per layer |
-| **Change the picture** | The same objects move, grow or recolour to show a consequence | A morph pair: the same `morph:` names in new places or pairs | none; the advance |
+| **Build the picture** | Each layer earns a sentence of its own | A morph sequence: one slide per layer, each titled with what the new layer adds, `carry: previous` so each names only the new shape. [`drawing.md`](drawing.md) draws one | none; one slide per layer |
+| **Change the picture** | The same objects move, grow or recolour to show a consequence | A morph pair: the same `morph:` names in new places or pairs ([how](drawing.md#change-the-drawing-on-the-next-slide)) | none; the advance |
 | **Hold two in view** | A comparison read whole | No build: `versus`, a mirrored pair, two placements side by side | none |
 | **Fill in a scaffold** | A worked example: the structure first, then what goes in it | The structure `animate: none`, each entry a placement after it, `animate: one_at_a_time` | one per entry |
 | **Hold the answer back** | Recall: the room answers before the slide does | Question and answer placements in that order under `one_at_a_time`; `reveals:` instead when presenting with a mouse or handing the deck out | one per answer |

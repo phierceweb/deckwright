@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deckwright.imagery.fit import ImageFit
-from deckwright.imagery.sample import cells, composite, effective_bg, weakest
+from deckwright.imagery.sample import cells, composite, effective_bg, shades, weakest
 from deckwright.imagery.scrim import Scrim, gradient_fraction
 from deckwright.theme.model import Rect
 
@@ -41,6 +41,24 @@ class Backdrop:
         return effective_bg(
             sampled, ink=ink, scrim=scrim.colour, alpha=scrim.opacity * self._fraction(scrim, rect)
         )
+
+    def flat_under(self, rect: Rect) -> str | None:
+        """The one colour showing at ``rect``, as hex; None where more than one does, or
+        where a scrim lies over the picture."""
+        window, dest = self.fit.window_under(rect), self.fit.dest
+        if self.scrim is not None:
+            return None
+        if window is None:
+            return self.base
+        if (
+            rect.left < dest.left
+            or rect.top < dest.top
+            or rect.right > dest.right
+            or rect.bottom > dest.bottom
+        ):
+            return None
+        shown = shades(self.path, window, base=self.base)
+        return shown.pop() if len(shown) == 1 else None
 
     def _fraction(self, scrim: Scrim, rect: Rect) -> float:
         dest = self.fit.dest

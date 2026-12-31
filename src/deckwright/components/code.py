@@ -25,14 +25,13 @@ from deckwright.utils.text import (
 )
 
 from deckwright.components._shape import flag, known_fields, pair_named
-from deckwright.components._shared import head as head_line
+from deckwright.components._shared import box_of, head as head_line, heading_band
 
 _FIELDS = ("lines", "text", "heading", "pair", "accent", "wrap", "size")
 _PAIR_DEFAULT = "surface"
-# The plate's own padding and the space a heading takes, in inches.
+# The plate's own padding, in inches.
 _PAD_X = 0.26
 _PAD_Y = 0.2
-_HEADING_H = 0.42
 # The plate's corner radius, and the share of it a roundRect's text rectangle is inset from
 # each side by (1 - cos 45°, its preset geometry's ``il``), inside the frame's own margins.
 _RADIUS = 0.04
@@ -61,7 +60,7 @@ def code(ctx: SlideCtx) -> BodyResult:
     if heading is not None:
         frame = _heading(ctx, heading, top)
         groups.append([(frame.shape_id, "text")])
-        top += _HEADING_H
+        top += heading_band(ctx)
 
     wrap = flag(ctx, "wrap")
     face = ctx.theme.mono
@@ -225,9 +224,17 @@ def _size(ctx: SlideCtx) -> float:
 def _heading(ctx: SlideCtx, text: str, top: float):
     from deckwright.utils.shapes import textbox
 
-    frame = textbox(ctx.slide, ctx.body_rect.left, top, ctx.body_rect.width, _HEADING_H)
-    ink, paper = head_line(ctx, frame, text, first=True)
-    ctx.manifest.record(frame._parent, text=text, font_pt=ctx.style("head").size, fg=ink, bg=paper)
+    frame = textbox(ctx.slide, ctx.body_rect.left, top, ctx.body_rect.width, heading_band(ctx))
+    marked = ctx.emphasis_at(box_of(frame._parent))
+    ink, paper = head_line(ctx, frame, text, first=True, marked=marked)
+    ctx.manifest.record(
+        frame._parent,
+        text=text,
+        font_pt=ctx.style("head").size,
+        fg=ink,
+        bg=paper,
+        emphasis=marked,
+    )
     return frame._parent
 
 

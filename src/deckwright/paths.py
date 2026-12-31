@@ -34,6 +34,12 @@ def scratch(outdir: str | Path) -> Path:
     return path
 
 
+def from_here(path: str | Path) -> Path:
+    """``path`` as it reads from the working directory where it is under it, else whole."""
+    whole, here = Path(path).resolve(), Path.cwd().resolve()
+    return whole.relative_to(here) if whole.is_relative_to(here) else whole
+
+
 def in_checkout() -> bool:
     """Whether the working directory is deckwright's *own* source checkout.
 

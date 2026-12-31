@@ -83,6 +83,15 @@ def test_the_finding_names_the_colour_that_was_measured(tmp_path):
     assert "2.8:1" in findings[0].detail
 
 
+def test_letters_with_a_glow_are_passed_over(tmp_path):
+    """The commonest colour in the frame is the picture's, not the one beside the letters."""
+    pages = [_render(tmp_path, [(1.0, "FFFFFF")])]
+    manifest = _manifest()
+    assert [f.check for f in check_render_contrast(manifest, pages)] == ["render-contrast"]
+    manifest["slides"][0]["shapes"][-1]["glow"] = "12161B"
+    assert check_render_contrast(manifest, pages) == []
+
+
 def test_a_surface_the_build_agrees_with_blames_the_ink_not_a_scrim(tmp_path):
     """A template backdrop puts every slide through this check, most with no picture behind the
     text at all. The build recorded white here and the render found white."""

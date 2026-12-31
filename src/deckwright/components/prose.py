@@ -84,6 +84,7 @@ def prose(ctx: SlideCtx) -> BodyResult:
     box = anchored(rect, read.width, needed, align=ctx.align, anchor="top")
     tf = textbox(ctx.slide, box.left, box.top, box.width, box.height, anchor=ANCHOR["top"])
     ink, paper = ctx.text_ink(box, size_pt=style.size)
+    marked = ctx.emphasis_at(box)
     # Capped, the frame is what `align:` moves; set across the placement, the words are.
     ranged = "rung" in ctx.body
     align = ctx.text_align() if ranged else ALIGN["left"]
@@ -99,6 +100,7 @@ def prose(ctx: SlideCtx) -> BodyResult:
             first=index == 0,
             space_after=_PARA_SPACE_PT,
             font=face,
+            emphasis=marked,
         )
     if cite:
         para(
@@ -109,6 +111,7 @@ def prose(ctx: SlideCtx) -> BodyResult:
             align=align,
             space_after=0,
             font=ctx.theme.font_for(caption),
+            emphasis=marked,
         )
     ctx.manifest.record(
         tf._parent,
@@ -117,5 +120,6 @@ def prose(ctx: SlideCtx) -> BodyResult:
         line_pt=[style.size] * len(paragraphs) + ([caption.size] if cite else []),
         fg=ink,
         bg=paper,
+        emphasis=marked,
     )
     return BodyResult(groups=[[(tf._parent.shape_id, "text")]], height=needed)

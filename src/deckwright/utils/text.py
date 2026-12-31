@@ -72,53 +72,73 @@ def wrapped_lines(
 
     ``_MARGIN`` errs wide by design, so a box is never sized a line short of its text.
     """
-    if width_in <= 0 or size_pt <= 0:
-        return 1
-    shown = plain(text) if links else text
-    capacity = width_in * 72 / size_pt
-    if carries_cjk(shown):
-        return _cjk_lines(shown, capacity=capacity, face=face)
+    return len(_broken(plain(text) if links else text, width_in * 72, size_pt, face))
+
+
+def row_widths(text: str, *, width_in: float, size_pt: float, face: str | None) -> list[float]:
+    """How wide the words of each line of ``text`` are, in inches, held ``_MARGIN`` wide, where a
+    renderer breaks it: at the words' own width, so in no more lines than :func:`wrapped_lines`."""
+    rows = _broken(text, width_in * _MARGIN * 72, size_pt, face)
+    return [used * size_pt / 72 for used in rows]
+
+
+def _broken(shown: str, width_pt: float, size_pt: float, face: str | None) -> list[float]:
+    """How many ems each line of ``shown`` takes, wrapped to ``width_pt``."""
+    if width_pt <= 0 or size_pt <= 0:
+        return [0.0]
+    rows = _cjk_rows if carries_cjk(shown) else _rows
+    return rows(shown, capacity=width_pt / size_pt, face=face)
+
+
+def _rows(shown: str, *, capacity: float, face: str | None) -> list[float]:
+    """How much of ``capacity`` each line of ``shown`` takes, in ems."""
     space = _MARGIN * advance_em(" ", table_for(face))
-    lines, used = 1, 0.0
+    rows = [0.0]
     for gap, word in spaced_runs(shown):
         width = _em(word, face)
-        need = width if used == 0.0 else used + (space if gap else 0.0) + width
+        need = width if rows[-1] == 0.0 else rows[-1] + (space if gap else 0.0) + width
         if need <= capacity:
-            used = need
+            rows[-1] = need
             continue
-        if used > 0.0:
-            lines += 1
-        # A lone word breaks where its real width does, as `overlong_word` measures it.
-        rows = max(1, ceil(width / _MARGIN / capacity))
-        lines += rows - 1
-        used = width - (rows - 1) * capacity
-    return lines
+        _start_row(rows, width, capacity=capacity)
+    return rows
 
 
-def _cjk_lines(text: str, *, capacity: float, face: str | None) -> int:
-    """Lines for text carrying CJK, broken where ``_cjk.atoms`` allows.
+def _start_row(rows: list[float], width: float, *, capacity: float) -> None:
+    """Set a word ``width`` wide on a line of its own, and on more where it is wider than one."""
+    if rows[-1] == 0.0:
+        rows.pop()
+    # A lone word breaks where its real width does, as `overlong_word` measures it.
+    full = max(1, ceil(width / _MARGIN / capacity)) - 1
+    rows += [capacity] * full + [width - full * capacity]
+
+
+def typed_rows(text: str, *, links: bool = True) -> list[str]:
+    """What ``text`` shows, cut at each line break typed in it. Measure each with ``links=False``."""
+    return (plain(text) if links else text).split("\n")
+
+
+def _cjk_rows(text: str, *, capacity: float, face: str | None) -> list[float]:
+    """:func:`_rows` for text carrying CJK, broken where ``_cjk.atoms`` allows.
 
     A hanging mark at the end of a full line is drawn past its edge rather than carrying
     the character before it down, so it is not charged against the line.
     """
     space = _MARGIN * advance_em(" ", table_for(face))
-    lines, used, gap = 1, 0.0, 0.0
+    rows, gap = [0.0], 0.0
     for atom in atoms(text):
         if atom.isspace() and not is_cjk(atom):
-            gap += space if used > 0.0 else 0.0
+            gap += space if rows[-1] > 0.0 else 0.0
             continue
         width = _em(atom, face)
-        need = used + gap + width if used > 0.0 else width
+        need = rows[-1] + gap + width if rows[-1] > 0.0 else width
         hung = need - _MARGIN * CJK_EM if atom[-1] in HANG else need
         if need <= capacity or hung <= capacity:
-            used, gap = min(need, capacity), 0.0
+            rows[-1], gap = min(need, capacity), 0.0
             continue
-        if used > 0.0:
-            lines += 1
-        rows = max(1, ceil(width / _MARGIN / capacity))
-        lines += rows - 1
-        used, gap = width - (rows - 1) * capacity, 0.0
-    return lines
+        _start_row(rows, width, capacity=capacity)
+        gap = 0.0
+    return rows
 
 
 def estimate_caveat(*faces: str | None, mono: bool = False) -> str:

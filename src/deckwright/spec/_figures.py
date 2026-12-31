@@ -10,9 +10,10 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
 from deckwright.motion.read import looping, media_calls, self_starting
-from deckwright.spec._tree import shape_type, slide_box
+from deckwright.spec._tree import is_picture, shape_type, slide_box
 from deckwright.utils.a11y import described, is_file_name, is_own_name
 from deckwright.utils.clip import clip_ms, clip_problem
+from deckwright.utils.links import escaped
 
 _FILLS = tuple(qn(f"a:{tag}") for tag in ("solidFill", "gradFill", "pattFill", "blipFill"))
 _MOST_LINES = 2  # a heading and a line of copy; more than that is a list
@@ -95,7 +96,7 @@ class Movie:
 def said(alt: str | None, decorative: bool) -> dict[str, Any]:
     """What a figure says of itself, as fields: its alternative text, else its mark."""
     if alt:
-        return {"alt": alt}
+        return {"alt": escaped(alt)}
     return {"decorative": True} if decorative else {}
 
 
@@ -197,8 +198,14 @@ def split_card(boxes: list[tuple[tuple[str, ...], Any]]) -> dict | None:
 def _card_body(lines: tuple[str, ...], source: Any) -> dict:
     if len(lines) == _MOST_LINES:
         return {"heading": lines[0], "body": lines[1]}
-    runs = source.text_frame.paragraphs[0].runs
-    return {"heading" if runs and runs[0].font.bold else "body": lines[0]}
+    return {"heading" if in_bold(source) else "body": lines[0]}
+
+
+def in_bold(shape: Any) -> bool:
+    """Whether every run of the shape's first paragraph is bold: words marked in a line of body
+    copy are, and the rest of the line is not."""
+    runs = shape.text_frame.paragraphs[0].runs
+    return bool(runs) and all(run.font.bold for run in runs)
 
 
 def _card_sized(shape: Any, canvas: tuple[int, int]) -> bool:
@@ -216,10 +223,22 @@ def _contains(outer: Any, inner: Any) -> bool:
     )
 
 
+def picture_in(shapes: list[Any]) -> Any | None:
+    """The shape holding the picture of a placement the build drew: a ``p:pic``, or the shape
+    LibreOffice fills with a masked one when it saves the file."""
+    drawn = next((s for s in shapes if is_picture(s)), None)
+    return drawn or next((s for s in shapes if _blip(s) is not None), None)
+
+
+def _blip(shape) -> Any | None:
+    return shape._element.find(f"{qn('p:spPr')}/{qn('a:blipFill')}/{qn('a:blip')}")
+
+
 def picture(shape, *, name: str) -> Picture | str:
     """The picture's own file as ``name`` with its extension, or why it cannot be read."""
+    blip = _blip(shape)
     try:
-        image = shape.image
+        image = shape.image if blip is None else shape.part.get_image(blip.get(qn("r:embed")))
     except (KeyError, ValueError, AttributeError):
         return "a linked picture, whose file is not in the deck"
     alt, decorative = words_for(shape)

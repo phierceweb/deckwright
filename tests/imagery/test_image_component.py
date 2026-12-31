@@ -3,11 +3,14 @@ the squaring but never reads it back, and a circle drawn on an oblong is an oval
 
 from __future__ import annotations
 
+import io
+
 import pytest
+from PIL import Image
 from pptx.util import Inches
 
 import deckwright.components  # noqa: F401 — registers the built-in components
-from deckwright.errors import LayoutError
+from deckwright.errors import LayoutError, ThemeError
 from deckwright.layouts.components import get_component
 
 
@@ -87,17 +90,6 @@ def test_an_inset_wider_than_the_picture_is_refused(ctx_factory, white_wide):
         _draw(ctx)
 
 
-def test_text_over_a_white_photograph_gets_a_scrim_nobody_asked_for(ctx_factory, white_wide):
-    """The failure the component exists to prevent: white ink straight onto white."""
-    ctx = ctx_factory(
-        {"image": {"src": str(white_wide), "over": [{"text": "Unreadable without one"}]}}
-    )
-    shapes = _draw(ctx)
-    assert len(shapes) == 3, "expected picture, scrim, textbox"
-    scrim = shapes[1]
-    assert scrim.width == Inches(ctx.body_rect.width)
-
-
 def test_what_is_behind_a_scrimmed_picture_is_the_picture_under_its_scrim(ctx_factory, white_wide):
     """Text laid over the picture reads against the scrim covering it, not its bare pixels."""
     from deckwright.utils.color import relative_luminance
@@ -145,8 +137,6 @@ def test_an_animated_gif_goes_into_the_deck_as_it_is(tmp_path):
     """Cropped and masked, every frame of it: neither redraws the file."""
     import zipfile
 
-    from PIL import Image
-
     from deckwright.compile import build_deck
 
     frames = [Image.new("RGB", (64, 36), colour) for colour in ("black", "white", "red")]
@@ -159,3 +149,96 @@ def test_an_animated_gif_goes_into_the_deck_as_it_is(tmp_path):
     with zipfile.ZipFile(build_deck(spec).deck) as deck:
         media = [deck.read(name) for name in deck.namelist() if name.startswith("ppt/media/")]
     assert media == [(tmp_path / "three.gif").read_bytes()]
+
+
+def test_a_focus_moves_the_part_of_the_picture_that_shows(ctx_factory, black_tall):
+    """A 1:2 picture in a square shows its middle half, or the half round the point named."""
+    for focus, cut in (({}, (0.25, 0.25)), ({"focus": [0.5, 0.3]}, (0.05, 0.45))):
+        ctx = ctx_factory({"image": {"src": str(black_tall), "mask": "circle", **focus}})
+        picture = _draw(ctx)[0]
+        assert (picture.crop_top, picture.crop_bottom) == pytest.approx(cut)
+
+
+@pytest.mark.parametrize(
+    "focus",
+    [0.5, [0.5], [0.5, 0.5, 0.5], ["50%", 0.5], [0.5, 1.2], [-0.1, 0.5], [True, 0.5]]
+    + [[0.5, float("nan")], {"x": 0.5, "y": 0.5}],
+    ids=str,
+)
+def test_a_focus_that_is_not_a_point_of_the_picture_is_refused(ctx_factory, black_tall, focus):
+    ctx = ctx_factory({"image": {"src": str(black_tall), "focus": focus}})
+    with pytest.raises(LayoutError, match="two numbers from 0 to 1, across then down"):
+        _draw(ctx)
+
+
+def test_a_focus_where_nothing_is_cut_is_refused(ctx_factory, black_tall):
+    image = {"src": str(black_tall), "fit": "contain", "focus": [0.5, 0.3]}
+    with pytest.raises(LayoutError, match="'fit: contain' with no 'crop' cuts nothing"):
+        _draw(ctx_factory({"image": image}))
+    assert _draw(ctx_factory({"image": {**image, "crop": "1:1"}}))
+
+
+@pytest.fixture
+def cached(tmp_path, monkeypatch):
+    monkeypatch.setenv("DECKWRIGHT_CACHE_DIR", str(tmp_path / "cache"))
+
+
+@pytest.mark.parametrize(
+    "tone",
+    [
+        ["ink", "page"],
+        {"dark": "ink", "light": "page"},
+        {"dark": "ink", "light": "page", "filter": "red"},
+    ],
+    ids=["pair", "mapping", "filter"],
+)
+def test_a_tone_places_a_copy_in_two_of_the_themes_colours(ctx_factory, split_wide, cached, tone):
+    picture = _draw(ctx_factory({"image": {"src": str(split_wide), "tone": tone}}))[0]
+    shown = Image.open(io.BytesIO(picture.image.blob)).convert("RGB")
+    assert (shown.getpixel((160, 10)), shown.getpixel((160, 170))) == (
+        (0xFF, 0xFF, 0xFF),
+        (0x2D, 0x09, 0x37),
+    )
+
+
+def test_a_tones_filter_reaches_the_copy(ctx_factory, tmp_path, cached):
+    """Blue is dark to the eye and light through a blue filter."""
+    half = Image.new("RGB", (200, 100), (0, 0, 255))
+    half.paste((255, 255, 0), (0, 0, 100, 100))
+    half.save(tmp_path / "half.png")
+    tone = {"dark": "ink", "light": "page", "filter": "blue"}
+    picture = _draw(ctx_factory({"image": {"src": str(tmp_path / "half.png"), "tone": tone}}))[0]
+    shown = Image.open(io.BytesIO(picture.image.blob)).convert("RGB")
+    assert shown.getpixel((150, 50)) == (0xFF, 0xFF, 0xFF)
+
+
+def test_text_over_a_toned_picture_is_judged_on_the_colours_it_shows(
+    ctx_factory, white_wide, cached
+):
+    """White as found and dark once toned, so white type needs no scrim over it."""
+    image = {"src": str(white_wide), "over": [{"text": "Hi"}]}
+    ctx = ctx_factory({"image": {**image, "tone": ["page", "inverse"]}})
+    assert len(_draw(ctx)) == 2, "expected picture, textbox"
+    assert ctx.behind(ctx.body_rect, ink="FFFFFF") == "2D0937"
+
+
+@pytest.mark.parametrize(
+    ("tone", "said"),
+    [
+        ("ink", "'tone' is two colour roles"),
+        (["ink"], "'tone' is two colour roles"),
+        (["ink", 3], "'tone' is two colour roles"),
+        ({"dark": "ink"}, "'tone' is two colour roles"),
+        ({"dark": "ink", "light": "page", "through": "red"}, "'tone' has no key 'through'"),
+        ({"dark": "ink", "light": "page", "filter": "cyan"}, "one of red, green, blue, got 'cyan'"),
+    ],
+    ids=str,
+)
+def test_a_tone_that_is_not_two_roles_and_a_filter_is_refused(ctx_factory, white_wide, tone, said):
+    with pytest.raises(LayoutError, match=said):
+        _draw(ctx_factory({"image": {"src": str(white_wide), "tone": tone}}))
+
+
+def test_a_tone_in_a_colour_the_theme_has_no_role_for_is_refused(ctx_factory, white_wide):
+    with pytest.raises(ThemeError, match="no colour role 'teal'"):
+        _draw(ctx_factory({"image": {"src": str(white_wide), "tone": ["teal", "page"]}}))

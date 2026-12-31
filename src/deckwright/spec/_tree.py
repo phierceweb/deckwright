@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
-from deckwright.utils.links import LINK, spans
+from deckwright.utils.links import join, typed
 from deckwright.utils.mce import resolved_children
 
 # A group nested deeper than this is named in `dropped` rather than walked, so a
@@ -134,9 +134,7 @@ def slide_box(shape) -> tuple[int, int, int, int] | None:
     if None in box:
         return None
     left, top, width, height = (float(v) for v in box)
-    space = _SLIDE
-    for group in reversed(list(shape._element.iterancestors(qn("p:grpSp")))):
-        space = _entered(space, group)
+    space = _around(shape)
     corners = [space.place(left + dx, top + dy) for dx in (0, width) for dy in (0, height)]
     xs, ys = [x for x, _ in corners], [y for _, y in corners]
     return round(min(xs)), round(min(ys)), round(max(xs) - min(xs)), round(max(ys) - min(ys))
@@ -160,6 +158,30 @@ class _Space:
 
 
 _SLIDE = _Space((0.0, 0.0), (0.0, 0.0), (1.0, 1.0), ((1.0, 0.0), (0.0, 1.0)))
+
+
+def _around(shape) -> _Space:
+    """The space ``shape`` is drawn in, through every group around it."""
+    space = _SLIDE
+    for group in reversed(list(shape._element.iterancestors(qn("p:grpSp")))):
+        space = _entered(space, group)
+    return space
+
+
+def slide_point(shape, across: float, down: float) -> tuple[float, float] | None:
+    """The point that far ``across`` and ``down`` ``shape``'s box before its own flips and turn,
+    as fractions of it, in slide space, EMU; ``None`` when it reports no geometry."""
+    xfrm = shape._element.find(f"{qn('p:spPr')}/{qn('a:xfrm')}")
+    if xfrm is None or None in (shape.left, shape.top, shape.width, shape.height):
+        return None
+    flipped_h, flipped_v = (xfrm.get(key) in ("1", "true") for key in ("flipH", "flipV"))
+    dx = (across - 0.5) * shape.width * (-1 if flipped_h else 1)
+    dy = (down - 0.5) * shape.height * (-1 if flipped_v else 1)
+    turn = math.radians(int(xfrm.get("rot", 0)) / 60000)
+    return _around(shape).place(
+        shape.left + shape.width / 2 + dx * math.cos(turn) - dy * math.sin(turn),
+        shape.top + shape.height / 2 + dx * math.sin(turn) + dy * math.cos(turn),
+    )
 
 
 def _entered(space: _Space, group) -> _Space:
@@ -248,37 +270,32 @@ def _bottom(shape) -> int:
 SOFT_BREAK = "\x0b"  # what python-pptx hands back for an ``<a:br/>`` inside a paragraph
 
 
+TYPED = "{deckwright}typed"
+"""Set in memory on a paragraph the build drew from marked copy: that copy, for a draft."""
+
+
 def linked_text(paragraph) -> str:
     """A paragraph's text as a spec writes it: a hyperlinked run as ``[words](address)``,
-    and copy that would read as a link without being one with its bracket escaped.
-
-    A hyperlink whose markup would not parse back is written as its words alone.
+    and copy that would read as a link or as emphasis without being either escaped. One that
+    still holds what the build drew from marked copy is that copy.
     """
-    parts = []
+    held = paragraph._p.get(TYPED)
+    return typed(runs_of(paragraph)) if held is None else held
+
+
+def runs_of(paragraph) -> list[tuple[str, str | None]]:
+    """A paragraph's words in order, each with the address they link to."""
+    out: list[tuple[str, str | None]] = []
     runs = iter(paragraph.runs)  # one proxy per a:r, in document order
     for child in paragraph._p.iterchildren():
         tag = child.tag.rpartition("}")[2]
         if tag == "br":
-            parts.append(SOFT_BREAK)
+            out.append((SOFT_BREAK, None))
         elif tag in ("r", "fld"):
             run = next(runs) if tag == "r" else None
             text = "".join(t.text or "" for t in child.iter(qn("a:t")))
-            address = run.hyperlink.address if run is not None else None
-            markup = f"[{text}]({address})"
-            if address and text.strip() and spans(markup) == [(text, address)]:
-                parts.append(markup)
-            else:
-                parts.append(_escaped(text))
-    return "".join(parts)
-
-
-def _escaped(text: str) -> str:
-    """``text`` with a backslash before each bracket that would open a link."""
-    out, at = [], 0
-    for match in LINK.finditer(text):
-        out.append(text[at : match.start()] + "\\[")
-        at = match.start() + 1
-    return "".join(out) + text[at:]
+            out.append((text, run.hyperlink.address if run is not None else None))
+    return out
 
 
 def flat(text: str) -> str:
@@ -292,7 +309,7 @@ def table_grid(shape) -> tuple[tuple[str, ...], ...]:
     """A table's cells as text, row by row, each cell's paragraphs joined."""
     return tuple(
         tuple(
-            flat("\n".join(linked_text(p) for p in cell.text_frame.paragraphs))
+            flat(join([linked_text(p) for p in cell.text_frame.paragraphs], "\n"))
             for cell in row.cells
         )
         for row in shape.table.rows

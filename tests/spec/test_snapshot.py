@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -11,15 +13,20 @@ from pathlib import Path
 import pytest
 import yaml
 from pptx import Presentation
+from pptx.dml.color import RGBColor
 from pptx.oxml.ns import nsdecls, qn
+from pptx.util import Inches, Pt
 
 from deckwright.compile import build_deck
 from deckwright.compile.readback import read_back
+from deckwright.compile.trial import Trial
 from deckwright.spec import parse_deck
 from deckwright.spec.draft import draft_spec
 from deckwright.spec.extract import harvest
+from deckwright.theme.load import load_theme
 from deckwright.utils.a11y import describe
 from deckwright.utils.provenance import find_manifest
+from deckwright.utils.shapes import glow
 from tests.recolour import paint, paint_words, recolour
 
 pytestmark = [pytest.mark.kept_spec, pytest.mark.xdist_group("kept-spec-tour")]
@@ -57,6 +64,8 @@ place:
       src: pale.png
       alt: A pale field
       crop: "16:9"
+      focus: [0.5, 0.2]
+      tone: [page, inverse]
       scrim: {opacity: 0.6}
       over: [Words on it]
 """
@@ -169,7 +178,6 @@ def test_a_placement_missing_a_shape_its_build_drew_is_drafted_from_the_file_alo
 def test_a_placement_holding_a_shape_its_build_never_drew_is_drafted_from_the_file_alone(tour):
     """A wordless shape added under the placement's name: its words still match the build's."""
     from pptx.enum.shapes import MSO_SHAPE
-    from pptx.util import Inches
 
     prs, _ = _shapes(tour.deck, "s4.p1.stats#")
     added = prs.slides[3].shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, Inches(1), Inches(1))
@@ -694,7 +702,6 @@ def test_an_untouched_empty_slide_keeps_its_section(tmp_path):
 
 def test_a_slide_drawn_by_hand_where_an_empty_one_stood_takes_nothing(tmp_path):
     from pptx.enum.shapes import MSO_SHAPE
-    from pptx.util import Inches
 
     deck = _built(tmp_path, _EMPTY_LAST)
     prs = Presentation(str(deck))
@@ -1102,11 +1109,13 @@ def test_a_tables_density_comes_back_from_the_spec_whatever_its_cells_hold(tmp_p
     assert _entry(slide, "table")["table"]["density"] == 0.6
 
 
-def test_what_the_file_states_wins_over_what_the_spec_kept(tmp_path):
-    """The spec gives back the crop, the scrim and the radius; the file's own word on the
-    picture's alt text and the plate's colour stands, and a file the spec names is left out."""
+def test_what_the_file_states_wins_over_what_the_spec_kept(tmp_path, monkeypatch):
+    """The spec gives back the crop, its focus, the scrim and the radius; the file's own word on the
+    picture's alt text, its tone and the plate's colour stands, and a file the spec names is
+    left out."""
     from PIL import Image
 
+    monkeypatch.setenv("DECKWRIGHT_CACHE_DIR", str(tmp_path / "cache"))
     Image.new("RGB", (800, 450), (250, 250, 245)).save(tmp_path / "pale.png")
     Image.new("RGB", (64, 64), (20, 20, 20)).save(tmp_path / "mark.png")
     spec = tmp_path / "stated.deck.yaml"
@@ -1128,9 +1137,13 @@ def test_what_the_file_states_wins_over_what_the_spec_kept(tmp_path):
         "src": "draft.media/slide1-p2.png",
         "decorative": True,
         "crop": "16:9",
+        "focus": [0.5, 0.2],
         "scrim": {"opacity": 0.6},
         "over": ["Words on it"],
     }
+    media = draft_spec(harvest(edited), title="Draft", theme="base").media
+    held = Image.open(io.BytesIO(media["draft.media/slide1-p2.png"])).convert("RGB")
+    assert held.getpixel((400, 225)) == (23, 27, 32), "the copy, toned once"
 
 
 def _brand(tmp_path, monkeypatch):
@@ -1179,8 +1192,12 @@ def test_a_glyph_the_file_cannot_name_comes_back_by_the_spec_with_the_files_alt_
 
 @pytest.mark.parametrize(
     ("decorative", "descr", "expected"),
-    [(False, "brandmark.svg", {}), (True, "A note", {"decorative": True})],
-    ids=["a-file-name-is-no-alt-text", "decorative-wins-over-a-description"],
+    [
+        (False, "brandmark.svg", {}),
+        (True, "A note", {"decorative": True}),
+        (False, "Our *own* mark", {"alt": r"Our \*own\* mark"}),
+    ],
+    ids=["a-file-name-is-no-alt-text", "decorative-wins-over-a-description", "asterisks-escaped"],
 )
 def test_a_glyphs_description_comes_back_only_as_alt_text(
     tmp_path, monkeypatch, decorative, descr, expected
@@ -1246,6 +1263,122 @@ def test_what_a_placement_is_named_and_set_by_comes_back_from_the_spec(tmp_path)
     again = tmp_path / "draft.deck.yaml"
     again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
     assert read_back(build_deck(again).deck, manifest=built.manifest).changes == ()
+
+
+ARROWS = """theme: base
+title: Arrows
+out: out/Arrows.pptx
+---
+title: Three cards and the lines between them
+place:
+  - at: {cols: {from: 0, to: 3}, rows: {from: 0, to: 4}}
+    id: plan
+    card: {heading: Plan, body: First}
+  - id: first-line
+    connector: {from: plan, to: review, arrow: end}
+  - at: {cols: {from: 5, to: 8}, rows: {from: 0, to: 4}}
+    id: review
+    card: {heading: Review, body: Second}
+  - at: {cols: {from: 0, to: 3}, rows: {from: 6, to: 10}}
+    card: {heading: Note, body: Shown by the line}
+    reveals: first-line
+  - at: {cols: {from: 9, to: 12}, rows: {from: 0, to: 4}}
+    id: ship
+    morph: ship
+    card: {heading: Ship, body: Third}
+  - connector: {from: plan, to: ship}
+  - connector: {from: first-line, to: ship}
+  - connector: {from: review, to: [0.5, 0.9]}
+  - connector: {from: [0.1, 0.8], to: [0.4, 0.8]}
+"""
+
+
+def _arrows(tmp_path, change, written=ARROWS):
+    """The slide drafted once ``change`` was made to the deck's shapes, and the draft's text; the
+    draft builds."""
+    spec = tmp_path / "arrows.deck.yaml"
+    spec.write_text(written)
+    built = build_deck(spec)
+    prs = Presentation(str(built.deck))
+    change({str(s.name): s for s in prs.slides[0].shapes})
+    prs.save(str(built.deck))
+    text, (slide,) = _drafted(built.deck)
+    again = tmp_path / "draft.deck.yaml"
+    again.write_text(text.replace("out: out/draft/Draft v1.pptx", "out: out/Draft.pptx"))
+    return slide, text, build_deck(again)
+
+
+def _runs(slide):
+    return [
+        (e["connector"]["from"], e["connector"]["to"]) for e in slide["place"] if "connector" in e
+    ]
+
+
+def _delete_review(shapes):
+    for name, shape in shapes.items():
+        if name.startswith("s1.review."):
+            shape._element.getparent().remove(shape._element)
+
+
+def test_an_arrow_whose_end_was_deleted_is_left_out_and_named(tmp_path):
+    """So is an arrow drawn from that one, and what that one revealed is on the slide from the
+    start; a line between two points has no end to lose."""
+    slide, text, again = _arrows(tmp_path, _delete_review)
+    assert _runs(slide) == [("plan", "ship"), ([0.1, 0.8], [0.4, 0.8])]
+    missing = "was not read back as a placement; not drafted"
+    assert [row for row in text.splitlines() if missing in row] == [
+        f"# s1.first-line.connector: its end 'review' {missing}",
+        f"# s1.p8.connector: its end 'review' {missing}",
+        f"# s1.p7.connector: its end 'first-line' {missing}",
+    ]
+    assert "first-line.connector" not in next(r for r in text.splitlines() if "from the spec" in r)
+    (note,) = [e for e in slide["place"] if "card" in e and e["card"]["heading"] == "Note"]
+    assert "reveals" not in note
+    assert "# s1.p4.card: its reveal by first-line is left out" in text
+
+    shapes = {str(s.name).partition("#")[0] for s in Presentation(str(again.deck)).slides[0].shapes}
+    assert {"s1.p4.card", "s1.p6.connector", "s1.p9.connector"} <= shapes
+
+
+def test_a_morph_name_is_no_end_for_an_arrow(tmp_path):
+    written = ARROWS.replace("    reveals: first-line\n", "    morph: review\n")
+    slide, _, _ = _arrows(tmp_path, _delete_review, written)
+    assert _runs(slide) == [("plan", "ship"), ([0.1, 0.8], [0.4, 0.8])]
+
+
+def test_an_arrow_to_a_card_copied_by_hand_is_left_out_and_named(tmp_path):
+    def copy_it(shapes):
+        for name, shape in shapes.items():
+            if name.startswith("s1.plan."):
+                shape._element.addnext(copy.deepcopy(shape._element))
+
+    slide, text, _ = _arrows(tmp_path, copy_it)
+    assert _runs(slide) == [("review", [0.5, 0.9]), ([0.1, 0.8], [0.4, 0.8])]
+    assert text.count("its end 'plan' was not read back") == 2
+
+
+def test_a_retyped_card_that_morphs_keeps_the_id_its_arrows_end_on(tmp_path):
+    def retype(shapes):
+        (words,) = [
+            s
+            for n, s in shapes.items()
+            if n.startswith("m.ship.") and s.has_text_frame and s.text_frame.text
+        ]
+        words.text_frame.paragraphs[0].runs[0].text = "Shipped"
+
+    slide, text, _ = _arrows(tmp_path, retype)
+    assert ("plan", "ship") in _runs(slide)
+    assert len(_runs(slide)) == 5
+    assert "not drafted" not in text
+
+
+def test_an_arrow_to_an_id_that_looks_automatic_is_kept(tmp_path):
+    """An `id: p1` on the first placement is what the build would have called it."""
+    spec = tmp_path / "arrows.deck.yaml"
+    spec.write_text(ARROWS.replace("id: plan", "id: p1").replace("from: plan", "from: p1"))
+    _, (slide,) = _drafted(build_deck(spec).deck)
+    assert slide["place"][0]["id"] == "p1"
+    assert _runs(slide)[:2] == [("p1", "review"), ("p1", "ship")]
 
 
 SAID = """theme: base
@@ -1329,12 +1462,91 @@ def test_an_emptied_line_at_a_rung_is_drafted_as_the_file_has_it(tmp_path):
     assert plain["prose"] == {"paragraphs": ["Set at body size"]}
 
 
-def test_a_line_with_no_rung_is_read_from_the_file_alone_once_it_is_edited(tmp_path):
+def test_an_edited_line_with_no_rung_stays_where_its_spec_set_it(tmp_path):
     (_, plain), text, _ = _said(tmp_path, _type("Set by hand"), name="s1.p2.prose")
-    assert plain.keys() == {"at", "prose"}
     assert plain["prose"] == {"paragraphs": ["Set by hand"]}
+    assert (plain["align"], plain.keys()) == ("center", {"at", "align", "prose"})
     (noted,) = [row for row in text.splitlines() if "from the spec" in row]
-    assert noted.split(": ", 1)[1] == "s1.p1.prose"
+    assert noted.split(": ", 1)[1] == "s1.p1.prose, s1.p2.prose"
+
+
+def test_an_edited_line_its_spec_let_bleed_still_does(tmp_path):
+    written = SAID.replace("    prose: {paragraphs", "    bleed: true\n    prose: {paragraphs")
+    spec = tmp_path / "said.deck.yaml"
+    spec.write_text(written)
+    deck = build_deck(spec).deck
+    manifest = deck.with_suffix(".manifest.json")
+    data = json.loads(manifest.read_text())
+    for placed in data["slides"][0]["placements"]:
+        placed.pop("bleed", None)
+    manifest.write_text(json.dumps(data))
+    prs, (line,) = _shapes(deck, "s1.p2.prose")
+    line.text_frame.paragraphs[0].runs[0].text = "Set by hand"
+    prs.save(str(deck))
+    assert _drafted(deck)[1][0]["place"][1]["bleed"] is True
+
+
+def _split(at):
+    """Press return in front of the word ``at``, as PowerPoint writes it."""
+
+    def change(paragraphs):
+        run = paragraphs[0].runs[0]
+        head, tail = run.text.split(f" {at}")
+        after = copy.deepcopy(paragraphs[0]._p)
+        run.text = head
+        paragraphs[0]._p.addnext(after)
+        next(after.iter(qn("a:t"))).text = f"{at}{tail}"
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("name", "at", "said"),
+    [
+        (
+            "s1.p1.prose",
+            "on",
+            {
+                "paragraphs": ["Ship it", "on Friday"],
+                "cite": "The night team",
+                "rung": "display",
+            },
+        ),
+        ("s1.p2.prose", "body", {"paragraphs": ["Set at", "body size"]}),
+    ],
+    ids=["at-a-rung", "with-no-rung"],
+)
+def test_a_paragraph_split_by_hand_comes_back_split(tmp_path, name, at, said):
+    """A split changes no word, so the words alone cannot show it."""
+    drafted, _, _ = _said(tmp_path, _split(at), name)
+    line = drafted[0 if name == "s1.p1.prose" else 1]
+    assert line["prose"] == said
+    assert line["align"] == "center"
+    assert line.get("anchor") == ("middle" if "rung" in said else None)
+
+
+def test_two_paragraphs_joined_by_hand_come_back_as_one(tmp_path):
+    def join(paragraphs):
+        first, second = paragraphs[:2]
+        first.runs[0].text += f" {second.runs[0].text}"
+        second._p.getparent().remove(second._p)
+
+    written = SAID.replace("[Ship it on Friday]", "[Ship it, on Friday]")
+    written = written.replace("to: 4}", "to: 5}")
+    (line, _), _, _ = _said(tmp_path, join, written=written)
+    assert line["prose"]["paragraphs"] == ["Ship it on Friday"]
+
+
+@pytest.mark.parametrize("lines", [None, [], [1, 2], "Ship it on Friday"])
+def test_a_line_whose_record_states_no_paragraphs_is_judged_by_its_words(tmp_path, lines):
+    _, unedited, deck = _said(tmp_path, lambda paragraphs: None)
+    manifest = deck.with_suffix(".manifest.json")
+    data = json.loads(manifest.read_text())
+    (record,) = [r for r in data["slides"][0]["shapes"] if r["name"] == "s1.p1.prose#1"]
+    assert record["lines"] == ["Ship it on Friday", "— The night team"]
+    record["lines"] = lines
+    manifest.write_text(json.dumps(data))
+    assert _drafted(deck)[0] == unedited
 
 
 TABLED = """theme: base
@@ -1548,3 +1760,572 @@ def test_a_plate_or_an_icon_filled_by_hand_is_named_over_its_spec(
     assert _entry(slide, component)[component] == kept | read
     remark = f"\n# s1.p1.{component}: {said}\n"
     assert remark in text if said else "; name a" not in text
+
+
+_LETTERED = """theme: base
+title: Lettered
+out: out/Lettered.pptx
+---
+title: Words on a picture
+background: page
+place:
+  - at: {cols: left-half}
+    image: {src: pale.png, alt: A pale field, SCRIM over: [Words on it]}
+"""
+
+
+def _relettered(tmp_path, *, scrim: str = "", edit: bool = True, alone: bool = False, gone=False):
+    """The deck, its line retyped by hand, its sheet taken out, or its build left behind; and the
+    ink the line has in it."""
+    from PIL import Image
+
+    Image.new("RGB", (800, 450), (250, 250, 245)).save(tmp_path / "pale.png")
+    spec = tmp_path / "lettered.deck.yaml"
+    spec.write_text(_LETTERED.replace("SCRIM ", scrim and f"scrim: {scrim}, "))
+    prs, shapes = _shapes(build_deck(spec).deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    run = words.text_frame.paragraphs[0].runs[0]
+    if edit:
+        run.text = "Retyped"
+    if gone:
+        sheet = next(s for s in shapes if s.shape_type != 13 and s is not words)
+        sheet._element.getparent().remove(sheet._element)
+    home = tmp_path / ("elsewhere" if alone else "out")
+    home.mkdir(exist_ok=True)
+    deck = home / "Edited.pptx"
+    prs.save(str(deck))
+    return deck, str(run.font.color.rgb)
+
+
+def _tried(deck) -> tuple[str, dict, dict[str, bytes]]:
+    """As the command drafts it, with a build to ask."""
+    trial = Trial(load_theme("base"))
+    slides = harvest(deck, theme=load_theme("base"))
+    drafted = draft_spec(slides, title="Draft", theme="base", tried=trial, letters=trial.letters)
+    slide = list(yaml.safe_load_all(drafted.text))[1]
+    return drafted.text, _entry(slide, "image")["image"], drafted.media
+
+
+def _ink(text: str, media: dict[str, bytes]) -> list[str]:
+    return Trial(load_theme("base")).letters(text, media)
+
+
+def _look(deck) -> tuple[str, bool, str | None]:
+    """The ink of the line on the picture, whether it glows, and its sheet's colour."""
+    _, shapes = _shapes(deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    sheets = [s for s in shapes if s.shape_type != 13 and s is not words]
+    glows = next(words._element.iter(qn("a:glow")), None) is not None
+    ink = str(words.text_frame.paragraphs[0].runs[0].font.color.rgb)
+    return ink, glows, str(sheets[0].fill.fore_color.rgb) if sheets else None
+
+
+def _rebuilt(tmp_path, text: str, media: dict[str, bytes]):
+    home = tmp_path / "rebuilt"
+    for name, blob in media.items():
+        (home / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / name).write_bytes(blob)
+    (home / "draft.deck.yaml").write_text(text)
+    return build_deck(home / "draft.deck.yaml").deck
+
+
+@pytest.mark.parametrize("edit", [True, False], ids=["retyped", "untouched"])
+@pytest.mark.parametrize(
+    "scrim",
+    ["{pair: page}", "{pair: inverse, opacity: 0.6}", "{opacity: 0.6}", "false"]
+    + ["{glow: true}", "{glow: true, pair: inverse}"],
+)
+def test_words_on_a_picture_keep_what_their_spec_asks_for(tmp_path, scrim, edit):
+    deck, _ = _relettered(tmp_path, scrim=scrim, edit=edit)
+    text, image, media = _tried(deck)
+    assert image["scrim"] == yaml.safe_load(scrim)
+    assert image["over"] == ["Retyped" if edit else "Words on it"]
+    assert "its scrim is" not in text
+    assert _look(_rebuilt(tmp_path, text, media)) == _look(deck)
+
+
+def test_a_gradient_over_a_retyped_line_is_left_out_and_its_pair_kept(tmp_path):
+    scrim = "{pair: inverse, gradient: top}"
+    text, image, media = _tried(_relettered(tmp_path, scrim=scrim)[0])
+    assert image["scrim"] == {"pair": "inverse"}
+    assert "# s1.p1.image: its scrim is not read back" in text
+    assert _ink(text, media) == ["FFFFFF"]
+
+
+@pytest.mark.parametrize("scrim", ["", "{}", "true"])
+def test_a_retyped_line_on_the_default_sheet_is_drafted_with_no_scrim(tmp_path, scrim):
+    deck, _ = _relettered(tmp_path, scrim=scrim)
+    text, image, media = _tried(deck)
+    assert "scrim" not in image
+    assert _look(_rebuilt(tmp_path, text, media)) == _look(deck)
+
+
+@pytest.mark.parametrize(
+    ("scrim", "drafted", "look"),
+    [
+        ("", None, ("FFFFFF", False, "12161B")),
+        ("{pair: page, opacity: 0.4}", {"pair": "page"}, ("1A1D21", False, "FFFFFF")),
+        ("{glow: true}", {"glow": True}, ("1A1D21", False, None)),
+        ("{glow: true, pair: inverse}", {"glow": True, "pair": "inverse"}, ("FFFFFF", True, None)),
+        ("{pair: page}", {"pair": "page"}, ("1A1D21", False, None)),
+    ],
+    ids=["sheet", "light-sheet", "carried", "glow", "carried-sheetless"],
+)
+def test_the_look_of_a_line_on_a_picture_comes_back_from_the_file_alone(
+    tmp_path, scrim, drafted, look
+):
+    deck, _ = _relettered(tmp_path, scrim=scrim, alone=True)
+    assert _look(deck) == look
+    text, image, media = _tried(deck)
+    assert image.get("scrim") == drafted
+    if look[2] != "FFFFFF":  # a light sheet solved afresh is none on a pale picture
+        assert _look(_rebuilt(tmp_path, text, media)) == look
+    assert _ink(text, media) == [look[0]]
+
+
+_STACKED = """theme: base
+title: Stacked
+out: out/Stacked.pptx
+---
+place:
+  - at: {box: {x: 10%, y: 15%, w: 80%, h: 50%}}
+    anchor: bottom
+    image: {src: SRC.png, alt: A field, LOOK over: [{text: Low water, rung: display}, {text: Small, rung: lead}]}
+"""
+
+
+def _set_as(deck) -> tuple:
+    """The face, weight, size, spacing and gap of each line, whether it glows, and if a sheet lies
+    under them."""
+    _, shapes = _shapes(deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    lines = [
+        (font.name, font.bold, font.size.pt, p.line_spacing, p.space_after)
+        for p in words.text_frame.paragraphs
+        for font in [p.runs[0].font]
+    ]
+    return lines, "a:glow" in words._element.xml, len(shapes) > 2
+
+
+@pytest.mark.parametrize("how", ["alone", "retyped", "untouched"])
+@pytest.mark.parametrize(
+    ("src", "look", "alone", "beside"),
+    [
+        ("white", "", {}, {}),
+        ("black", "", {}, {}),
+        ("white", "mask: circle, ", {}, {}),
+        ("white", "scrim: {gradient: bottom}, ", {}, {}),
+        ("black", "scrim: {gradient: bottom}, ", {}, {}),
+        ("white", "lettering: display, ", *({"lettering": "display"},) * 2),
+        (
+            *("black", "lettering: display, "),
+            {"lettering": "display", "scrim": {"glow": True}},
+            {"lettering": "display"},
+        ),
+        ("halves", "scrim: {glow: true}, ", *({"scrim": {"glow": True}},) * 2),
+        (
+            *("black", "scrim: {glow: true}, "),
+            {"lettering": "display", "scrim": {"glow": True}},
+            {"scrim": {"glow": True}},
+        ),
+    ],
+    ids=lambda value: str(value).strip(", ") or "default",
+)
+def test_lines_on_a_picture_come_back_in_the_lettering_they_had(
+    tmp_path, src, look, alone, beside, how
+):
+    """A mask and a fade are not read back, and the lines are still set as they were."""
+    from PIL import Image
+
+    halves = Image.new("RGB", (640, 360), "white")
+    halves.paste("black", (0, 0, 120, 360))
+    pictures = {"white": Image.new("RGB", (640, 360), "white"), "halves": halves}
+    pictures.get(src, Image.new("RGB", (640, 360), "black")).save(tmp_path / f"{src}.png")
+    spec = tmp_path / "stacked.deck.yaml"
+    spec.write_text(_STACKED.replace("SRC", src).replace("LOOK ", look))
+    deck = build_deck(spec).deck
+    was = _set_as(deck)
+    if how == "alone":
+        (tmp_path / "elsewhere").mkdir()
+        deck = deck.rename(tmp_path / "elsewhere" / deck.name)
+    if how == "retyped":
+        prs, shapes = _shapes(deck, "s1.p1.image#")
+        words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+        words.text_frame.paragraphs[1].runs[0].text = "Smaller"
+        prs.save(str(deck))
+    text, image, media = _tried(deck)
+    if how != "untouched":
+        asked = {k: v for k, v in image.items() if k in ("lettering", "scrim", "mask")}
+        assert asked == (alone if how == "alone" else beside)
+    lines, glows, sheeted = _set_as(_rebuilt(tmp_path, text, media))
+    assert (lines, glows) == was[:2]
+    assert sheeted == was[2]
+
+
+@pytest.mark.parametrize("how", ["alone", "beside", "retyped"])
+@pytest.mark.parametrize(
+    ("look", "kept"),
+    [
+        ("", False),
+        ("lettering: plain, ", False),
+        ("scrim: {glow: false}, ", False),
+        ("lettering: display, ", True),
+        ("scrim: {glow: true}, ", True),
+    ],
+)
+def test_a_break_typed_by_hand_in_a_line_on_a_picture_is_kept_where_it_has_a_row(
+    tmp_path, look, kept, how
+):
+    """Plain lines give a break no room, so there it is a space, as between any two words."""
+    from PIL import Image
+
+    halves = Image.new("RGB", (640, 360), "white")
+    halves.paste("black", (0, 0, 120, 360))
+    halves.save(tmp_path / "halves.png")
+    spec = tmp_path / "stacked.deck.yaml"
+    spec.write_text(_STACKED.replace("SRC", "halves").replace("LOOK ", look))
+    deck = build_deck(spec).deck
+    prs, shapes = _shapes(deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    first, second = words.text_frame.paragraphs[:2]
+    first.runs[0].text = "Low"
+    first.add_line_break()
+    first._p.append(copy.deepcopy(first.runs[0]._r))
+    first.runs[1].text = "water"
+    if how == "retyped":
+        second.runs[0].text = "Smaller"
+    prs.save(str(deck))
+    if how == "alone":
+        (tmp_path / "elsewhere").mkdir()
+        deck = deck.rename(tmp_path / "elsewhere" / deck.name)
+    line = _tried(deck)[1]["over"][0]
+    assert line["text"] == ("Low\nwater" if kept else "Low water")
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["as-built", "a-break-typed"])
+@pytest.mark.parametrize(
+    ("look", "asked"),
+    [("scrim: {glow: true}, ", {"glow": True}), ("scrim: false, ", None), ("", None)],
+)
+def test_a_glow_the_picture_did_not_need_is_asked_for_again(tmp_path, look, asked, edited):
+    """Nothing drawn tells one from plain lines, so a build of the draft could lay a sheet."""
+    from PIL import Image
+
+    Image.new("RGB", (640, 360), "black").save(tmp_path / "night.png")
+    spec = tmp_path / "night.deck.yaml"
+    text = _STACKED.replace("SRC", "night").replace("LOOK ", look)
+    was = "{text: Low water, rung: display}, {text: Small, rung: lead}"
+    assert was in text
+    spec.write_text(text.replace(was, "{text: Low water, rung: lead}"))
+    deck = build_deck(spec).deck
+    prs, shapes = _shapes(deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    assert "a:glow" not in words._element.xml
+    assert ("glowUnneeded" in words._element.xml) is (asked is not None)
+    if edited:
+        words.text_frame.paragraphs[0].runs[0].text = "Low"
+        words.text_frame.paragraphs[0].add_line_break()
+        words.text_frame.paragraphs[0].add_run().text = "water"
+    (tmp_path / "elsewhere").mkdir()
+    alone = tmp_path / "elsewhere" / deck.name
+    prs.save(str(alone))
+    image = _tried(alone)[1]
+    assert ("glow" in str(image.get("scrim"))) is (asked is not None)
+    assert "lettering" not in image
+    line = image["over"][0]
+    assert line["text"] == ("Low water" if not edited else "Low\nwater" if asked else "Low water")
+
+
+@pytest.mark.parametrize("version", ["0.19.0", "0.20.0"])
+def test_a_link_over_a_break_an_older_build_drew_as_typed_is_drafted_as_typed(tmp_path, version):
+    line = "See [the\ntables](https://example.com)"
+    spec = tmp_path / "x.deck.yaml"
+    slide = {"place": [{"at": {"cols": "full"}, "bullets": {"items": [line]}}]}
+    spec.write_text(yaml.safe_dump_all([{"theme": "base", "out": "x.pptx"}, slide]))
+    built = build_deck(spec, out=str(tmp_path / "x.pptx"))
+    data = json.loads(built.manifest.read_text())
+    data["deckwright"] = version
+    built.manifest.write_text(json.dumps(data))
+    drafted = draft_spec(harvest(built.deck), title="D", theme="base")
+    items = list(yaml.safe_load_all(drafted.text))[1]["place"][0]["bullets"]["items"]
+    assert items == [line if version == "0.20.0" else line.replace("[", "\\[")]
+
+
+@pytest.mark.parametrize(
+    ("look", "lines", "by_hand", "kept"),
+    [
+        ("", "{text: Low water, rung: display}, {text: Small, rung: lead}", True, False),
+        ("", "Low water", True, False),
+        ("scrim: {glow: true}, ", "Low water", False, True),
+        (
+            "scrim: {glow: true}, ",
+            "{text: Low water at the foot of the wall, rung: lead}",
+            False,
+            True,
+        ),
+        ("scrim: {glow: true}, ", "{text: Small, rung: lead}, Low water", False, True),
+        ("scrim: {glow: true}, ", "{text: Low water, rung: display}", True, True),
+    ],
+)
+def test_a_glow_is_drafted_where_the_build_drew_it(tmp_path, look, lines, by_hand, kept):
+    """One added by hand to plain lines would set them in display lettering."""
+    from PIL import Image
+
+    halves = Image.new("RGB", (640, 360), "white")
+    halves.paste("black", (0, 0, 120, 360))
+    halves.save(tmp_path / "halves.png")
+    spec = tmp_path / "glowing.deck.yaml"
+    was = "{text: Low water, rung: display}, {text: Small, rung: lead}"
+    text = _STACKED.replace("SRC", "halves").replace("LOOK ", look)
+    spec.write_text(text.replace(was, lines))
+    deck = build_deck(spec).deck
+    prs, shapes = _shapes(deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    if by_hand:
+        for gone in list(words._element.iter(qn("a:effectLst"))):
+            gone.getparent().remove(gone)
+        for p in words.text_frame.paragraphs:
+            glow(p, "FFFFFF", radius_pt=5, opacity=0.4)
+    (tmp_path / "elsewhere").mkdir()
+    alone = tmp_path / "elsewhere" / deck.name
+    prs.save(str(alone))
+    assert "a:glow" in words._element.xml
+    image = _tried(alone)[1]
+    assert ("glow" in image.get("scrim", ())) is kept
+    assert "lettering" not in image
+
+
+@pytest.mark.parametrize("edit", ["the smallest line deleted", "made bigger"])
+def test_a_glow_the_build_drew_is_known_after_its_lines_were_edited(tmp_path, edit):
+    from PIL import Image
+
+    halves = Image.new("RGB", (640, 360), "white")
+    halves.paste("black", (0, 0, 120, 360))
+    halves.save(tmp_path / "halves.png")
+    spec = tmp_path / "glowing.deck.yaml"
+    text = _STACKED.replace("SRC", "halves").replace("LOOK ", "scrim: {glow: true}, ")
+    was = "{text: Low water, rung: display}, {text: Small, rung: lead}"
+    lines = "{text: Low water at the foot of the wall, rung: lead}, {text: Small, rung: caption}"
+    assert was in text
+    spec.write_text(text.replace(was, lines))
+    prs, shapes = _shapes(build_deck(spec).deck, "s1.p1.image#")
+    words = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    last = words.text_frame.paragraphs[-1]
+    if edit == "made bigger":
+        last.runs[0].font.size = Pt(20)
+    else:
+        last._p.getparent().remove(last._p)
+    (tmp_path / "elsewhere").mkdir()
+    alone = tmp_path / "elsewhere" / "glowing.pptx"
+    prs.save(str(alone))
+    assert "a:glow" in words._element.xml
+    assert _tried(alone)[1]["scrim"]["glow"] is True
+
+
+@pytest.mark.parametrize("whole", [True, False], ids=["whole", "a-word"])
+def test_a_line_recoloured_by_hand_names_no_pair(tmp_path, whole):
+    """In a colour neither pair has, so none would keep it."""
+    deck, _ = _relettered(tmp_path, scrim="{pair: inverse}", alone=True)
+    prs, shapes = _shapes(deck, "s1.p1.image#")
+    line = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    p = line.text_frame.paragraphs[0]
+    if not whole:
+        p._p.append(copy.deepcopy(p.runs[0]._r))
+    p.runs[0].font.color.rgb = RGBColor(0xC0, 0x10, 0x10)
+    prs.save(str(deck))
+    assert "scrim" not in _tried(deck)[1]
+
+
+def test_a_picture_whose_lines_were_all_deleted_gets_no_sheet(tmp_path):
+    deck, _ = _relettered(tmp_path, scrim="{glow: true, pair: inverse}")
+    prs, shapes = _shapes(deck, "s1.p1.image#")
+    line = next(s for s in shapes if s.has_text_frame and s.text_frame.text)
+    line._element.getparent().remove(line._element)
+    prs.save(str(deck))
+    assert "scrim" not in _tried(deck)[1]
+
+
+def test_a_sheet_deleted_by_hand_keeps_its_pair(tmp_path):
+    deck, ink = _relettered(tmp_path, scrim="{pair: inverse, opacity: 0.6}", edit=False, gone=True)
+    text, image, media = _tried(deck)
+    assert image["scrim"] == {"pair": "inverse"}
+    assert _ink(text, media) == [ink]
+
+
+def _recoloured(tmp_path, field: str):
+    """Letters set by hand, beside the build, in the ink of the other of the theme's two pairs."""
+    from PIL import Image
+
+    Image.new("RGB", (640, 360), "white").save(tmp_path / "pale.png")
+    spec = tmp_path / "said.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: Said\nout: out/Said.pptx\n---\ntitle: Said\nplace:\n"
+        "  - at: {cols: full}\n    anchor: bottom\n    align: center\n"
+        f"    image: {{src: pale.png, alt: A pale sky, {field}, over: [Tide]}}\n"
+    )
+    deck = build_deck(spec).deck
+    prs, shapes = _shapes(deck, "s1.p1.image#")
+    (run,) = [
+        r for s in shapes if s.has_text_frame for p in s.text_frame.paragraphs for r in p.runs
+    ]
+    drew, other = str(run.font.color.rgb), {"1A1D21": "FFFFFF", "FFFFFF": "1A1D21"}
+    run.font.color.rgb = RGBColor.from_string(other[drew])
+    prs.save(str(deck))
+    return deck, drew, other[drew]
+
+
+@pytest.mark.parametrize("said", ["crop: 1:1", "mask: circle", "tone: [ink, page]"])
+def test_a_colour_a_build_would_change_is_kept_whatever_else_the_spec_says(tmp_path, said):
+    deck, _, ink = _recoloured(tmp_path, said)
+    text, image, media = _tried(deck)
+    assert image["scrim"] == {"pair": "page"} and _ink(text, media) == [ink] == ["1A1D21"]
+
+
+@pytest.mark.parametrize(
+    ("scrim", "kept"),
+    [
+        ("true", {"pair": "page"}),
+        ("yes", {"pair": "page"}),
+        ("{}", {"pair": "page"}),
+        ("{opacity: auto}", {"opacity": "auto", "pair": "page"}),
+        ("{gradient: none}", {"gradient": "none", "pair": "page"}),
+        ("{glow: true}", {"glow": True, "pair": "inverse"}),
+        ("false", None),
+        ("no", None),
+        ("{pair: page}", None),
+        ("{opacity: 0.4}", None),
+        ("{opacity: auto, gradient: bottom}", None),
+    ],
+)
+def test_a_colour_is_kept_where_the_scrim_leaves_it_to_the_build(tmp_path, scrim, kept):
+    deck, drew, ink = _recoloured(tmp_path, f"scrim: {scrim}")
+    text, image, media = _tried(deck)
+    assert _ink(text, media) == [ink if kept else drew]
+    if kept:
+        assert image["scrim"] == kept
+
+
+def test_a_slide_the_build_refuses_is_drafted_with_its_letters_as_read(tmp_path):
+    deck, _ = _relettered(tmp_path, scrim="{glow: true, pair: inverse}", alone=True)
+    refusing = draft_spec(harvest(deck), title="Draft", theme="base", letters=lambda *_: [])
+    slide = list(yaml.safe_load_all(refusing.text))[1]
+    assert _entry(slide, "image")["image"]["scrim"] == {"glow": True}
+
+
+@pytest.mark.parametrize("beside", [True, False], ids=["beside-its-build", "the-file-alone"])
+def test_a_chart_label_between_asterisks_is_drawn_as_written_and_comes_back(tmp_path, beside):
+    spec = tmp_path / "labels.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: Labels\nout: out/Labels.pptx\n---\ntitle: Labels\nplace:\n"
+        "  - at: {cols: full}\n    chart:\n      kind: column\n"
+        "      data: [{category: '*Q1*', values: {'*North*': 1, South: 3}}, {category: Q2, values: {'*North*': 2, South: 3}}]\n"
+    )
+
+    def shown(deck):
+        (chart,) = [s.chart for s in Presentation(str(deck)).slides[0].shapes if s.has_chart]
+        return list(chart.plots[0].categories), [s.name for s in chart.plots[0].series]
+
+    deck = build_deck(spec).deck
+    assert shown(deck) == (["*Q1*", "Q2"], ["*North*", "South"])
+    if not beside:
+        deck = Path(shutil.copy(deck, tmp_path / "Alone.pptx"))
+    again = tmp_path / "again.deck.yaml"
+    again.write_text(draft_spec(harvest(deck), title="Again", theme="base").text)
+    assert shown(build_deck(again, out=tmp_path / "again.pptx").deck) == shown(deck)
+
+
+_STARRED = """theme: base
+title: Starred
+out: out/Starred.pptx
+---
+title: Words an older build drew as typed
+place:
+  - at: {cols: left-half, rows: {from: 0, to: 5}}
+    card: {heading: Say *this* now, body: Or *that*}
+  - at: {cols: right-half, rows: {from: 0, to: 5}}
+    table: {header: [Name, Says], rows: [[A, "*yes* or no"], [B, "4 * 5"], [C, '\\*so\\*'], [D, "*so*"]]}
+  - at: {cols: left-half, rows: {from: 6, to: 11}}
+    code: {heading: In *C*, text: "a = *b* + c"}
+  - at: {cols: right-half, rows: {from: 6, to: 11}}
+    chart:
+      kind: column
+      data: [{category: "*Q1*", value: 1}, {category: '\\*Q2', value: 2}]
+"""
+
+
+@pytest.mark.parametrize(
+    ("version", "drew"),
+    [
+        ("0.19.0", "as typed"),
+        ("0.9.2", "as typed"),
+        ("0.20.0", "bold"),
+        ("1.0.0", "bold"),
+        ("0.0.0.dev0", "bold"),
+        ("a branch", "bold"),
+        (20, "bold"),
+    ],
+)
+def test_asterisks_an_older_build_drew_are_escaped_and_a_later_ones_are_not(
+    tmp_path, version, drew
+):
+    spec = tmp_path / "starred.deck.yaml"
+    spec.write_text(_STARRED)
+    built = build_deck(spec)
+    data = json.loads(built.manifest.read_text())
+    data["deckwright"] = version
+    built.manifest.write_text(json.dumps(data))
+    text = draft_spec(harvest(built.deck), title="Draft", theme="base").text
+    slide = list(yaml.safe_load_all(text))[1]
+    card, table = _entry(slide, "card")["card"], _entry(slide, "table")["table"]
+    code, chart = _entry(slide, "code")["code"], _entry(slide, "chart")["chart"]
+    this, that = ("\\*this\\*", "\\*that\\*") if drew == "as typed" else ("*this*", "*that*")
+    assert (card["heading"], card["body"]) == (f"Say {this} now", f"Or {that}")
+    yes = "\\*yes\\*" if drew == "as typed" else "*yes*"
+    so = "\\\\*so\\\\*" if drew == "as typed" else "\\*so\\*"  # one backslash was words
+    read = "\\*so\\*" if drew == "as typed" else "*so*"
+    assert table["rows"] == [["A", f"{yes} or no"], ["B", "4 * 5"], ["C", so], ["D", read]]
+    assert code["heading"] == ("In \\*C\\*" if drew == "as typed" else "In *C*")
+    assert code["text"] == "a = *b* + c" and chart["data"][0]["category"] == "*Q1*"
+    assert chart["data"][1]["category"] == "\\*Q2"
+
+
+@pytest.mark.parametrize("version", [None, "a branch", "0.0.0.dev0", "0.19", 19])
+@pytest.mark.parametrize("words", ["Say *this* now", "\\*so\\*"])
+def test_asterisks_drawn_as_typed_are_escaped_where_the_manifest_names_no_release(
+    tmp_path, version, words
+):
+    shown = words.replace("\\*", "\\\\*") if "\\" in words else "Say \\*this\\* now"
+    head = "theme: base\ntitle: Odd\nout: out/Odd.pptx\n---\ntitle: Words\nplace:\n"
+    at = "  - at: {cols: left-half, rows: {from: 0, to: 5}}\n"
+    spec = tmp_path / "odd.deck.yaml"
+    spec.write_text(f"{head}{at}    card: {{heading: '{shown}', body: Plain}}\n")
+    built = build_deck(spec)
+    typed = f"{head}{at}    card: {{heading: '{words}', body: Plain}}\n"
+    (kept,) = (built.deck.parent / ".build").glob("*.deck.yaml")
+    kept.write_text(typed)  # what a build that read no asterisks leaves beside this same file
+    data = json.loads(built.manifest.read_text())
+    data["spec_hash"] = hashlib.sha256(typed.encode()).hexdigest()[:16]
+    del data["deckwright"]
+    if version is not None:
+        data["deckwright"] = version
+    built.manifest.write_text(json.dumps(data))
+    text = draft_spec(harvest(built.deck), title="Draft", theme="base").text
+    card = _entry(list(yaml.safe_load_all(text))[1], "card")["card"]
+    assert (card["heading"], card["body"]) == (shown, "Plain")
+
+
+def test_an_escaped_asterisk_is_not_escaped_twice_where_the_manifest_names_no_release(tmp_path):
+    spec = tmp_path / "odd.deck.yaml"
+    spec.write_text(
+        "theme: base\ntitle: Odd\nout: out/Odd.pptx\n---\ntitle: Words\nplace:\n"
+        "  - at: {cols: left-half, rows: {from: 0, to: 5}}\n"
+        "    card: {heading: 'Say \\*this\\* now', body: Plain}\n"
+    )
+    built = build_deck(spec)
+    data = json.loads(built.manifest.read_text())
+    data["deckwright"] = "a branch"
+    built.manifest.write_text(json.dumps(data))
+    text = draft_spec(harvest(built.deck), title="Draft", theme="base").text
+    assert _entry(list(yaml.safe_load_all(text))[1], "card")["card"]["heading"] == (
+        "Say \\*this\\* now"
+    )

@@ -43,7 +43,7 @@ RANK = {
     "conform": 5,
     "compile": 4, "qa": 4,
     "charts": 3, "components": 3, "icons": 3, "imagery": 3,
-    "layouts": 3, "panels": 3, "spec": 3, "theme": 3,
+    "layouts": 3, "panels": 3, "pictures": 3, "spec": 3, "theme": 3,
     "motion": 2, "services": 2, "utils": 2,
     "config": 1, "errors": 1, "paths": 1,
 }

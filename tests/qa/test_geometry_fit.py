@@ -91,6 +91,27 @@ def test_the_space_after_the_last_paragraph_is_not_counted():
     assert check_text_fit(_manifest(_spaced(height=0.9)), _theme()) == []
 
 
+def _set_on_a_picture(text, *, height, advance=None):
+    """One 46pt line: 0.65in a row at 1.02 of its size, 0.77in at the 1.2 assumed without one."""
+    shape = _fitted([text], height=height, font_pt=46.0, line_pt=[46.0])
+    if advance is not None:
+        shape["line_advance"] = [advance]
+    return check_text_fit(_manifest(shape), _theme())
+
+
+def test_rows_are_as_far_apart_as_the_record_says():
+    assert _set_on_a_picture("Look up", height=0.66, advance=1.02) == []
+    (found,) = _set_on_a_picture("Look up", height=0.66)
+    assert "needs 0.77in" in found.detail
+
+
+def test_a_typed_break_is_a_row_only_in_a_record_that_gives_its_advance():
+    """Without an advance, a newline is left to the renderer and is not counted as a row."""
+    (found,) = _set_on_a_picture("Look up\nTonight", height=0.8, advance=1.02)
+    assert "needs 1.30in" in found.detail
+    assert _set_on_a_picture("Look up\nTonight", height=0.8) == []
+
+
 # Two lines a bullet across the base theme's full 11.73in column at 16pt.
 _BULLET = (
     "A point long enough that it cannot sit on one line of a column this wide, so the "

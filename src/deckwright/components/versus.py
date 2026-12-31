@@ -187,6 +187,7 @@ def versus(ctx: SlideCtx) -> BodyResult:
         ctx.painted.append((Rect(x, r.top, half, r.height), fill_hex))
         # The plate is its own surface: the type has to read on it, not on the slide.
         ink = ctx.rgb(ctx.ink_on(fill_hex))
+        marked = ctx.emphasis_on(fill_hex)
         tf = textbox(
             ctx.slide, x + _INSET, r.top, half - 2 * _INSET, r.height, anchor=MSO_ANCHOR.MIDDLE
         )
@@ -200,6 +201,7 @@ def versus(ctx: SlideCtx) -> BodyResult:
             first=True,
             space_after=2,
             font=ctx.theme.font_for(stat),
+            emphasis=marked,
         )
         para(
             tf,
@@ -209,6 +211,7 @@ def versus(ctx: SlideCtx) -> BodyResult:
             align=PP_ALIGN.CENTER,
             space_after=0,
             font=ctx.theme.face,
+            emphasis=marked,
         )
         if has_text(side.get("note")):
             para(
@@ -219,6 +222,7 @@ def versus(ctx: SlideCtx) -> BodyResult:
                 align=PP_ALIGN.CENTER,
                 space_after=0,
                 font=ctx.theme.face,
+                emphasis=marked,
             )
         recorded = [str(side["value"]), str(side["label"])]
         sizes = [stat.size * _VALUE_SCALE, body.size]
@@ -232,6 +236,7 @@ def versus(ctx: SlideCtx) -> BodyResult:
             line_pt=sizes,
             fg=ctx.ink_on(fill_hex),
             bg=fill_hex,
+            emphasis=marked,
         )
         groups.append([(plate.shape_id, "surface"), (tf._parent.shape_id, "text")])
 

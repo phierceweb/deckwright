@@ -1,0 +1,278 @@
+# Why Is The Sky Blue? — a physics lesson of twelve slides, shown live.
+#
+#   bin/run build examples/blue-sky/blue-sky.deck.yaml
+#   bin/run render "out/blue-sky/Why Is The Sky Blue.pptx" --contact-sheet
+#
+#   In the room:         16 to 18 year olds who have met waves, and not scattering
+#   Afterwards they:     explain a blue noon, a red sunset and a white cloud with one idea
+#   It runs:             15 minutes
+#   Presented or read:   presented; the farthest seat is 5 screen heights back
+#
+# The plan, a row a slide:
+#   1   Why is the sky blue?                                   cover: a picture left bright
+#   2   On the Moon, the sky is black at noon                  a puzzle: a dimmed picture, display lettering
+#   3   The Moon has no air to scatter sunlight                the answer beside a toned cut of the same picture
+#   4   Sunlight is every colour, each with its own wavelength stats
+#   5   Blue scatters six times as much as red                 a chart
+#   6   So why is the sky not violet?                          two cards; a click for each reason
+#   7   A blue sky is sunlight the air has scattered to you    one line on a colour
+#   8   At noon, light crosses little air                      a drawing
+#   9   At sunset, light crosses far more                      the same drawing, changed
+#   10  Clouds are white: droplets scatter all colours alike   a picture beside its claim
+#   11  Three skies, one idea. Your turn.                      the room answers; a click checks each
+#   12  Look up on your way home                               close: a picture left bright, and a question
+#
+# pictures.yaml has each photograph's page, author and licence.
+theme: base
+room: 5
+title: Why Is The Sky Blue?
+lang: en-GB
+out: ../../out/blue-sky/Why Is The Sky Blue.pptx
+---
+background: inverse
+place:
+- at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}
+  bleed: true
+  anchor: middle
+  image:
+    src: cover.jpg
+    alt: White clouds breaking up across a blue sky
+    scrim: {glow: true, pair: inverse}
+    over:
+    - {text: "Why is\nthe sky blue?", rung: hero, align: right}
+    - {text: "…and why are sunsets red,\nand clouds white?", rung: lead, align: right}
+    - {text: "Photo: [Deepak Rajpal](https://wordpress.org/photos/photo/624675bd79/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)", rung: caption, align: right}
+notes: >-
+  Ask for guesses and write two or three up. Most rooms offer the sea. Leave every guess
+  standing: slide 11 comes back to them.
+---
+# The puzzle. The headline stands on the black sky; the sunlit hill sets how strong the sheet is.
+background: inverse
+place:
+- at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}
+  bleed: true
+  anchor: top
+  image:
+    src: moon.jpg
+    alt: An astronaut beside a boulder on the sunlit Moon, under a black sky
+    lettering: display
+    over:
+    - {text: "On the Moon,\nthe sky is black at noon", rung: hero}
+    - {text: "Same Sun, same daylight. What is missing?", rung: lead}
+notes: >-
+  This is daytime: look at the shadows. Wait for "air" before moving on. Apollo 17, December 1972.
+---
+background: inverse
+title: The Moon has no air to *scatter* sunlight
+chrome:
+  title: {at: {box: {x: 5.5%, y: 14%, w: 44%, h: 40%}}, anchor: bottom}
+place:
+- at: {box: {x: 55%, y: 0%, w: 45%, h: 100%}}
+  bleed: true
+  anchor: top
+  image:
+    src: moon.jpg
+    focus: [0.14, 0.8]
+    tone: [inverse, page]
+    alt: The astronaut, close to, with the black sky above
+    over:
+    - {text: "Photo: [E. Cernan, NASA; montage by Grunpfnul](https://commons.wikimedia.org/wiki/File:Apollo_17_Harrison_H._Schmitt_and_Tracy%27s_Rock_-_AS17-140-21493%2BAS17-140-21497_2025.jpg), public domain, cropped and toned", rung: caption}
+- at: {box: {x: 5.5%, y: 58%, w: 44%, h: 30%}}
+  prose:
+    paragraphs: ["Air knocks a little of the light off course, in every direction. Some of it reaches your eye."]
+    rung: lead
+notes: >-
+  Scatter is the word for the day. Without air, light only reaches you straight from the Sun
+  or off the ground, so the sky between them is black.
+---
+title: Sunlight is every colour, each with its own *wavelength*
+place:
+- at: {rows: {from: 1, to: 5}}
+  split:
+  - panel: {pair: accent-4}
+  - panel: {pair: accent-1}
+  - panel: {pair: accent-2}
+  - panel: {pair: accent-3}
+- at: {cols: full, rows: {from: 5, to: 12}}
+  stats:
+    caption: "1 nm is a millionth of a millimetre. Mixed together, all the colours look white."
+    items:
+    - {value: "400 nm", label: violet}
+    - {value: "450 nm", label: blue}
+    - {value: "550 nm", label: green}
+    - {value: "700 nm", label: red}
+notes: >-
+  Wavelength is the distance from one crest to the next. Two numbers to hold on to: blue is
+  450, red is 700. Then ask which one air will scatter more.
+---
+# Each value is (700 / wavelength) to the fourth power: 400 gives 9.38, 450 gives 5.86.
+title: Blue scatters *six times* as much as red
+place:
+- at: {cols: full}
+  chart:
+    kind: column
+    alt: Scattering falls from 9.4 for violet and 5.9 for blue to 1 for red
+    caption: "Rayleigh's rule: scattering goes as 1 ÷ wavelength⁴. Red at 700 nm is set to 1."
+    data:
+    - {category: Violet 400, value: 9.4}
+    - {category: Blue 450, value: 5.9, highlight: true}
+    - {category: Green 550, value: 2.6}
+    - {category: Yellow 580, value: 2.1}
+    - {category: Orange 600, value: 1.9}
+    - {category: Red 700, value: 1.0}
+notes: >-
+  Work one out together: 700 over 450 is 1.56, and 1.56 to the fourth is 5.9, call it
+  six. The rule holds because molecules are far smaller than the wavelength. Somebody will point
+  at violet.
+---
+kicker: VIOLET SCATTERS EVEN MORE
+title: So why is the sky not violet?
+animate: one_at_a_time
+place:
+- at: {rows: {from: 2, to: 9}}
+  split:
+  - card: {heading: The Sun sends less of it, body: "Sunlight is weaker in violet than in blue.", icon: wb_sunny, pair: accent-4}
+  - card: {heading: Our eyes see less of it, body: "They respond more strongly to blue.", icon: visibility, pair: accent-4}
+notes: >-
+  Take answers before each click. The first reason is about the light, the second about us.
+---
+background: accent-1
+title: A blue sky is sunlight the air has scattered to you
+chrome: statement
+notes: >-
+  Have somebody say it back without the slide. Look anywhere but at the Sun, and what
+  reaches you has been scattered, so it is mostly blue.
+---
+# Two discs, the air and the Earth inside it, and only their tops on the slide. `qa` cannot tell that
+# a mark near a disc's edge is on it, so a plate in the air's own colour lies under the person.
+background: inverse
+kicker: NOW FOLLOW THE LIGHT
+title: At noon, light crosses little air
+place:
+- at: {box: {x: 66.25%, y: 24%, w: 10%, h: 17.78%}}
+  bleed: true
+  morph: sun
+  icon: {name: wb_sunny, ink: inverse-ink, alt: The Sun overhead}
+- connector: {from: [0.7125, 0.42], to: [0.7125, 0.57], color: inverse-ink, weight: 5}
+  morph: beam
+- at: {box: {x: -12.75%, y: 56%, w: 168%, h: 298.67%}}
+  bleed: true
+  morph: air
+  ellipse: {pair: surface}
+- at: {box: {x: 64%, y: 64%, w: 32%, h: 26%}}
+  bleed: true
+  morph: air-plate
+  panel: {pair: surface}
+- connector: {from: [0.7125, 0.565], to: [0.7125, 0.70], color: ink, weight: 5}
+  morph: beam-in-air
+- connector: {from: [0.7125, 0.62], to: [0.775, 0.585], color: accent-1, weight: 2.5, arrow: end}
+  morph: blue-1
+- connector: {from: [0.7125, 0.66], to: [0.65, 0.625], color: accent-1, weight: 2.5, arrow: end}
+  morph: blue-2
+- at: {box: {x: 66.25%, y: 69.04%, w: 10%, h: 17.78%}}
+  bleed: true
+  morph: person
+  icon: {name: man, ink: ink, alt: A person on the ground}
+- at: {box: {x: 3.75%, y: 85.33%, w: 135%, h: 240%}}
+  bleed: true
+  morph: earth
+  ellipse: {pair: accent-2}
+- at: {box: {x: 6%, y: 30%, w: 42%, h: 24%}}
+  morph: says
+  prose: {paragraphs: ["A little blue is scattered away. What is left still looks white."], rung: lead}
+- at: {box: {x: 84%, y: 66%, w: 10%, h: 8%}}
+  morph: air-name
+  prose: {paragraphs: [Air], rung: lead}
+notes: >-
+  Not to scale: the air is far thinner than this. Before the next slide, ask where the Sun
+  will be at six o'clock.
+---
+background: inverse
+title: At sunset, light crosses *far more*
+transition: morph
+carry: previous
+place:
+- at: {box: {x: 3%, y: 63.31%, w: 10%, h: 17.78%}}
+  bleed: true
+  morph: sun
+  icon: {name: wb_sunny, ink: inverse-ink, alt: The Sun on the horizon}
+- connector: {from: [0.14, 0.722], to: [0.345, 0.722], color: inverse-ink, weight: 5}
+  morph: beam
+- connector: {from: [0.34, 0.722], to: [0.53, 0.722], color: ink, weight: 5}
+  morph: beam-in-air
+- connector: {from: [0.53, 0.722], to: [0.694, 0.722], color: accent-3, weight: 5}
+- connector: {from: [0.39, 0.722], to: [0.43, 0.655], color: accent-1, weight: 2.5, arrow: end}
+  morph: blue-1
+- connector: {from: [0.43, 0.722], to: [0.47, 0.79], color: accent-1, weight: 2.5, arrow: end}
+  morph: blue-2
+- connector: {from: [0.47, 0.722], to: [0.51, 0.64], color: accent-1, weight: 2.5, arrow: end}
+- connector: {from: [0.51, 0.722], to: [0.55, 0.80], color: accent-1, weight: 2.5, arrow: end}
+- connector: {from: [0.55, 0.722], to: [0.59, 0.635], color: accent-1, weight: 2.5, arrow: end}
+- at: {box: {x: 6%, y: 30%, w: 50%, h: 24%}}
+  morph: says
+  prose: {paragraphs: ["Nearly 40 times as much air as at noon.", "The blue is gone. Orange and red are left."], rung: lead}
+notes: >-
+  With the Sun on the horizon, light crosses about 38 times as much air as from straight
+  overhead (Kasten and Young, 1989). The blue it lost lights the sky of people further west,
+  where the Sun is still up.
+---
+title: Clouds are white because droplets scatter *every colour alike*
+chrome:
+  title: {at: {box: {x: 55%, y: 12%, w: 40%, h: 46%}}, anchor: bottom}
+place:
+- at: {box: {x: 0%, y: 0%, w: 50%, h: 100%}}
+  bleed: true
+  image:
+    src: cover.jpg
+    focus: [0.25, 0.4]
+    alt: White cloud against blue sky
+- at: {box: {x: 55%, y: 62%, w: 40%, h: 20%}}
+  prose:
+    paragraphs: ["A droplet is far larger than a wavelength of light. An air molecule is far smaller."]
+    rung: lead
+- at: {box: {x: 55%, y: 90%, w: 40%, h: 5%}}
+  prose:
+    paragraphs: ["Photo: [Deepak Rajpal](https://wordpress.org/photos/photo/624675bd79/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/), cropped"]
+    rung: caption
+notes: >-
+  Both halves of the lesson are in this picture: the same sunlight, scattered by molecules
+  between the clouds and by droplets in them.
+---
+# The three questions are there from the start. A click brings each answer.
+title: Three skies, *one idea*. Your turn.
+animate: one_at_a_time
+place:
+- at: {cols: {from: 0, to: 4}, rows: {from: 0, to: 6}}
+  animate: none
+  card: {heading: "Why is noon blue?", pair: accent-1, icon: wb_sunny}
+- at: {cols: {from: 4, to: 8}, rows: {from: 0, to: 6}}
+  animate: none
+  card: {heading: "Why is sunset red?", pair: accent-3, icon: wb_twilight}
+- at: {cols: {from: 8, to: 12}, rows: {from: 0, to: 6}}
+  animate: none
+  card: {heading: "Why is a cloud white?", pair: surface, icon: cloud}
+- at: {rows: {from: 7, to: 12}}
+  split:
+  - prose: {paragraphs: ["Air scatters blue the most, so blue comes from all over the sky."], rung: lead}
+  - prose: {paragraphs: ["The light crosses so much air that its blue has gone."], rung: lead}
+  - prose: {paragraphs: ["Droplets scatter every colour alike, and together they are white."], rung: lead}
+notes: >-
+  Two minutes in pairs, then one pair a question. Click only after they have answered. Go back
+  to the guesses from the start: the sea is blue partly because the sky is.
+---
+background: inverse
+place:
+- at: {box: {x: 0%, y: 0%, w: 100%, h: 100%}}
+  bleed: true
+  anchor: bottom
+  image:
+    src: close.jpg
+    alt: An orange sunset over a dark sea
+    scrim: {glow: true}
+    over:
+    - {text: "Look up\non your way home", rung: hero}
+    - {text: "On Mars, the sunset is blue. Bring a guess why.", rung: lead}
+    - {text: "Photo: [W.carter](https://commons.wikimedia.org/wiki/File:Sunset_over_St%C3%A5ngehuvud_3.jpg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)", rung: caption}
+notes: >-
+  For next lesson. Mars has little air and much fine dust, about as large as a wavelength of
+  light. It sends blue light forward, so the sky round the setting Sun is blue.

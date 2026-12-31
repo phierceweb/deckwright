@@ -38,11 +38,7 @@ def check_chrome_overlap(
         index = int(slide.get("index", 0))
         chrome = f"s{index}.chrome"
         shapes = all_shapes(slide)
-        plates = [
-            (str(s["name"])[len(chrome) + 1 :].split(".")[0], Rect(*box))
-            for s in shapes
-            if s.get("plate") and owns(chrome, str(s.get("name") or "")) and (box := box_of(s))
-        ]
+        plates = _plates(shapes, chrome)
         lines = _lines(shapes, chrome, theme, frames.get(index, {}))
         if not lines and not plates:
             continue
@@ -51,7 +47,7 @@ def check_chrome_overlap(
             if recorded is None:
                 continue
             where = Rect(*recorded)
-            what = f"{origin} ({placement.get('component')})"
+            what = _named(placement)
             for field, plate in plates:
                 if overlaps(plate, where):
                     findings.append(
@@ -60,9 +56,8 @@ def check_chrome_overlap(
                             check="chrome-plate",
                             severity=Severity.WARN,
                             detail=(
-                                f"chrome {field!r} needed a plate of the slide's paper, which "
-                                f"covers part of {what}; move the placement clear of the line, "
-                                f"or name an ink that reads where it lands"
+                                f"{_covers(field, placement)}; move the placement clear of the "
+                                f"line, or name an ink that reads where it lands"
                             ),
                         )
                     )
@@ -83,6 +78,45 @@ def check_chrome_overlap(
                         )
                     )
     return findings
+
+
+def plated(manifest: dict[str, Any]) -> dict[str, float]:
+    """How much of each placement each plate under a chrome line covers, in square inches, by
+    what `chrome-plate` says of the two."""
+    out: dict[str, float] = {}
+    for slide in slides(manifest):
+        chrome = f"s{int(slide.get('index', 0))}.chrome"
+        for placement in slide.get("placements") or []:
+            if (box := box_of(placement)) is None:
+                continue
+            where = Rect(*box)
+            for field, plate in _plates(all_shapes(slide), chrome):
+                across = min(plate.right, where.right) - max(plate.left, where.left)
+                down = min(plate.bottom, where.bottom) - max(plate.top, where.top)
+                if across > 0 and down > 0:
+                    clause = _covers(field, placement)
+                    out[clause] = out.get(clause, 0.0) + across * down
+    return out
+
+
+def _plates(shapes: list[dict[str, Any]], chrome: str) -> list[tuple[str, Rect]]:
+    """Each plate laid under a line of ``chrome``, by the field it is laid for."""
+    return [
+        (str(s["name"])[len(chrome) + 1 :].split(".")[0], Rect(*box))
+        for s in shapes
+        if s.get("plate") and owns(chrome, str(s.get("name") or "")) and (box := box_of(s))
+    ]
+
+
+def _covers(field: str, placement: dict[str, Any]) -> str:
+    return (
+        f"chrome {field!r} needed a plate of the slide's paper, which covers part of "
+        f"{_named(placement)}"
+    )
+
+
+def _named(placement: dict[str, Any]) -> str:
+    return f"{placement.get('origin') or ''} ({placement.get('component')})"
 
 
 def _lines(

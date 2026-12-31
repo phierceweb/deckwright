@@ -51,6 +51,8 @@ don't carry them all. A new deck goes in four steps:
 | A deck that is turning into one rectangle repeated | [`docs/treatments.md`](docs/treatments.md) — the run test and the levers, cheapest first |
 | A built slide whose lower half is blank | [`docs/treatments.md`](docs/treatments.md#when-the-content-ends-above-the-middle) — settle it, set it larger, or give the band its evidence |
 | A process, steps, branches, anything with arrows | [`docs/flows.md`](docs/flows.md) — and when a flow is a bulleted list wearing a costume |
+| A scene, a map or a mechanism to draw, and then change | [`docs/drawing.md`](docs/drawing.md) — standing figures on a line, what may overlap, and what each next slide names |
+| A photograph or an engraving | [`docs/pictures.md`](docs/pictures.md) — when one earns its place, credits, pixels, `focus:`, `tone:`, and words over it with the picture dimmed or left bright |
 | A deck to teach, or to present live | [`docs/lessons.md`](docs/lessons.md) — what each click is for, and which moves the room can see |
 | A shape in mind, needing the wire format | [`docs/authoring.md`](docs/authoring.md) |
 | A component to place | [`docs/components.md`](docs/components.md) |
@@ -131,7 +133,7 @@ there in the same change that adds a doc.
 
 - `src/deckwright/cli/` — CLI entry (thin; the Typer app in `_app.py`, exit codes in `_run.py`), split by
   concern: `build.py` (build/render/shot/qa), `reading.py` (diff/inspect/extract),
-  `onboarding.py` (new/demo/conform/sample/doctor), `glyphs.py`.
+  `onboarding.py` (new/demo/conform/sample/doctor), `glyphs.py`, `pictures.py`.
 - `src/deckwright/config.py` — `Config(AppConfig)` subclass; the `cfg` singleton.
 - Add one package per domain under `src/deckwright/`. Grow a layer dir
   (`<domain>/services/`, `orchestrators/`, `utils/`) only when it has ≥2 files.

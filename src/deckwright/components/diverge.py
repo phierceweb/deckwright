@@ -13,7 +13,7 @@ from deckwright.layouts.components import BodyResult, RevealItem, component
 from deckwright.layouts.registry import SlideCtx
 from deckwright.theme.model import Rect
 from deckwright.utils.color import stands_off
-from deckwright.utils.shapes import para, rect, textbox
+from deckwright.utils.shapes import Emphasis, para, rect, textbox
 
 from deckwright.components._shape import known_fields, known_item_fields
 from deckwright.components._shared import bounded
@@ -129,6 +129,7 @@ def diverge(ctx: SlideCtx) -> BodyResult:
         ink_hex, bg_hex = ctx.ink_on(ground.bg), ground.bg
     else:
         ink_hex, bg_hex = ctx.text_ink(r, size_pt=ctx.style("body").size)
+    emphasis = ctx.emphasis_at(r).colour
     ink = ctx.rgb(ink_hex)
 
     axis_x = r.left + r.width * label_w
@@ -155,6 +156,7 @@ def diverge(ctx: SlideCtx) -> BodyResult:
         left, width = box.left, box.width
         ids: list[RevealItem] = []
 
+        marked = Emphasis(emphasis)
         label = textbox(
             ctx.slide,
             r.left,
@@ -172,9 +174,15 @@ def diverge(ctx: SlideCtx) -> BodyResult:
             first=True,
             space_after=0,
             font=ctx.theme.face,
+            emphasis=marked,
         )
         ctx.manifest.record(
-            label._parent, lines=[str(item["label"])], font_pt=body.size, fg=ink_hex, bg=bg_hex
+            label._parent,
+            lines=[str(item["label"])],
+            font_pt=body.size,
+            fg=ink_hex,
+            bg=bg_hex,
+            emphasis=marked,
         )
         ids.append((label._parent.shape_id, "text"))
 
@@ -189,6 +197,7 @@ def diverge(ctx: SlideCtx) -> BodyResult:
         shown = textbox(
             ctx.slide, value_x, mid - bar_h, _VALUE_W, bar_h * 2, anchor=MSO_ANCHOR.MIDDLE
         )
+        marked = Emphasis(emphasis)
         para(
             shown,
             reading,
@@ -199,9 +208,15 @@ def diverge(ctx: SlideCtx) -> BodyResult:
             first=True,
             space_after=0,
             font=ctx.theme.face,
+            emphasis=marked,
         )
         ctx.manifest.record(
-            shown._parent, lines=[reading], font_pt=body.size, fg=ink_hex, bg=bg_hex
+            shown._parent,
+            lines=[reading],
+            font_pt=body.size,
+            fg=ink_hex,
+            bg=bg_hex,
+            emphasis=marked,
         )
         ids.append((shown._parent.shape_id, "text"))
 
@@ -220,6 +235,7 @@ def diverge(ctx: SlideCtx) -> BodyResult:
             noted = textbox(
                 ctx.slide, note_x, mid - lane * 0.32, note_w, lane * 0.64, anchor=MSO_ANCHOR.MIDDLE
             )
+            marked = Emphasis(emphasis)
             para(
                 noted,
                 note,
@@ -229,9 +245,15 @@ def diverge(ctx: SlideCtx) -> BodyResult:
                 first=True,
                 space_after=0,
                 font=ctx.theme.face,
+                emphasis=marked,
             )
             ctx.manifest.record(
-                noted._parent, lines=[note], font_pt=caption.size, fg=ink_hex, bg=bg_hex
+                noted._parent,
+                lines=[note],
+                font_pt=caption.size,
+                fg=ink_hex,
+                bg=bg_hex,
+                emphasis=marked,
             )
             ids.append((noted._parent.shape_id, "text"))
 

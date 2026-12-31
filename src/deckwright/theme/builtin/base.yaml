@@ -29,8 +29,8 @@ type:
     head:     {pt: 22}
     stat:     {pt: 34}
     title:    {pt: 34}
-    display:  {pt: 46}
-    hero:     {pt: 54}
+    display:  {pt: 46, face: Georgia, bold: false}
+    hero:     {pt: 54, face: Georgia, bold: false}
 
 motion:
   stagger_ms: 80

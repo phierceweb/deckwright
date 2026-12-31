@@ -277,6 +277,7 @@ def _copy(
             f"{estimate_caveat(ctx.theme.font_for(head_style), ctx.theme.font_for(body_style))}"
         )
     tf = textbox(ctx.slide, area.left, area.top, area.width, area.height, anchor=ANCHOR[anchor])
+    marked = ctx.emphasis_on(bg)
     lines: list[str] = []
     if heading:
         para(
@@ -290,6 +291,7 @@ def _copy(
             first=True,
             space_after=HEAD_SPACE_AFTER_PT,
             font=ctx.theme.font_for(head_style),
+            emphasis=marked,
         )
         lines.append(heading)
     if copy:
@@ -303,6 +305,7 @@ def _copy(
             first=not heading,
             space_after=0,
             font=ctx.theme.font_for(body_style),
+            emphasis=marked,
         )
         lines.append(copy)
     ctx.manifest.record(
@@ -312,5 +315,6 @@ def _copy(
         line_pt=([head_style.size] if heading else []) + ([body_style.size] if copy else []),
         fg=ink,
         bg=bg,
+        emphasis=marked,
     )
     return tf._parent.shape_id

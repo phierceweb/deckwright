@@ -4,6 +4,7 @@ empties the name of every movie."""
 from __future__ import annotations
 
 import copy
+import io
 import json
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import pytest
 import yaml
 from PIL import Image
 from pptx import Presentation
+from pptx.dml.color import RGBColor
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
@@ -22,6 +24,7 @@ from deckwright.compile.readback import read_back
 from deckwright.spec import resaved
 from deckwright.spec.draft import render_spec
 from deckwright.spec.extract import harvest
+from deckwright.utils.a11y import described
 from deckwright.utils.clip import clip_hash
 from deckwright.utils.deck import delete_slide
 
@@ -510,6 +513,58 @@ def test_libreoffice_itself_changes_nothing_the_read_back_reports(tmp_path, them
     assert [_chrome(slide) for slide in harvest(saved)] == [_WORDS] * 3
 
 
+def test_nothing_reads_as_moved_once_libreoffice_saved_it(tmp_path, theme_file):
+    """Its save fits every text box again and rewrites every frame."""
+    table = {"header": ["A", "B"], "rows": [["1", "2"], ["3", "4"]]}
+    chart = {
+        "kind": "column",
+        "data": [{"category": "a", "value": 1}, {"category": "b", "value": 2}],
+    }
+    words = {"paragraphs": ["Ship it on Friday, whatever the weather is doing by then"]}
+    drawn = [
+        {"card": {"heading": "Plan", "body": "Settle who it is for", "icon": "target"}},
+        {"prose": words, "anchor": "middle"},
+        {"prose": words, "anchor": "bottom", "align": "right"},
+        {"table": table},
+        {"chart": chart},
+        {"ellipse": {"label": "One"}},
+    ]
+    boxes = [(x, y) for y in (28, 64) for x in (6, 34, 62)]
+    place = [
+        {"at": {"box": {"x": f"{x}%", "y": f"{y}%", "w": "25%", "h": "28%"}}, **entry}
+        for (x, y), entry in zip(boxes, drawn, strict=True)
+    ]
+    deck = _build(tmp_path, theme_file, {"title": "Six of them", "place": place})
+    _saved_by_libreoffice(tmp_path, deck).replace(deck)
+    _, slide = render_spec(harvest(deck), title="x", theme=str(theme_file)).split("---", 1)
+    assert "ellipse" in slide
+    assert "moved" not in slide and "resized" not in slide
+
+
+@pytest.mark.kept_spec
+def test_no_line_reads_as_moved_once_libreoffice_saved_it(tmp_path, theme_file):
+    """It writes a connector's flips as a turn, and turns the box of a steep curve on its side."""
+    ends = [([0.1, 0.3], [0.3, 0.5]), ([0.3, 0.3], [0.1, 0.5]), ([0.4, 0.5], [0.45, 0.9])]
+    ends += [(end, start) for start, end in ends] + [([0.5, 0.3], [0.7, 0.3])]
+    slides = [
+        {
+            "title": kind,
+            "place": [{"connector": {"from": a, "to": b, "kind": kind}} for a, b in ends],
+        }
+        for kind in ("straight", "elbow", "curved")
+    ]
+    deck = _build(tmp_path, theme_file, *slides)
+    _saved_by_libreoffice(tmp_path, deck).replace(deck)
+    draft = render_spec(harvest(deck), title="x", theme=str(theme_file))
+    drafted = list(yaml.safe_load_all(draft))[1:]
+    assert [
+        (line["connector"]["from"], line["connector"]["to"])
+        for slide in drafted
+        for line in slide["place"]
+    ] == [([*a], [*b]) for a, b in ends] * 3
+    assert "moved" not in draft.split("---", 1)[1]
+
+
 def _saved_by_libreoffice(tmp_path, deck):
     soffice = shutil.which("soffice")
     if not soffice:
@@ -584,6 +639,321 @@ def test_a_line_at_a_rung_edited_after_libreoffice_saved_it_keeps_the_rung(tmp_p
     ((placed,),) = (slide.placed for slide in harvest(deck))
     assert placed.body == {"prose": {"paragraphs": ["Ship it on Monday"], "rung": "display"}}
     assert placed.align == "center"
+
+
+@pytest.mark.kept_spec
+def test_paragraphs_libreoffice_saved_read_as_split_only_where_somebody_split_one(
+    tmp_path, theme_file
+):
+    """The save ends a paragraph at a line break typed inside it."""
+    said = {"at": {"cols": "full", "rows": {"from": 3, "to": 9}}}
+    said["prose"] = {"paragraphs": ["Ship it\non Friday", "Then rest"], "cite": "The night team"}
+    deck = _build(tmp_path, theme_file, {"title": "Two lines", "place": [said]})
+    prs = Presentation(str(_saved_by_libreoffice(tmp_path, deck)))
+    (line,) = [s for s in prs.slides[0].shapes if s.name == "s1.p1.prose#1"]
+    assert [p.text for p in line.text_frame.paragraphs][:2] == ["Ship it", "on Friday"]
+    prs.save(str(deck))
+    ((placed,),) = (slide.placed for slide in harvest(deck))
+    assert placed.body == {"prose": said["prose"]}
+
+    rest = line.text_frame.paragraphs[2]
+    after = copy.deepcopy(rest._p)
+    rest._p.addnext(after)
+    rest.runs[0].text, next(after.iter(qn("a:t"))).text = "Then", "rest"
+    prs.save(str(deck))
+    ((placed,),) = (slide.placed for slide in harvest(deck))
+    assert placed.body["prose"]["paragraphs"] == ["Ship it", "on Friday", "Then", "rest"]
+
+
+@pytest.mark.kept_spec
+def test_a_line_split_after_libreoffice_saved_it_is_drafted_with_room_for_both(tmp_path):
+    """And one the save alone changed keeps its box: 20pt sets two rows in 0.778in."""
+    place = [
+        {"at": {"box": {"x": "10%", "y": y, "w": "60%", "h": "6%"}}, "prose": {"rung": "lead"}}
+        for y in ("30%", "60%")
+    ]
+    place[0]["prose"]["paragraphs"] = ["Ship it on Friday"]
+    place[1]["prose"]["paragraphs"] = ["Then rest"]
+    deck = _build(tmp_path, "base", {"title": "Two lines", "place": place})
+    prs = Presentation(str(_saved_by_libreoffice(tmp_path, deck)))
+    (line,) = [s for s in prs.slides[0].shapes if s.name == "s1.p1.prose#1"]
+    before = line.text_frame.paragraphs[0]
+    after = copy.deepcopy(before._p)
+    before._p.addnext(after)
+    before.runs[0].text, next(after.iter(qn("a:t"))).text = "Ship it", "on Friday"
+    prs.save(str(deck))
+
+    drafted = render_spec(harvest(deck), title="x")
+    split, rest = yaml.safe_load(drafted.split("---", 1)[1])["place"]
+    assert split["prose"] == {"paragraphs": ["Ship it", "on Friday"], "rung": "lead"}
+    assert float(split["at"]["box"]["h"].rstrip("%")) == pytest.approx(10.373, abs=0.02)
+    assert float(rest["at"]["box"]["h"].rstrip("%")) == pytest.approx(6, abs=0.02)
+    assert [row for row in drafted.splitlines() if "deep" in row] == [
+        "# s1.p1.prose: made 0.33in deeper to hold its paragraphs"
+    ]
+    again = tmp_path / "again.deck.yaml"
+    again.write_text(drafted)
+    build_deck(str(again), out=str(tmp_path / "again.pptx"))
+
+
+_MARKED = {
+    "kicker": "The *week*",
+    "title": "Costs fell. *Ask why.*",
+    "subtitle": "Two years on, at *4\\* hotels*",
+    "place": [
+        {
+            "at": {"cols": "left-half", "rows": {"from": 0, "to": 5}},
+            "bullets": {"heading": "The *cause*", "items": ["*Fuel*, first", "Then *rent*"]},
+        },
+        {
+            "at": {"cols": "right-half", "rows": {"from": 0, "to": 5}},
+            "card": {"body": "See *the [map](https://x.io/a*b*c) now*"},
+        },
+        {
+            "at": {"cols": "left-half", "rows": {"from": 6, "to": 11}},
+            "table": {"header": ["Day", "*Cost*"], "rows": [["*Sunday*", "4*"]]},
+        },
+        {
+            "at": {"cols": "right-half", "rows": {"from": 6, "to": 11}},
+            "prose": {"paragraphs": ["There has been\n*except among\nthe persons* who"]},
+        },
+    ],
+}
+
+
+def _drafted(deck):
+    _, slide = render_spec(harvest(deck), title="x").split("---", 1)
+    return yaml.safe_load(slide)
+
+
+def _bodies(slide):
+    return [{k: v for k, v in p.items() if k != "at"} for p in slide["place"]]
+
+
+@pytest.mark.parametrize("saved_by", ["the build", "LibreOffice"])
+def test_a_line_broken_over_a_picture_is_drafted_with_its_break_and_lettering(
+    tmp_path, theme_file, saved_by
+):
+    Image.new("RGB", (320, 180), "black").save(tmp_path / "night.png")
+    lines = [{"text": "Look up\non your way home", "rung": "display"}, "Tonight, after ten"]
+    image = {"src": "night.png", "alt": "The night sky", "lettering": "display"}
+    image["over"] = lines
+    deck = _build(tmp_path, theme_file, {"place": [{"at": {"cols": "full"}, "image": image}]})
+    if saved_by == "LibreOffice":
+        shutil.copy(_saved_by_libreoffice(tmp_path, deck), deck)
+    slide = _drafted(deck)
+    drafted = _bodies(slide)[0]["image"]
+    assert drafted["over"] == lines
+    assert drafted["lettering"] == "display"
+
+
+@pytest.mark.kept_spec
+@pytest.mark.parametrize("read", ["alone", "beside its build", "beside it, retyped"])
+@pytest.mark.parametrize("mask", ["rounded", "circle"])
+def test_a_masked_picture_is_drafted_once_libreoffice_saved_it_as_a_filled_shape(
+    tmp_path, theme_file, mask, read
+):
+    Image.new("RGB", (320, 180), "black").save(tmp_path / "night.png")
+    image = {"src": "night.png", "alt": "The night sky", "mask": mask, "over": ["Look up"]}
+    slide = {"place": [{"at": {"cols": "full"}, "image": image}]}
+    built = _build(tmp_path, theme_file, slide)
+    saved = _saved_by_libreoffice(tmp_path, built)
+    if read == "alone":
+        (tmp_path / "elsewhere").mkdir()
+        saved = shutil.copy(saved, tmp_path / "elsewhere" / "x.pptx")
+    shapes = Presentation(str(saved)).slides[0].shapes
+    assert [s.name for s in shapes if s._element.tag == qn("p:pic")] == []
+    if read != "alone":
+        saved = shutil.copy(saved, built)
+    if read == "beside it, retyped":
+        prs = Presentation(str(saved))
+        words = next(s for s in prs.slides[0].shapes if s.has_text_frame and s.text_frame.text)
+        words.text_frame.paragraphs[0].runs[0].text = "Look down"
+        prs.save(str(saved))
+    ((_, blob),) = harvest(saved)[0].placed[0].media
+    drafted = _drafted(saved)["place"][0]["image"]
+    assert Image.open(io.BytesIO(blob)).convert("RGB").getpixel((9, 9)) == (0, 0, 0)
+    assert drafted["alt"] == "The night sky"
+    line = drafted["over"][0]
+    said = line if isinstance(line, str) else line["text"]
+    assert said == ("Look down" if read == "beside it, retyped" else "Look up")
+    assert drafted.get("mask") == (mask if read == "beside its build" else None)
+
+
+@pytest.mark.kept_spec
+@pytest.mark.parametrize("fit", ["cover", "contain"])
+def test_a_cropped_masked_picture_libreoffice_saved_is_not_cropped_again(tmp_path, theme_file, fit):
+    """LibreOffice cuts the file it fills the shape with, so what it saved is all there is."""
+    Image.new("RGB", (320, 180), "black").save(tmp_path / "night.png")
+    image = {"src": "night.png", "alt": "The night sky", "mask": "rounded", "fit": fit}
+    image |= {"crop": "3:1", "focus": [0.1, 0.5]}
+    built = _build(tmp_path, theme_file, {"place": [{"at": {"cols": "left-half"}, "image": image}]})
+    assert (
+        _drafted(built)["place"][0]["image"].items() >= {"crop": "3:1", "mask": "rounded"}.items()
+    )
+    drafted = _drafted(shutil.copy(_saved_by_libreoffice(tmp_path, built), built))
+    kept = drafted["place"][0]["image"]
+    assert (kept["mask"], kept["fit"]) == ("rounded", fit)
+    assert not {"crop", "focus"} & kept.keys()
+
+
+def test_a_masked_picture_libreoffice_saved_is_not_taken_for_the_sheet_over_it(
+    tmp_path, theme_file
+):
+    Image.new("RGB", (320, 180), "black").save(tmp_path / "night.png")
+    image = {"src": "night.png", "alt": "The night sky", "mask": "rounded"}
+    image |= {"scrim": {"glow": True}, "over": [{"text": "Look up", "rung": "display"}]}
+    built = _build(tmp_path, theme_file, {"place": [{"at": {"cols": "full"}, "image": image}]})
+    drafted = _drafted(_saved_by_libreoffice(tmp_path, built))["place"][0]["image"]
+    assert drafted["scrim"] == {"glow": True}
+
+
+def test_a_shape_somebody_filled_with_a_picture_is_no_picture_of_the_builds(tmp_path, theme_file):
+    Image.new("RGB", (320, 180), "black").save(tmp_path / "night.png")
+    image = {"src": "night.png", "alt": "The night sky", "mask": "rounded"}
+    built = _build(tmp_path, theme_file, {"place": [{"at": {"cols": "full"}, "image": image}]})
+    saved = _saved_by_libreoffice(tmp_path, built)
+    prs = Presentation(str(saved))
+    next(s for s in prs.slides[0].shapes if ".image" in s.name).name = "Rounded Rectangle 3"
+    prs.save(str(saved))
+    assert "place" not in (_drafted(saved) or {})
+
+
+@pytest.mark.parametrize("saved_by", ["the build", "LibreOffice"])
+def test_a_line_nobody_retyped_is_drafted_with_its_emphasis(tmp_path, theme_file, saved_by):
+    """Read from the file, with no kept spec to supply a field."""
+    deck = _build(tmp_path, theme_file, _MARKED)
+    if saved_by == "LibreOffice":
+        shutil.copy(_saved_by_libreoffice(tmp_path, deck), deck)
+    slide = _drafted(deck)
+    assert [slide[k] for k in ("kicker", "title", "subtitle")] == [
+        _MARKED[k] for k in ("kicker", "title", "subtitle")
+    ]
+    bullets, card, table, prose = (next(iter(b.values())) for b in _bodies(slide))
+    want = [next(iter(b.values())) for b in _bodies(_MARKED)]
+    assert bullets["heading"] == want[0]["heading"]
+    assert [line.removeprefix("•  ") for line in bullets["items"]] == want[0]["items"]
+    assert card == want[1]
+    assert (table["header"], table["rows"]) == (want[2]["header"], want[2]["rows"])
+    if saved_by == "the build":  # LibreOffice ends a paragraph at a break typed inside it.
+        assert prose["paragraphs"] == want[3]["paragraphs"]
+
+
+def test_a_line_somebody_retyped_is_drafted_as_its_words_and_the_rest_keep_theirs(
+    tmp_path, theme_file
+):
+    deck = _build(tmp_path, theme_file, _MARKED)
+    prs = Presentation(str(deck))
+    by_name = {shape.name: shape for shape in prs.slides[0].shapes}
+    by_name["s1.chrome"].text_frame.paragraphs[1].runs[0].text = "Costs rose. "
+    by_name["s1.p1.bullets#2"].text_frame.paragraphs[0].runs[1].text = "Oil"
+    by_name["s1.p3.table#1"].table.cell(0, 1).text_frame.paragraphs[0].runs[0].text = "Price"
+    prs.save(str(deck))
+    slide = _drafted(deck)
+    assert (slide["title"], slide["subtitle"]) == ("Costs rose. Ask why.", _MARKED["subtitle"])
+    bullets, _, table, _ = (next(iter(b.values())) for b in _bodies(slide))
+    assert [line.removeprefix("•  ") for line in bullets["items"]] == [
+        "Oil, first",
+        "Then *rent*",
+    ]
+    assert table["header"] == ["Day", "Price"]
+    assert table["rows"] == [["*Sunday*", "4*"]]
+
+
+def test_a_marked_line_keeps_its_emphasis_where_its_line_break_was_saved_as_a_soft_one(
+    tmp_path, theme_file
+):
+    deck = _build(tmp_path, theme_file, _MARKED)
+    prs = Presentation(str(deck))
+    (quoted,) = [s for s in prs.slides[0].shapes if s.name == "s1.p4.prose#1"]
+    quoted.text_frame.paragraphs[0].text = "There has been\x0bexcept among\x0bthe persons who"
+    prs.save(str(deck))
+    *_, prose = _bodies(_drafted(deck))
+    assert prose == _bodies(_MARKED)[3]
+
+
+def test_the_same_words_unmarked_in_another_shape_gain_no_emphasis(tmp_path, theme_file):
+    left = {"at": {"cols": "left-half"}, "prose": {"paragraphs": ["Ask *why*"]}}
+    right = {"at": {"cols": "right-half"}, "prose": {"paragraphs": ["Ask why"]}}
+    slide = {"title": "Ask why", "place": [left, right]}
+    drafted = _drafted(_build(tmp_path, theme_file, slide))
+    assert drafted["title"] == "Ask why"
+    assert [b["prose"]["paragraphs"] for b in _bodies(drafted)] == [["Ask *why*"], ["Ask why"]]
+
+
+def test_two_lines_drafted_as_one_make_no_emphasis_between_them(tmp_path, theme_file):
+    card = {"at": {"cols": "left-half"}, "card": {"heading": "Cause", "body": "Fuel"}}
+    deck = _build(tmp_path, theme_file, {**_STACK, "place": [card]})
+    prs = Presentation(str(deck))
+    by_name = {shape.name: shape.text_frame for shape in prs.slides[0].shapes}
+    for frame in (by_name["s1.chrome"], by_name["s1.p1.card#2"]):
+        last = frame.paragraphs[-1]
+        after = copy.deepcopy(last._p)
+        last._p.addnext(after)
+        last.runs[0].text, next(after.iter(qn("a:t"))).text = "at 4 *star", "hotels* now"
+    prs.save(str(deck))
+    slide = _drafted(deck)
+    assert slide["subtitle"] == r"at 4 \*star hotels\* now"
+    assert slide["place"][0]["card"]["body"] == r"at 4 \*star hotels\* now"
+
+
+def test_a_line_of_body_copy_that_opens_with_a_marked_phrase_is_not_a_heading(tmp_path, theme_file):
+    card = {"at": {"cols": "left-half"}, "card": {"body": "*Fuel* went first"}}
+    deck = _build(tmp_path, theme_file, {"title": "Costs", "place": [card]})
+    assert _bodies(_drafted(_alone(tmp_path, deck))) == [{"card": {"body": "Fuel went first"}}]
+
+
+def test_asterisks_in_a_figures_description_are_drafted_escaped(tmp_path, theme_file):
+    Image.new("RGB", (40, 20), "red").save(tmp_path / "red.png")
+    shown = r"The \*map\* of 1854"
+    slide = {
+        "title": "Two figures",
+        "place": [
+            {"at": {"cols": "left-half"}, "image": {"src": "red.png", "alt": shown}},
+            {"at": {"cols": "right-half"}, "icon": {"name": "train", "alt": shown}},
+        ],
+    }
+    deck = _build(tmp_path, theme_file, slide)
+    assert {described(s)[0] for s in Presentation(str(deck)).slides[0].shapes} >= {
+        "The *map* of 1854"
+    }
+    image, icon = _bodies(_drafted(_alone(tmp_path, deck)))
+    assert (image["image"]["alt"], icon["icon"]["alt"]) == (shown, shown)
+
+
+def test_asterisks_somebody_typed_are_drafted_escaped_and_draw_as_they_were(tmp_path, theme_file):
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "Costs *fell*"
+    box = slide.shapes.add_textbox(Inches(1), Inches(3), Inches(6), Inches(1))
+    box.text_frame.text = "*note* at 5* hotels"
+    prs.save(str(tmp_path / "typed.pptx"))
+    drafted = _drafted(tmp_path / "typed.pptx")
+    assert drafted["title"] == r"Costs \*fell\*"
+    assert r"\*note\* at 5* hotels" in str(_bodies(drafted)).replace("\\\\", "\\")
+
+    again = Presentation(str(_build(tmp_path, theme_file, drafted)))
+    shown = [
+        p.text for s in again.slides[0].shapes if s.has_text_frame for p in s.text_frame.paragraphs
+    ]
+    assert "Costs *fell*" in shown
+    assert any("*note* at 5* hotels" in line for line in shown)
+
+
+def test_a_marked_deck_reads_back_as_built(tmp_path, theme_file):
+    whole = {"at": {"cols": "full", "rows": {"from": 0, "to": 4}}}
+    whole["stats"] = {"items": [{"value": "*42*", "label": "the *first*"}, {"value": "7"}]}
+    deck = _build(tmp_path, theme_file, _MARKED, {"title": "*All of it*", "place": [whole]})
+    assert _found(deck) == []
+
+
+def test_a_marked_line_recoloured_by_hand_reads_as_restyled(tmp_path, theme_file):
+    deck = _build(tmp_path, theme_file, {"title": "*All of it*"})
+    prs = Presentation(str(deck))
+    (run,) = prs.slides[0].shapes[0].text_frame.paragraphs[0].runs
+    run.font.color.rgb = RGBColor(0xFF, 0x00, 0x00)
+    prs.save(str(deck))
+    assert _found(deck) == [("restyled", 1, "s1.chrome.title")]
 
 
 @pytest.fixture
@@ -979,3 +1349,12 @@ def test_libreoffice_itself_leaves_every_movie_to_be_named_again(tmp_path, theme
         (["s5.p1.video"], 0),
         (["s6.p1.video"], 0),
     ]
+
+
+@pytest.mark.parametrize("own", [{}, {"at": {"cols": "full", "rows": {"from": 1, "to": 2}}}])
+def test_a_plain_kicker_is_drafted_plain_once_libreoffice_saved_it(tmp_path, own):
+    slide = {**_STACK, "chrome": {"kicker": {**own, "ink": "ink"}}}
+    deck = _saved_by_libreoffice(tmp_path, _build(tmp_path, "base", slide, dict(_STACK)))
+    plain, coloured = yaml.safe_load_all(render_spec(harvest(deck), title="x").split("---", 1)[1])
+    assert plain["chrome"]["kicker"]["ink"] == "ink"
+    assert "ink" not in coloured.get("chrome", {}).get("kicker", {})

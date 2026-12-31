@@ -132,6 +132,13 @@ def test_a_colour_of_six_hex_digits_is_read_as_written(tmp_path, field, value):
     assert read_manifest(path)["slides"][0]["shapes"][0][field] == value
 
 
+@pytest.mark.parametrize("faded", ["yes", 1, []])
+def test_a_chart_colour_that_says_neither_true_nor_false_for_faded_is_refused(tmp_path, faded):
+    fill = {"series": "North", "colour": "1F5FA8", "faded": faded}
+    path = _manifest(tmp_path, shapes=[{**_SHAPE, "fills": [fill]}])
+    assert "not a list of chart colours, each with its series" in _refusal(path)
+
+
 def test_a_long_value_is_cut_short_in_the_refusal(tmp_path):
     path = _manifest(tmp_path, top={"spec": list(range(40))})
     assert _refusal(path) == "spec is [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, …, not text"
@@ -223,10 +230,11 @@ _WRITTEN_AS = {
     "bool": "flag",
     "list[str]": "texts",
     "list[float]": "numbers",
+    "list[dict[str, str | bool]]": "fills",
     "Box": "box",
 }
 # Text the build writes as a colour; the dataclass cannot say so.
-_COLOURS = dict.fromkeys(("fg", "bg", "fill", "ground"), "colour")
+_COLOURS = dict.fromkeys(("fg", "bg", "glow", "emphasis", "fill", "ground"), "colour")
 
 
 @pytest.mark.parametrize(
@@ -244,7 +252,7 @@ def test_every_field_a_build_records_is_checked_as_the_type_it_is_written(record
     assert {name: table.get(name) for name in written} == written
 
 
-def test_a_shapes_four_colours_are_checked_as_colours():
+def test_a_shapes_colours_are_checked_as_colours():
     known = RECORD_FIELDS["shapes"][2]
     assert {name: kind for name, kind in known.items() if kind == "colour"} == _COLOURS
     assert set(_COLOURS) <= {f.name for f in fields(ShapeRecord)}
@@ -256,7 +264,7 @@ def test_a_long_record_name_is_cut_short_in_the_refusal(tmp_path):
 
 
 def test_every_top_level_key_a_build_writes_is_checked():
-    written = set(ManifestRecorder(deck="d.pptx", theme="t").to_dict()) - {"slides"}
+    written = set(ManifestRecorder(deck="d.pptx", theme="t", room=5).to_dict()) - {"slides"}
     assert written == set(TOP_FIELDS)
 
 

@@ -37,6 +37,8 @@ are writing, and the message if the build failed.
 | [`lessons.md`](lessons.md) | The four facts to settle before a deck's plan, what changes when a deck is read and not presented, and what each click is for in a deck presented live: the moves a teaching deck makes — predict then see, step through, build or change the picture, fill in a scaffold, hold the answer back — and the spec for each. |
 | [`changing.md`](changing.md) | What to do when a built deck has to be shorter, reordered, on another theme, clearer, corrected by hand, reworked or sent to be read, and what each change can break. |
 | [`flows.md`](flows.md) | Which process or relationship shape a piece of information earns, which deckwright draws, and which you assemble from primitives. |
+| [`drawing.md`](drawing.md) | A scene, a map or a mechanism drawn from icons, lines and blocks, and changed on the slides after it: standing a figure on a line, what may overlap, and what each next slide names. |
+| [`pictures.md`](pictures.md) | A photograph or an engraving on a slide: when one earns its place, finding one, licences and credits, how many pixels it needs, cutting it with `focus:`, setting it in the theme's colours with `tone:`, and words over it. |
 | [`pptx-deck-building.md`](pptx-deck-building.md) | The build → render → QA loop, animation injection, where each file goes, versioned output, and how a hand-edit gets back into the spec. |
 | [`cli.md`](cli.md) | Every command, its flags, the `DECKWRIGHT_*` environment variables, and the external tools each needs. |
 | [`compile.md`](compile.md) | Calling the compiler from Python — `deckwright.build_deck` — and the pipeline behind it. |

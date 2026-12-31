@@ -5,7 +5,7 @@ Every message below is the real output of `bin/run build` on a real broken spec:
 compiler prints one line and exits `1`. (Long messages wrap in a terminal; they are
 single lines.) When two or more slides' layouts are refused in one build, each message
 arrives unchanged in one list, under its slide number — see
-[`docs/cli.md`](cli.md#build--spec-to-deck). The last three sections carry the refusals
+[`docs/cli.md`](cli.md#build--spec-to-deck). The last four sections carry the refusals
 the other commands make before they write anything; a tool or runtime failure from
 `render` and `qa` is [`docs/services.md`](services.md).
 
@@ -31,6 +31,7 @@ that *did* build comes from `deckwright qa` instead: [`docs/qa.md`](qa.md).
 - [External tools](#external-tools)
 - [The command line](#the-command-line)
 - [The glyph bundle](#the-glyph-bundle)
+- [Finding a picture](#finding-a-picture)
 
 ---
 
@@ -61,9 +62,10 @@ The old component names are gone too: `bullet-column` is `bullets`, `callout-lis
 | `bad.deck.yaml: deck config: 'sections' must be a list, got str` | Use YAML list syntax: `sections: [One, Two]`, not `sections: One, Two`. |
 | `bad.deck.yaml: deck config: unknown field 'section'; did you mean 'sections'?` | The deck document's chapter list is plural. `section:` is a *slide* field. |
 | `bad.deck.yaml: deck config: 'numbers' must be true or false, got 'all'` | `numbers:` takes `true` or `false`, or a word such as `yes` or `off`; leave it out for a deck without slide numbers. |
+| `bad.deck.yaml: deck config: 'room' must be a number from 3 to 12, how many screen heights back the farthest seat is, got 'large'` | Divide the farthest seat's distance by the height of the picture. A desk is about 3, a meeting room 5 or 6. |
 | `bad.deck.yaml: deck config: sections: the link '[One](ftp://x.io)' — 'ftp://x.io' is not a web address — a link opens http://, https:// or mailto:, and anything else is run or opened as a local file. Put a backslash before the bracket to show it as text` | A section name is copy a `nav` sets, so its links are checked like any other. Fix the address, or escape the bracket. |
-| `bad.deck.yaml: deck config: unknown field 'author'; known fields: theme, title, sections, extends, out, lang, numbers` | The deck document takes exactly those seven. |
-| `bad.deck.yaml: deck config: unknown field 2021-01-01; known fields: theme, title, sections, extends, out, lang, numbers — YAML reads 2021-01-01 as a date; quote the key` | YAML turned the key into a date before deckwright saw it, so the message names it as YAML read it. A date, a boolean or `~` in a key position is almost always a stray line; delete it, or quote it if it was meant as text. |
+| `bad.deck.yaml: deck config: unknown field 'author'; known fields: theme, title, sections, extends, out, lang, numbers, room` | The deck document takes exactly those eight. |
+| `bad.deck.yaml: deck config: unknown field 2021-01-01; known fields: theme, title, sections, extends, out, lang, numbers, room — YAML reads 2021-01-01 as a date; quote the key` | YAML turned the key into a date before deckwright saw it, so the message names it as YAML read it. A date, a boolean or `~` in a key position is almost always a stray line; delete it, or quote it if it was meant as text. |
 | `bad.deck.yaml: invalid YAML — while scanning a quoted scalar …` | A quoting or indentation mistake. The message names the line and column. |
 | `bad.deck.yaml: invalid YAML — 'maybe' is not a boolean …` | A `!!bool` tag on a word YAML cannot read as true or false. Drop the tag, or write `true`, `false`, `yes`, `no`, `on` or `off`. |
 | `extension module not found: /path/to/my_components.py` | `extends:` is resolved beside the deck spec, and the message names the full path it tried. |
@@ -362,9 +364,22 @@ Shape errors above come from the parser, before any inch exists. These come from
 | `slide 1 (component 'image'): mask must be one of none, circle, rounded, got 'hexagon'` | Use one of the three. |
 | `slide 1 (component 'image'): 'radius' is a fraction of the picture's short side, 0..0.5 (0.5 is a circle); got 0.75` | Radius is a fraction, not inches. |
 | `slide 1 (component 'image'): 'widescreen' is not an aspect — write it as '16:9' or 1.78` | `crop:` takes an aspect: `crop: 16:9`, `crop: 16/9` or `crop: 1.78`. |
+| `slide 1 (component 'image'): 'focus' says which part of the picture a cut keeps, and 'fit: contain' with no 'crop' cuts nothing` | The whole picture shows, so there is nothing to choose. Drop `focus:`, or cut the picture with `fit: cover` or a `crop:`. |
+| `slide 1 (component 'image'): 'focus' is a point of the picture as two numbers from 0 to 1, across then down from its top left, as '[0.5, 0.3]'; got [50, 30]` | Fractions of the picture, not pixels or percentages: `focus: [0.5, 0.3]`. |
+| `slide 1 (component 'image'): 'tone' is two colour roles, '[dark, light]', or a mapping of dark, light and a filter; got 'ink'` | Name both roles: `tone: [ink, page]`, or `tone: {dark: ink, light: accent-3, filter: red}`. A role is a name from the theme's palette, never a hex. |
+| `slide 1 (component 'image'): 'tone' has no key 'through'; known keys: dark, light, filter` | Those three are all a tone takes. |
+| `slide 1 (component 'image'): a tone's 'filter' is one of red, green, blue, got 'cyan'` | A filter is one channel of the picture. Leave it out to use the picture's lightness. |
+| `three.gif moves, and a toned copy of it would hold one frame` | Drop the `tone:`, or save the frame you want as a picture and tone that. |
 | `slide 1 (component 'image'): every 'over' line needs a 'text', got {'rung': 'title'}` | Each `over:` entry is a string or a mapping containing `text:`. |
+| `slide 1 (component 'image'): the 'over' lines need 6.52in and the picture is 5.05in tall — cut words, name a smaller 'rung', or give the picture more height` | The lines would run off the picture. Said of `lettering: display` and `glow: true`; plain lines are not refused. The need counts every row, and the space above a smaller line. |
 | `slide 1 (component 'image'): an inset of 0.9 leaves the text no width inside a picture 11.87in wide` | `inset:` is a fraction of canvas width, and it is applied to both edges. |
-| `slide 1 (component 'image'): scrim has no key 'colour'; known keys: pair, opacity, gradient` | A scrim's colour comes from its `pair:`, never a literal. |
+| `slide 1 (component 'image'): scrim has no key 'colour'; known keys: pair, opacity, gradient, glow` | A scrim's colour comes from its `pair:`, never a literal. |
+| `slide 1 (component 'image'): scrim glow is true or false, got 3` | A glow has one width and strength, and its colour is its `pair:`'s ground. Write `glow: true`, or leave it out for a sheet. |
+| `slide 1 (component 'image'): 'glow: true' sets the letters on the picture with no sheet, so it takes no 'opacity:' or 'gradient:'; drop those for the glow, or drop 'glow' for the sheet` | The two are different ways to make words read on a picture: [which suits the slide](pictures.md#set-words-on-it). |
+| `slide 1 (component 'image'): 'glow: true' sets its lines in display lettering; drop 'lettering: plain' to keep the glow, or drop 'glow' for plain lines on a sheet` | A glow has no plain setting: [the three looks](pictures.md#set-words-on-it). |
+| `slide 1 (component 'image'): 'lettering: display' is not set under a 'gradient:'; drop 'gradient' for an even sheet, or drop 'lettering' for plain lines under the fade` | Lines under a fade are always plain. |
+| `slide 1 (component 'image'): 'lettering: display' is not set on a picture with a 'mask:'; write 'scrim: {glow: true}' for display lettering there, or drop 'lettering' for plain lines` | A masked picture's lines are plain unless they glow. |
+| `slide 1 (component 'image'): 'glow: true' goes round the 'over' lines of an 'image', and there are none here; write the words as 'over' lines, or drop 'glow' for a sheet over the picture` | A title or a `prose` laid across a picture gets no glow. Write its words as the picture's own `over:` lines. A `background:` picture says the same, as `d.deck.yaml: slide 1 background: …`: place the picture as an `image` that covers the slide instead. |
 | `slide 1 (component 'image'): a 'bottom' gradient scrim cannot make this legible — the text reaches far enough into the clear end that it would need 486% peak opacity; move the text toward the bottom edge or use a flat scrim` | The text sits in the gradient's clear end. `anchor: bottom` the placement, or drop `gradient:`. |
 | `slide 1 (component 'video'): 'src' must name a .mp4 or .mov file` | Add `src:`. |
 | `slide 1 (component 'video'): 'src': 'demo.avi' is not a .mp4 or .mov file` | The last suffix decides, in capitals or not. Export or convert the clip to one of the two. |
@@ -473,7 +488,7 @@ These fire at build time with the real measurements, so the number in the messag
 | `slide 1 (component 'bullets'): 30 bullets in the longest column need 10.08in but only 5.30in is available — split the slide, add a column, or shorten the list` | Do one of the three things it suggests. |
 | `slide 1 (component 'bullets'): 4 bullets wrap to 8 lines in the tallest column and need 2.58in but only 2.25in is available — split the slide, shorten the longest items, or give the placement more room` | Each item is as deep as the lines it wraps to in its column. Cut the longest items, move some to another slide, or widen the placement so fewer of them wrap. A second column narrows every item in it, so it rarely helps a list of long lines. |
 | `slide 1 (component 'callouts'): 6 items need 13.35in of height but the body rect is only 5.40in — split the slide or shorten the copy` | Rows are as deep as their own copy, so the ceiling is the total depth of the words, not a fixed item count. Cut a row, or cut the wordiest body. |
-| `slide 1 (component 'stats'): 5 items in 1 columns need 8.22in of height but the body rect is only 5.30in — split the slide or reduce the items` | Raise `columns:` (up to 4) or drop a tile. |
+| `slide 1 (component 'stats'): 5 items in 1 columns need 8.22in of height but the body rect is only 5.30in — split the slide or reduce the items` | Raise `columns:` (up to 4) or drop a tile. Where it ends `split the slide, reduce the items or shorten the labels`, a label's rows made the tiles deeper than they start: cut its words, or use fewer columns so it wraps less. |
 | `slide 1 (component 'flow'): 6 steps and the 0.36in lanes between them need more than the 2.00in this placement runs across — drop a step or grow the placement` | Widen the `at:`, or switch to `direction: vertical`. |
 | `slide 1 (component 'flow'): a numbered disc is 0.60in across at this canvas's head size, and each step is only 3.79x0.50in — grow the placement or drop 'numbered'` | Give the flow more rows, or set `numbered: false`. |
 | `slide 1 (component 'table'): 41 rows need 17.30in of height but the placement is only 5.30in — split the table or shorten the cells` | Split the table across slides, or cut rows. |
@@ -488,7 +503,11 @@ These fire at build time with the real measurements, so the number in the messag
 | `content is 8375px tall but the render canvas is only 4000px — the browser clipped it; raise DECKWRIGHT_SHOT_CANVAS_H to at least 8375 or shorten the source` | A far longer `document:` source — the browser clipped it before the card guard above could measure it. Shorten the file. |
 | `the height probe did not run and the content reaches the last row of the 4000px render canvas, so the browser clipped it — raise DECKWRIGHT_SHOT_CANVAS_H or shorten the source` | The same clip, caught in the pixels because the source swallowed the height probe: a raw `<plaintext>`, `<textarea>` or `<xmp>`, or an unterminated `<script>`, ends the parse before the appended script. Fix the stray tag, or raise the canvas. |
 
-The last two are the only messages here that arrive with a Python traceback above them: a browser that clipped the page is an external-renderer failure, not a spec mistake, so they are logged as errors rather than reported as validation messages. Every other message on this page is a single clean line and an exit code of `1`.
+A message that ends `it fits without 'room: 5', which sets body text at 20pt`, or `They fit without …`
+after a list, is about a deck with a `room:`. Shorten the slide, split it, or lower the number: every
+slide fits at the theme's own sizes.
+
+The last two in the table arrive with a Python traceback above them: a browser that clipped the page is an external-renderer failure, not a spec mistake, so they are logged as errors rather than reported as validation messages. So are a renderer that ran and failed ([External tools](#external-tools)) and a picture library that did not answer ([Finding a picture](#finding-a-picture)). Every other message on this page is a single clean line and an exit code of `1`.
 
 ## External tools
 
@@ -564,3 +583,35 @@ pinning it. These fire when that pair is missing or disagrees — see
 
 `deckwright glyphs verify` reports the same disagreements without raising — it is what
 `bin/setup` runs, and what `deckwright doctor` reports as `glyphs.bundle`.
+
+## Finding a picture
+
+`pictures find` and `pictures take` ask two libraries over the network; see
+[`docs/cli.md`](cli.md#pictures--find-a-picture-you-may-use). A library that cannot be reached, or
+sends something other than what it lists, is logged with a traceback above its message. The rest are
+single lines.
+
+| Message | Fix |
+|---|---|
+| `say what to search for, in a few words` | The words were blank. |
+| `say which deck the pictures are for with --deck, or a folder for them with --to` | `find` takes one of the two: neither was given, or both. |
+| `tides.deck.yaml: no output path — set 'out:' in the deck config, or pass --to a folder` | The list goes beside the deck's build, and this spec does not say where that is. |
+| `no pictures: commons.wikimedia.org could not be reached: …, and api.openverse.org could not be reached: …` | Neither library answered, as with no network. A list saved before is still there. Where Openverse's searches for the day are used up, the second half says so. |
+| `<host> could not be reached: <why>` | The connection failed or took longer than `DECKWRIGHT_PICTURES_TIMEOUT_S`. Run it again. When one library fails in a `find`, this is printed after `one library failed:` and the other's pictures are listed. |
+| `<host> answered 429` | The library refused; the number is its HTTP answer. 429 is too many requests: wait for the next day, or for Commons a few minutes. 404 means the file has gone since the list was made: search with `--again`. |
+| `<host> answered with something other than a list of pictures` | A proxy or a sign-in page answered in the library's place, or the library is in trouble. |
+| `commons.wikimedia.org refused the search: <why>` | Commons gives its reason. `Search is currently too busy` came back three times running: wait a minute and search with `--again`. For another reason, try plainer words. |
+| `<host> sent more than 25 MB, the largest download (DECKWRIGHT_PICTURES_MAX_MB sets it)` | Raise the variable, or take another picture. |
+| `<host> sent something that is not a picture for 7` | The file is not a JPEG, PNG, WebP, GIF or TIFF, or is damaged. Take another. |
+| `'http://…' is not an https address, so it is not fetched` | A library, or a host it sent the request on to, gave an address that is not encrypted. Take another. |
+| `picture 7 is listed at 3000 x 2244 and the file served is 1024 x 766, under the 1280 x 720 asked for — take another, or lower --min` | The library lists the original and its host serves a smaller copy. The page may offer the full one; or name a smaller `--min` where the picture fills less than the slide. |
+| `out/tides/pictures/harbour lists 9 picture(s), and 12 is not one of them` | The number is the one on the sheet. |
+| `out/tides/pictures holds no list of pictures — make one with 'pictures find'` | Name the folder `find` printed, with the words in it, not the one above it. |
+| `out/tides/pictures/harbour/candidates.json is not a list 'pictures find' made — move its folder away and search again` | The file is damaged or was changed by hand. Move or delete the folder it is in, then run the same `find`. |
+| `out/tides/pictures/harbour/1.jpg is already there, and no list here says a search made it — move out/tides/pictures/harbour away, or give another folder` | `find` would write over files it cannot tell are its own. Move the folder, or delete it if nothing in it is yours. |
+| `out/harbour was not made for a deck, so say where the picture goes with --to` | The list was made with `--to`, so there is no spec to save beside. |
+| `the deck this list was made for is gone: /abs/path/tides.deck.yaml — say where the picture goes with --to` | The spec was moved or renamed. Pass `--to`, or run `find` again with the spec's new path; it reuses the list. |
+| `authoring/tides/harbour.jpg is already there — name this one with --as` | A `.jpg` or a `.png` of that name exists. It is left as it is, and nothing was saved. |
+| `--as is a file's name with no folder in it, got '../harbour'` | Give the name alone; `--to` names a folder. |
+| `--min is a width and a height such as 1280x720, got '1280'` | Two whole numbers with an `x` between them. |
+| `authoring/tides/pictures.yaml is not the record 'pictures take' keeps, so it is left as it is — rename it` | Another file has the record's name. |

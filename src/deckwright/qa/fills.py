@@ -1,4 +1,4 @@
-"""Whether a shape filled to stand off its ground can be told apart from it."""
+"""Whether a shape, or a chart's marks, can be told apart from the ground they are drawn on."""
 
 from __future__ import annotations
 
@@ -39,4 +39,45 @@ def check_fill_ground(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
                     shape=shape.get("name"),
                 )
             )
+    return findings
+
+
+def check_chart_ground(manifest: dict[str, Any], theme: Theme) -> list[Finding]:
+    """Flag each colour a chart draws a series in that cannot be told from what it stands on.
+
+    One that only faded marks are drawn in is left out: ``highlight:`` faded them on purpose.
+    """
+    findings: list[Finding] = []
+    for slide in slides(manifest):
+        for shape in all_shapes(slide):
+            ground = shape.get("ground")
+            if not ground:
+                continue
+            for drawn in shape.get("fills") or []:
+                fill, role = drawn["colour"], drawn.get("role")
+                if drawn.get("faded") or stands_off(fill, ground):
+                    continue
+                ratio, distance = contrast_ratio(fill, ground), delta_e(fill, ground)
+                name = (
+                    f"series {drawn['series']!r}" if drawn["series"] else "the chart's one series"
+                )
+                fix = (
+                    f"bind {role!r} to a colour that stands off it in the theme, or "
+                    if role
+                    else ""
+                )
+                findings.append(
+                    Finding(
+                        slide=slide["index"],
+                        check="chart-ground",
+                        severity=Severity.WARN,
+                        detail=(
+                            f"{name} draws marks in {f'{role!r}, ' if role else ''}{fill}, on {ground}: "
+                            f"{ratio:.2f}:1 and {distance:.0f} ΔE apart, so they all but "
+                            f"vanish; {fix}put the chart on another ground"
+                        ),
+                        box=box_of(shape),
+                        shape=shape.get("name"),
+                    )
+                )
     return findings

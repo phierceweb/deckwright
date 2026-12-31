@@ -43,11 +43,12 @@ def resolve_theme(name: str) -> Path:
     candidate = theme_dir() / f"{name}.theme.yaml"
     if candidate.is_file():
         return candidate
-    builtin = _builtin_dir() / f"{name}.yaml"
+    builtin = builtin_dir() / f"{name}.yaml"
     return builtin if builtin.is_file() else candidate
 
 
-def _builtin_dir() -> Path:
+def builtin_dir() -> Path:
+    """Directory of the themes that ship inside the package."""
     return Path(str(resources.files("deckwright"))) / "theme" / "builtin"
 
 
@@ -74,7 +75,7 @@ def _theme_file(ref: str | Path) -> Path:
     resolved = resolve_theme(str(ref))
     if resolved.is_file():
         return resolved
-    packaged = ", ".join(sorted(p.stem for p in _builtin_dir().glob("*.yaml")))
+    packaged = ", ".join(sorted(p.stem for p in builtin_dir().glob("*.yaml")))
     raise ThemeError(
         f"unknown theme {str(ref)!r}: no theme file at {resolved} (set "
         f"DECKWRIGHT_THEME_DIR to search elsewhere) and no packaged theme of that name "

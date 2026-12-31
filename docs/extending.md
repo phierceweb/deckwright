@@ -64,10 +64,14 @@ a rail that centring would pull it off.
 | `ctx.fg()` / `ctx.dim()` | `RGBColor` | type on the slide's own pair |
 | `ctx.accent(size_pt=…)` | **hex `str`** | accent *text*, contrast-guarded at that size |
 | `ctx.ink_on(fill)` | **hex `str`** | type on a fill your component painted |
+| `ctx.emphasis_at(box)` / `ctx.emphasis_on(fill)` | `Emphasis` | words marked `*so*`, on the slide in `box` or on a fill your component painted |
 | `ctx.rgb(hex)` | `RGBColor` | turning either hex back into something `para()` takes |
 
 Mixing them gives `assigned value must be type RGBColor` or
 `int() can't convert non-string with explicit base`.
+
+Pass the same `Emphasis` to `para(..., emphasis=)` and to `ctx.manifest.record(..., emphasis=)`.
+`para()` without one sets marked words bold in the line's own ink.
 
 `ctx.accent()` may hand back the ink instead of the accent — that is the guard working,
 not a bug. A brand orange under AA at caption size is not readable, and the guard says

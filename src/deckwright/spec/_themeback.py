@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from deckwright.components._shape import WEIGHT_RANGE, default_line, line_shows
-from deckwright.components.image import OVER_RUNG_DEFAULT
+from deckwright.components._over import OVER_RUNG_DEFAULT
 from deckwright.layouts.chrome import CHROME_ORDER, ChromeField, chrome_bands
 from deckwright.theme.model import Theme
 from deckwright.theme.palette import Pair

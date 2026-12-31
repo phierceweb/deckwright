@@ -16,7 +16,7 @@ def _theme_missing_one_face():
 def test_a_face_the_machine_lacks_is_reported_once_by_name(monkeypatch):
     monkeypatch.setattr(
         "deckwright.qa.fonts.installed_families",
-        lambda: frozenset({"helvetica", "courier new"}),
+        lambda: frozenset({"helvetica", "georgia", "courier new"}),
     )
     findings = check_faces({"slides": [{"index": 1, "shapes": []}]}, _theme_missing_one_face())
     assert [f.check for f in findings] == ["font-substituted"]

@@ -3,6 +3,8 @@ the native renderer."""
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 from pptx.oxml.ns import qn
 
@@ -14,6 +16,9 @@ from deckwright.layouts.components import (
     registered_components,
     shape_id,
 )
+from deckwright.theme.defaults import DEFAULT_PAIRS
+from deckwright.theme.model import Rect
+from deckwright.theme.palette import build_palette
 
 _P = "http://schemas.openxmlformats.org/presentationml/2006/main"
 _A = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -39,6 +44,118 @@ def test_a_native_chart_is_recorded_so_its_text_is_checkable(ctx_factory):
     get_component("chart")(ctx)
     assert {s.rendered for s in ctx.manifest.slides[0].shapes} == {"native"}
     assert ctx.manifest.slides[0].shapes[0].shape_id == ctx.slide.shapes[0].shape_id
+
+
+def _drawn(ctx):
+    get_component("chart")(ctx)
+    frame = ctx.manifest.slides[0].shapes[0]
+    return frame.ground, frame.fills
+
+
+_ONE = [{"category": q, "value": 10 + i} for i, q in enumerate("ABCD")]
+_TWO = [{"category": q, "values": {"North": 10, "South": 20}} for q in "ABCD"]
+_MARKED = [{**_ONE[0], "highlight": True}, *_ONE[1:]]
+_GREEN, _AQUA, _TEAL = "27B94C", "18CEDA", "4DB6AC"
+
+
+@pytest.mark.parametrize(
+    ("kind", "data", "fills"),
+    [
+        ("column", _ONE, [("", _GREEN, "accent-1")]),
+        ("line", _TWO, [("North", _GREEN, "accent-1"), ("South", _AQUA, "accent-2")]),
+        ("column", _TWO, [("North", _GREEN, "accent-1"), ("South", _AQUA, "accent-2")]),
+        ("column", _MARKED, [("", _GREEN, "accent-1"), ("", "573C65", "muted")]),
+        (
+            "pie",
+            _ONE[:3],
+            [("", _GREEN, "accent-1"), ("", _AQUA, "accent-2"), ("", _TEAL, "accent-3")],
+        ),
+    ],
+    ids=["one-series", "a-line", "two-series", "highlighted", "a-pie"],
+)
+def test_a_chart_records_each_colour_it_draws_and_what_it_stands_on(ctx_factory, kind, data, fills):
+    ground, drawn = _drawn(ctx_factory({"chart": {"kind": kind, "data": data}}))
+    assert ground == "FFFFFF"
+    assert [(f["series"], f["colour"], f["role"]) for f in drawn] == fills
+
+
+_LINES = ("line", "line-markers", "line-stacked", "line-stacked-100", "line-markers-stacked")
+_LINES += ("line-markers-stacked-100", "radar", "radar-filled", "radar-markers")
+_POINTS = ("xy-scatter", "xy-scatter-lines", "xy-scatter-lines-no-markers", "xy-scatter-smooth")
+_POINTS += ("xy-scatter-smooth-no-markers",)
+
+
+@pytest.mark.parametrize("kind", _LINES)
+def test_a_chart_of_lines_records_the_colour_of_each(ctx_factory, kind):
+    _, drawn = _drawn(ctx_factory({"chart": {"kind": kind, "data": _TWO}}))
+    assert [(f["series"], f["colour"]) for f in drawn] == [("North", _GREEN), ("South", _AQUA)]
+
+
+@pytest.mark.parametrize("kind", _POINTS)
+def test_a_chart_of_points_records_their_colour(ctx_factory, kind):
+    data = [{"x": 1.2, "y": 4.5}, {"x": 2.4, "y": 8.1}]
+    _, drawn = _drawn(ctx_factory({"chart": {"kind": kind, "data": data}}))
+    assert [(f["series"], f["colour"]) for f in drawn] == [("", _GREEN)]
+
+
+def test_a_colour_that_is_no_roles_own_is_recorded_without_one(ctx_factory):
+    """Two series under a highlight: every other mark fades toward the ground in its own hue."""
+    data = [{**_TWO[0], "highlight": True}, *_TWO[1:]]
+    _, drawn = _drawn(ctx_factory({"chart": {"kind": "column", "data": data}}))
+    assert [(f["series"], f.get("role")) for f in drawn] == [
+        ("North", "accent-1"),
+        ("North", None),
+        ("South", "accent-2"),
+        ("South", None),
+    ]
+
+
+def _faded(drawn):
+    return [(f["series"], f["colour"]) for f in drawn if f.get("faded")]
+
+
+@pytest.mark.parametrize(
+    ("kind", "marked", "faded"),
+    [
+        ("column", 0, [("North", "93DCA6"), ("South", "8CE6EC")]),
+        ("bar-stacked", 3, [("North", "93DCA6"), ("South", "8CE6EC")]),
+        ("column", None, []),
+    ],
+    ids=["the-first-row", "the-last-row", "no-highlight"],
+)
+def test_the_colours_a_highlight_faded_are_recorded_as_faded(ctx_factory, kind, marked, faded):
+    data = [{**row, **({"highlight": True} if i == marked else {})} for i, row in enumerate(_TWO)]
+    _, drawn = _drawn(ctx_factory({"chart": {"kind": kind, "data": data}}))
+    assert _faded(drawn) == faded
+    assert {f["colour"] for f in drawn if "faded" not in f} == {_GREEN, _AQUA}
+
+
+def test_the_grey_a_highlight_leaves_one_series_in_is_recorded_as_faded(ctx_factory):
+    _, drawn = _drawn(ctx_factory({"chart": {"kind": "column", "data": _MARKED}}))
+    assert _faded(drawn) == [("", "573C65")]
+
+
+def test_a_colour_the_marked_bar_shares_with_the_faded_ones_is_not_recorded_as_faded(
+    ctx_factory, theme
+):
+    palette = build_palette({**theme.palette.roles, "muted": _GREEN}, pairs=DEFAULT_PAIRS)
+    grey = dataclasses.replace(theme, palette=palette)
+    data = [*_ONE[:2], {**_ONE[2], "highlight": True}, _ONE[3]]
+    ctx = ctx_factory({"chart": {"kind": "column", "data": data}}, theme_override=grey)
+    assert _drawn(ctx)[1] == [{"series": "", "colour": _GREEN, "role": "accent-1"}]
+
+
+def test_two_accents_of_one_colour_are_each_named_for_their_own_series(ctx_factory, theme):
+    palette = build_palette({**theme.palette.roles, "accent-2": _GREEN}, pairs=DEFAULT_PAIRS)
+    twins = dataclasses.replace(theme, palette=palette)
+    ctx = ctx_factory({"chart": {"kind": "column", "data": _TWO}}, theme_override=twins)
+    assert [f["role"] for f in _drawn(ctx)[1]] == ["accent-1", "accent-2"]
+
+
+def test_a_chart_on_a_panel_records_the_panel_as_its_ground(ctx_factory):
+    ctx = ctx_factory({"chart": {"kind": "column", "data": _ONE}})
+    ctx.painted.append((Rect(0.0, 0.0, 13.333, 7.5), "2D0937"))
+    assert _drawn(ctx)[0] == "2D0937"
 
 
 def test_the_native_path_places_a_chart_not_a_picture(ctx_factory):
